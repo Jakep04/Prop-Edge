@@ -1,0 +1,23 @@
+name: NFL data validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/collect_nfl.py
+      - .github/workflows/update_nfl.yml
+  schedule:
+    - cron: '35 11 * * *'
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/collect_nfl.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-nfl-weekly
+          path: data/nfl/weekly.json
+          retention-days: 7
