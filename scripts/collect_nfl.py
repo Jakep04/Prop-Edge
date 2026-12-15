@@ -1,6 +1,6 @@
 import csv, io, json, math, datetime, urllib.request, pathlib, re
 BASE="https://github.com/nflverse/nflverse-data/releases/download/stats_player/"
-METRICS="attempts completions passing_yards passing_tds passing_interceptions passing_epa passing_cpoe passing_air_yards carries rushing_yards rushing_tds rushing_epa targets receptions receiving_yards receiving_tds receiving_epa receiving_air_yards receiving_yards_after_catch target_share air_yards_share wopr racr pacr".split()
+METRICS="attempts completions passing_yards passing_tds passing_interceptions passing_epa passing_cpoe passing_air_yards carries rushing_yards rushing_tds rushing_epa targets receptions receiving_yards receiving_tds receiving_epa receiving_air_yards receiving_yards_after_catch target_share air_yards_share wopr racr pacr sacks_suffered sack_yards_lost passing_first_downs passing_yards_after_catch passing_10 passing_16 passing_20 passing_40 rushing_first_downs rushing_10 rushing_12 rushing_20 rushing_40 receiving_first_downs receiving_10 receiving_16 receiving_20 receiving_40 rushing_fumbles rushing_fumbles_lost receiving_fumbles receiving_fumbles_lost def_tackles_solo def_tackle_assists def_tackles_for_loss def_sacks def_qb_hits def_interceptions def_pass_defended def_fumbles_forced".split()
 SCHEDULE="https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
 def schedule(year):
     with urllib.request.urlopen(SCHEDULE,timeout=90) as response:
