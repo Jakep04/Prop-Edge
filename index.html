@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b111b">
+<meta name="description" content="PROP EDGE — sports projections, player research and parlay builder.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="app-icon-512.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>PROP EDGE — Sports Analytics</title>
+<style>
+:root{--bg:#0b111b;--panel:#121d2b;--panel2:#19283a;--line:#26384c;--muted:#91a2b7;--text:#f4f7fb;--lime:#d6f36a;--lime2:#bde34c;--red:#ff7777;--blue:#8fc7ff;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#1a2a3d 0%,transparent 60%),var(--bg);color:var(--text);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}.app{max-width:1180px;margin:auto;padding:22px 22px 100px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.brand{font-size:25px;font-weight:900;letter-spacing:.08em}.brand span{color:var(--lime)}.tag{color:var(--muted);font-size:10px;letter-spacing:.19em;font-weight:700}.topright{display:flex;align-items:center;gap:10px}.pill{border:1px solid var(--line);background:#142131;color:#c4d0de;border-radius:999px;padding:8px 12px;font-size:11px;font-weight:800;letter-spacing:.06em}.live-dot{display:inline-block;width:7px;height:7px;background:var(--lime);border-radius:50%;margin-right:6px;box-shadow:0 0 12px #d6f36a88}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.08;margin:0 0 8px;letter-spacing:-.04em}h2{font-size:21px;margin:0;letter-spacing:-.025em}h3{font-size:15px;margin:0}.muted{color:var(--muted)}.small{font-size:12px}.eyebrow{font-size:10px;color:var(--muted);letter-spacing:.16em;font-weight:800;text-transform:uppercase}
+.hero{display:grid;grid-template-columns:1.4fr .8fr;gap:18px;margin-bottom:22px}.hero-main,.hero-side,.card{background:linear-gradient(145deg,#172638,#111b28);border:1px solid var(--line);border-radius:24px;padding:24px}.hero-main{position:relative;overflow:hidden}.hero-main:after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;background:#d6f36a0c;right:-90px;top:-120px}.hero-main p{color:#aab8c8;max-width:520px;margin:12px 0 22px}.accent{color:var(--lime)}.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:850;background:var(--lime);color:#17200c;box-shadow:0 7px 22px #d6f36a18}.btn:hover{background:var(--lime2)}.btn.secondary{background:#223348;color:#e8eef5;box-shadow:none;border:1px solid #344960}.btn.ghost{background:transparent;color:#d9e3ee;border:1px solid var(--line);box-shadow:none}.hero-side{display:flex;flex-direction:column;justify-content:space-between;gap:16px}.metric{font-size:31px;font-weight:850;letter-spacing:-.04em}.metric-label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.1em}.statrow{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.tabs{display:flex;gap:7px;overflow:auto;padding:3px 0 14px;margin-bottom:8px}.tab{white-space:nowrap;border:1px solid var(--line);border-radius:999px;background:#111c29;color:#aab8c8;padding:9px 15px;font-size:12px;font-weight:800}.tab.active{background:var(--lime);color:#17200c;border-color:var(--lime)}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:12px 0 14px}.section-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}.chip{border:1px solid var(--line);border-radius:999px;padding:8px 12px;background:#121e2c;color:#aab8c8;font-size:11px;font-weight:800}.chip.active{border-color:#b6d75b;color:var(--lime);background:#26331b}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.prop{background:linear-gradient(155deg,#172638,#111b28);border:1px solid var(--line);border-radius:18px;padding:17px;min-width:0}.prop-top{display:flex;justify-content:space-between;gap:8px;align-items:start}.avatar{width:38px;height:38px;border-radius:12px;background:#2a3b4e;color:var(--lime);display:grid;place-items:center;font-weight:900}.player{display:flex;gap:10px;align-items:center;min-width:0}.playername{font-weight:850}.team{font-size:11px;color:var(--muted)}.sport-tag{font-size:9px;color:#c2d0df;background:#243448;padding:5px 8px;border-radius:99px;font-weight:800}.prop-market{margin:16px 0 12px;font-size:13px;color:#c5d0dc}.numbers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.numberbox{background:#0e1824;border-radius:12px;padding:10px}.numberbox small{display:block;color:var(--muted);font-size:10px}.numberbox strong{font-size:22px;letter-spacing:-.04em}.edge{color:var(--lime)}.prop-foot{display:flex;justify-content:space-between;align-items:center;margin-top:13px;gap:8px}.add{border:1px solid #526b37;background:#26351d;color:var(--lime);border-radius:10px;padding:9px 11px;font-size:11px;font-weight:900}.add.added{background:var(--lime);color:#17200c}
+.content{display:none}.content.active{display:block}.layout{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;align-items:start}.panel{background:#111c29;border:1px solid var(--line);border-radius:20px;padding:18px}.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.leg{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #253548}.leg:last-child{border:0}.legnum{width:28px;height:28px;border-radius:9px;background:#27384c;display:grid;place-items:center;color:var(--lime);font-size:11px;font-weight:900}.leginfo{flex:1;min-width:0}.remove{background:transparent;border:0;color:#8293a8;font-size:20px}.empty{padding:35px 15px;text-align:center;color:var(--muted)}.empty .big{font-size:34px;margin-bottom:8px}.booklinks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.book{display:block;text-align:center;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:12px 7px;color:#edf3fa;background:#1a293a;font-size:12px;font-weight:850}.book:hover{border-color:var(--lime);color:var(--lime)}.notice{background:#1d2b3a;border:1px solid #34475b;border-radius:12px;padding:12px;color:#aebdce;font-size:11px;margin-top:13px}
+.search{width:100%;border:1px solid var(--line);background:#0e1824;color:var(--text);border-radius:12px;padding:12px 14px;outline:none}.search:focus{border-color:var(--lime)}.research-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.research-stat{background:#172638;border:1px solid var(--line);border-radius:15px;padding:15px}.research-stat strong{font-size:25px}.bar{height:7px;border-radius:99px;background:#2b3b4e;overflow:hidden;margin-top:9px}.bar span{display:block;height:100%;background:var(--lime);border-radius:99px}.footnote{font-size:10px;color:#8192a7;margin-top:16px;line-height:1.5}.mobile-nav{display:none}
+@media(max-width:850px){.hero{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:1fr}}
+@media(max-width:560px){.app{padding:17px 14px 100px}.top{margin-bottom:19px}.brand{font-size:21px}.topright .pill{display:none}.hero-main,.hero-side{padding:19px}.grid{grid-template-columns:1fr}.booklinks{grid-template-columns:1fr}.section-head{align-items:start;flex-direction:column}.mobile-nav{position:fixed;display:flex;bottom:0;left:0;right:0;z-index:5;background:#101a27f2;backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:9px 5px calc(9px + env(safe-area-inset-bottom));justify-content:space-around}.mobile-nav button{border:0;background:none;color:#8495a9;font-size:10px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:4px}.mobile-nav button.active{color:var(--lime)}.mobile-nav b{font-size:19px}.research-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+ <div><div class="brand">PROP <span>EDGE</span></div><div class="tag">THE NUMBERS BEHIND THE BET</div></div>
+ <div class="topright"><span class="pill">RESEARCH BETA</span><span class="pill">v0.3</span></div>
+</header>
+<section class="hero">
+ <div class="hero-main">
+  <div class="eyebrow">Sports intelligence, simplified</div>
+  <h1>Find your next<br><span class="accent">statistical edge.</span></h1>
+  <p>Explore player projections, dig into performance trends, and build a parlay with analysis behind every leg.</p>
+  <button class="btn" onclick="switchTab('projections')">Explore projections <span aria-hidden="true">↗</span></button>
+ </div>
+ <div class="hero-side">
+  <div><div class="eyebrow">Your workspace</div><div class="metric">All sports<span class="accent">.</span></div><div class="muted small">One place for player prop research</div></div>
+  <div class="statrow"><div><div class="metric-label">Research tools</div><strong>Player trends</strong></div><div style="text-align:right"><div class="metric-label">Build</div><strong>Custom parlays</strong></div></div>
+ </div>
+</section>
+<nav class="tabs" aria-label="Sports">
+ <button class="tab active" data-sport="ALL">All sports</button><button class="tab" data-sport="NBA">NBA</button><button class="tab" data-sport="NFL">NFL</button><button class="tab" data-sport="MLB">MLB</button><button class="tab" data-sport="NHL">NHL</button><button class="tab" data-sport="NCAA">NCAA</button><button class="tab" data-sport="SOCCER">Soccer</button><button class="tab" data-sport="UFC">UFC</button>
+</nav>
+<main>
+<section class="content active" id="home">
+ <div class="section-head"><div><h2>Today's board</h2><p>Game schedules and scores.</p></div><span class="eyebrow">Curated research</span></div>
+ <div class="panel"><p class="small">Experimental ESPN feed (unofficial; public redistribution rights unverified). For authorized testing only.</p><button class="btn" id="enable">Enable test feed</button> <button class="btn secondary" id="refresh">Refresh</button><p id="status" class="small muted">Feed disabled.</p></div><div class="grid" id="homeCards"></div><div id="boxscore"></div>
+ <p class="footnote">Data access is experimental. Enable the test feed only if you have permission to use it.</p>
+</section>
+<section class="content" id="projections">
+ <div class="section-head"><div><h2>Projection lab</h2><p>Calculate a baseline from your own verified game logs.</p></div></div>
+ <div class="panel"><label>Player / market <input class="search" id="manualName" placeholder="Player and stat"></label><label>Recent game values (comma separated)<input class="search" id="logs" placeholder="Enter verified values"></label><label>Market line (optional)<input class="search" id="line" type="number" step="any"></label><button class="btn" id="calculate">Calculate baseline</button><p id="result"></p><button class="btn secondary" id="save" disabled>Add selection to parlay</button></div>
+ <p class="footnote">Projections are not guarantees. A production model will require licensed/verified data, injury and lineup context, market odds, model validation and ongoing calibration.</p>
+</section>
+<section class="content" id="research">
+ <div class="section-head"><div><h2>Player research</h2><p>Search players from loaded game box scores.</p></div></div>
+ <input class="search" id="playerSearch" placeholder="Search player, sport or market…">
+ <div id="researchResult" style="margin-top:14px"></div>
+ <p class="footnote">Box scores are snapshots, not a guaranteed real-time feed.</p>
+</section>
+<section class="content" id="parlay">
+ <div class="section-head"><div><h2>Parlay builder</h2><p>Combine props and review each leg in one place.</p></div><button class="btn secondary" onclick="clearParlay()">Clear all</button></div>
+ <div class="layout">
+  <div class="panel"><div class="panel-head"><h3>Your selections</h3><span class="pill" id="legCount">0 LEGS</span></div><div id="legs"><div class="empty"><div class="big">＋</div><strong>Your parlay starts here</strong><p class="small">Add props from the projection lab.</p></div></div></div>
+  <div class="panel"><div class="panel-head"><h3>Continue to sportsbook</h3></div><p class="muted small">Choose a sportsbook to open its website. Your picks are not automatically transferred; prefilled bet slips require a supported integration.</p>
+   <div class="booklinks">
+    <a class="book" href="https://sportsbook.draftkings.com/" target="_blank" rel="noopener">DraftKings ↗</a>
+    <a class="book" href="https://sportsbook.fanduel.com/" target="_blank" rel="noopener">FanDuel ↗</a>
+    <a class="book" href="https://sports.betmgm.com/" target="_blank" rel="noopener">BetMGM ↗</a>
+    <a class="book" href="https://www.caesars.com/sportsbook-and-casino" target="_blank" rel="noopener">Caesars ↗</a>
+    <a class="book" href="https://www.bet365.com/" target="_blank" rel="noopener">bet365 ↗</a>
+    <a class="book" href="https://www.espnbet.com/" target="_blank" rel="noopener">ESPN BET ↗</a>
+   </div>
+   <div class="notice">Sportsbook availability and legality vary by location. Check current lines and rules directly with the operator. Links open sportsbook homepages, not a prefilled wager.</div>
+  </div>
+ </div>
+</section>
+</main>
+</div>
+<nav class="mobile-nav">
+ <button class="active" data-tab="home"><b>⌂</b>Home</button><button data-tab="projections"><b>⌁</b>Projections</button><button data-tab="research"><b>⌕</b>Research</button><button data-tab="parlay"><b>▤</b>My parlay</button>
+</nav>
+<script src="app.js"></script></body></html>
