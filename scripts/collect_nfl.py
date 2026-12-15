@@ -20,6 +20,14 @@ def schedule(year):
             games[key]={"game_id":g["game_id"],"date":date.isoformat(),"venue_side":"neutral" if g["location"]=="Neutral" else side}
     if not games: raise ValueError("No completed schedule records")
     return games
+COUNT_METRICS="attempts completions passing_tds passing_interceptions carries rushing_tds targets receptions receiving_tds".split()
+def validate_stats(stats):
+    for k in COUNT_METRICS:
+        if k in stats and (stats[k]<0 or not stats[k].is_integer()):
+            raise ValueError("Invalid count: "+k)
+    for a,b in (("completions","attempts"),("passing_interceptions","attempts"),("passing_tds","completions"),("receptions","targets"),("receiving_tds","receptions"),("rushing_tds","carries")):
+        if a in stats and b in stats and stats[a]>stats[b]:
+            raise ValueError("Inconsistent counts: "+a+"/"+b)
 def collect(year):
     games=schedule(year)
     url=BASE+f"stats_player_week_{year}.csv"
@@ -47,6 +55,7 @@ def collect(year):
             n=float(value)
             if not math.isfinite(n): raise ValueError("Nonfinite statistic")
             stats[k]=n
+        validate_stats(stats)
         name=row["player_display_name"]
         if not name: raise ValueError("Missing name")
         p=players.setdefault(pid,{"id":pid,"name":name,"games":[]})
