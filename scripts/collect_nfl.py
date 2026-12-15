@@ -1,7 +1,27 @@
 import csv, io, json, math, datetime, urllib.request, pathlib, re
 BASE="https://github.com/nflverse/nflverse-data/releases/download/stats_player/"
 METRICS="attempts completions passing_yards passing_tds passing_interceptions passing_epa passing_cpoe passing_air_yards carries rushing_yards rushing_tds rushing_epa targets receptions receiving_yards receiving_tds receiving_epa receiving_air_yards receiving_yards_after_catch target_share air_yards_share wopr racr pacr".split()
+SCHEDULE="https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
+def schedule(year):
+    with urllib.request.urlopen(SCHEDULE,timeout=90) as response:
+        raw=response.read(20_000_001)
+    if len(raw)>20_000_000: raise ValueError("Schedule too large")
+    games={}
+    today=datetime.datetime.now(datetime.timezone.utc).date()
+    for g in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+        if int(g["season"])!=year: continue
+        date=datetime.date.fromisoformat(g["gameday"])
+        if date>today or any(not re.fullmatch(r"[0-9]+",g[k] or "") for k in ("home_score","away_score")): continue
+        if g["game_type"] not in ("REG","WC","DIV","CON","SB"): continue
+        stage="REG" if g["game_type"]=="REG" else "POST"
+        for side,other in (("home","away"),("away","home")):
+            key=(int(g["week"]),stage,g[side+"_team"],g[other+"_team"])
+            if key in games: raise ValueError("Ambiguous schedule match")
+            games[key]={"game_id":g["game_id"],"date":date.isoformat(),"venue_side":"neutral" if g["location"]=="Neutral" else side}
+    if not games: raise ValueError("No completed schedule records")
+    return games
 def collect(year):
+    games=schedule(year)
     url=BASE+f"stats_player_week_{year}.csv"
     with urllib.request.urlopen(url,timeout=90) as response:
         raw=response.read(40_000_001)
@@ -30,11 +50,15 @@ def collect(year):
         name=row["player_display_name"]
         if not name: raise ValueError("Missing name")
         p=players.setdefault(pid,{"id":pid,"name":name,"games":[]})
-        p["games"].append({"week":week,"season_type":row["season_type"],"team":row.get("team") or row.get("recent_team"),"opponent":row.get("opponent_team"),"stats":stats})
+        team=row.get("team") or row.get("recent_team")
+        opponent=row.get("opponent_team")
+        match=games.get((week,row["season_type"],team,opponent))
+        if not match: raise ValueError(f"Unmatched completed game: {week} {team} {opponent}")
+        p["games"].append({"week":week,"season_type":row["season_type"],"team":team,"opponent":opponent,"stats":stats,**match})
     print("Excluded rows with invalid player IDs:",rejected)
     if rejected>max(10,len(seen)*0.01): raise ValueError("Excessive invalid player IDs")
     if len(players)<100: raise ValueError("Unexpectedly small dataset")
-    return {"source":url,"attribution":"nflverse contributors / nflfastR player summary statistics","license":"https://creativecommons.org/licenses/by/4.0/","retrieved_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"season":year,"excluded_invalid_id_rows":rejected,"players":list(players.values())}
+    return {"source":url,"schedule_source":SCHEDULE,"attribution":"nflverse contributors / nflfastR player summary statistics","license":"https://creativecommons.org/licenses/by/4.0/","retrieved_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"season":year,"excluded_invalid_id_rows":rejected,"players":list(players.values())}
 if __name__=="__main__":
     now=datetime.datetime.now(datetime.timezone.utc)
     year=now.year-(now.month<8)
