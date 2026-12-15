@@ -132,13 +132,25 @@ $('playerSearch').addEventListener('input',nflRows);
 const nflPriorRender=renderProfile;
 renderProfile=function(t){
  nflPriorRender(t);
- const d=selectedProfile?.nflData;if(!d||t==='Props')return;
+ const d=selectedProfile?.nflData;if(!d)return;
  const root=$('profileBody');root.replaceChildren();
  const note=document.createElement('p');note.className='footnote';note.textContent='nflverse · '+d.season+' season · retrieved '+d.retrieved_at+' · historical data, not live';root.append(note);
  const keys=Object.keys(d.regular_season_summaries||{});if(!keys.length){root.append('No supported regular-season statistics.');return}
  const select=document.createElement('select');select.className='search';for(const k of keys){const o=document.createElement('option');o.value=k;o.textContent=k.replaceAll('_',' ');select.append(o)}root.append(select);
  const out=document.createElement('div');root.append(out);
+ const line=document.createElement('input');line.type='number';line.step='any';line.className='search';line.placeholder='Enter prop line';line.setAttribute('aria-label','Historical prop line');
+ if(t==='Props'){root.insertBefore(line,out);line.oninput=()=>draw();}
  function draw(){out.replaceChildren();const k=select.value;const add=s=>{const p=document.createElement('p');p.className='panel';p.textContent=s;out.append(p)};
+ if(t==='Props'){
+ if(line.value===''||!Number.isFinite(Number(line.value))){add('Enter a line to compare historical results.');return}
+ const l=Number(line.value),games=d.games.filter(g=>g.season_type==='REG');
+ for(const n of [...new Set([5,10,20,games.length])].filter(n=>n>0&&n<=games.length)){
+ const sample=games.slice(0,n),a=sample.map(g=>g.stats[k]).filter(Number.isFinite);
+ if(a.length!==n){add('Last '+n+' records: incomplete metric coverage');continue}
+ const over=a.filter(x=>x>l).length,under=a.filter(x=>x<l).length,push=n-over-under;
+ add('Last '+n+' regular-season records · Over '+over+'/'+n+' ('+(100*over/n).toFixed(1)+'%) · Under '+under+'/'+n+' · Push '+push+'/'+n);
+ }
+ add('Historical frequency only; not a forecast or sportsbook settlement probability.');return}
  if(t==='Game Log'){for(const g of d.games)add(g.date+' · '+g.season_type+' · '+g.team+' vs '+g.opponent+' · '+(g.stats[k]??'Unavailable'));return}
  if(t==='Splits'){for(const side of ['home','away','neutral']){const a=d.games.filter(g=>g.season_type==='REG'&&g.venue_side===side&&Number.isFinite(g.stats[k])).map(g=>g.stats[k]);add(side+' · '+a.length+' recorded values · '+(a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):'Unavailable'))}return}
  for(const [n,s] of Object.entries(d.regular_season_summaries[k]||{}))add('Last '+n+' regular-season records · Mean '+s.mean.toFixed(2)+' · Median '+s.median.toFixed(2)+' · SD '+s.sd.toFixed(2)+' · Range '+s.min+'–'+s.max);
