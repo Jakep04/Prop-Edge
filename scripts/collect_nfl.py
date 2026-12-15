@@ -25,7 +25,7 @@ def validate_stats(stats):
     for k in COUNT_METRICS:
         if k in stats and (stats[k]<0 or not stats[k].is_integer()):
             raise ValueError("Invalid count: "+k)
-    for a,b in (("completions","attempts"),("passing_interceptions","attempts"),("passing_tds","completions"),("receptions","targets"),("receiving_tds","receptions"),("rushing_tds","carries")):
+    for a,b in (("completions","attempts"),("passing_interceptions","attempts"),("passing_tds","completions"),("receptions","targets")):
         if a in stats and b in stats and stats[a]>stats[b]:
             raise ValueError("Inconsistent counts: "+a+"/"+b)
 def collect(year):
@@ -56,6 +56,11 @@ def collect(year):
             if not math.isfinite(n): raise ValueError("Nonfinite statistic")
             stats[k]=n
         validate_stats(stats)
+        # NFL Guide for Statisticians: lateral recipients can score without a reception/carry.
+        # Preserve the source values and flag these records for independent review.
+        for td,attempt in (("receiving_tds","receptions"),("rushing_tds","carries")):
+            if td in stats and attempt in stats and stats[td]>stats[attempt]:
+                print(f"Lateral-compatible exception for review: {pid} week {week} {td}={stats[td]} {attempt}={stats[attempt]}")
         name=row["player_display_name"]
         if not name: raise ValueError("Missing name")
         p=players.setdefault(pid,{"id":pid,"name":name,"games":[]})
