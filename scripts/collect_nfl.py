@@ -1,0 +1,41 @@
+import csv, io, json, math, datetime, urllib.request, pathlib, re
+BASE="https://github.com/nflverse/nflverse-data/releases/download/stats_player/"
+METRICS="attempts completions passing_yards passing_tds passing_interceptions passing_epa passing_cpoe passing_air_yards carries rushing_yards rushing_tds rushing_epa targets receptions receiving_yards receiving_tds receiving_epa receiving_air_yards receiving_yards_after_catch target_share air_yards_share wopr racr pacr".split()
+def collect(year):
+    url=BASE+f"stats_player_week_{year}.csv"
+    with urllib.request.urlopen(url,timeout=90) as response:
+        raw=response.read(40_000_001)
+    if len(raw)>40_000_000: raise ValueError("Dataset too large")
+    reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+    required={"player_id","player_display_name","season","week","season_type","passing_yards","rushing_yards","receiving_yards"}
+    if not required.issubset(reader.fieldnames or []): raise ValueError("Unexpected schema")
+    seen=set(); players={}
+    for row in reader:
+        pid=row["player_id"]
+        if not re.fullmatch(r"[0-9]{2}-[0-9]+",pid): raise ValueError("Invalid player ID")
+        week=int(row["week"])
+        if int(row["season"])!=year or not 1<=week<=23 or row["season_type"] not in ("REG","POST"): raise ValueError("Invalid season/week")
+        key=(pid,week,row["season_type"])
+        if key in seen: raise ValueError("Duplicate player week")
+        seen.add(key)
+        stats={}
+        for k in METRICS:
+            value=row.get(k)
+            if value in (None,"","NA","NaN"): continue
+            n=float(value)
+            if not math.isfinite(n): raise ValueError("Nonfinite statistic")
+            stats[k]=n
+        name=row["player_display_name"]
+        if not name: raise ValueError("Missing name")
+        p=players.setdefault(pid,{"id":pid,"name":name,"games":[]})
+        p["games"].append({"week":week,"season_type":row["season_type"],"team":row.get("team") or row.get("recent_team"),"opponent":row.get("opponent_team"),"stats":stats})
+    if len(players)<100: raise ValueError("Unexpectedly small dataset")
+    return {"source":url,"attribution":"nflverse contributors / nflfastR player summary statistics","license":"https://creativecommons.org/licenses/by/4.0/","retrieved_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"season":year,"players":list(players.values())}
+if __name__=="__main__":
+    now=datetime.datetime.now(datetime.timezone.utc)
+    year=now.year-(now.month<8)
+    data=collect(year)
+    path=pathlib.Path("data/nfl/weekly.json")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(data,allow_nan=False,separators=(",",":")))
+    print("Validated",len(data["players"]),"players")
