@@ -29,7 +29,7 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.08;margin:0 0 8px;letter-spacing
 <div class="app">
 <header class="top">
  <div><div class="brand">PROP <span>EDGE</span></div><div class="tag">THE NUMBERS BEHIND THE BET</div></div>
- <div class="topright"><span class="pill">RESEARCH BETA</span><span class="pill">v0.3</span></div>
+ <div class="topright"><span class="pill">RESEARCH BETA</span><span class="pill">v0.4</span></div>
 </header>
 <section class="hero">
  <div class="hero-main">
@@ -39,16 +39,16 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.08;margin:0 0 8px;letter-spacing
   <button class="btn" onclick="switchTab('projections')">Explore projections <span aria-hidden="true">↗</span></button>
  </div>
  <div class="hero-side">
-  <div><div class="eyebrow">Your workspace</div><div class="metric">All sports<span class="accent">.</span></div><div class="muted small">One place for player prop research</div></div>
+  <div><div class="eyebrow">Your workspace</div><div class="metric">NFL<span class="accent">.</span></div><div class="muted small">One place for player prop research</div></div>
   <div class="statrow"><div><div class="metric-label">Research tools</div><strong>Player trends</strong></div><div style="text-align:right"><div class="metric-label">Build</div><strong>Custom parlays</strong></div></div>
  </div>
 </section>
 <nav class="tabs" aria-label="Sports">
- <button class="tab active" data-sport="ALL">All sports</button><button class="tab" data-sport="NBA">NBA</button><button class="tab" data-sport="NFL">NFL</button><button class="tab" data-sport="MLB">MLB</button><button class="tab" data-sport="NHL">NHL</button><button class="tab" data-sport="NCAA">NCAA</button><button class="tab" data-sport="SOCCER">Soccer</button><button class="tab" data-sport="UFC">UFC</button>
+ <button class="tab active" data-sport="NFL">NFL</button><button class="tab" data-sport="ALL">All sports</button><button class="tab" data-sport="NBA">NBA</button><button class="tab" data-sport="MLB">MLB</button><button class="tab" data-sport="NHL">NHL</button><button class="tab" data-sport="NCAA">NCAA</button><button class="tab" data-sport="SOCCER">Soccer</button><button class="tab" data-sport="UFC">UFC</button>
 </nav>
 <main>
 <section class="content active" id="home">
- <div class="section-head"><div><h2>Today's board</h2><p>Game schedules and scores.</p></div><span class="eyebrow">Curated research</span></div>
+ <div class="section-head"><div><h2>NFL game board</h2><p>NFL schedules and scores.</p></div><span class="eyebrow">Curated research</span></div>
  <div class="panel"><p class="small">Experimental ESPN feed (unofficial; public redistribution rights unverified). For authorized testing only.</p><button class="btn" id="enable">Enable test feed</button> <button class="btn secondary" id="refresh">Refresh</button><p id="status" class="small muted">Feed disabled.</p></div><div class="grid" id="homeCards"></div><div id="boxscore"></div>
  <p class="footnote">Data access is experimental. Enable the test feed only if you have permission to use it.</p>
 </section>
@@ -85,4 +85,4 @@ h1{font-size:clamp(28px,5vw,42px);line-height:1.08;margin:0 0 8px;letter-spacing
 <nav class="mobile-nav">
  <button class="active" data-tab="home"><b>⌂</b>Home</button><button data-tab="projections"><b>⌁</b>Projections</button><button data-tab="research"><b>⌕</b>Research</button><button data-tab="parlay"><b>▤</b>My parlay</button>
 </nav>
-<script src="app.js"></script></body></html>
+<script src="app.js?v=4"></script></body></html>
