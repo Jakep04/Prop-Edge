@@ -141,6 +141,22 @@ renderProfile=function(t){
  const line=document.createElement('input');line.type='number';line.step='any';line.className='search';line.placeholder='Enter prop line';line.setAttribute('aria-label','Historical prop line');
  if(t==='Props'){root.insertBefore(line,out);line.oninput=()=>draw();}
  function draw(){out.replaceChildren();const k=select.value;const add=s=>{const p=document.createElement('p');p.className='panel';p.textContent=s;out.append(p)};
+ if(t==='Advanced'){
+ const glossary={passing_epa:'Total expected points added on passing plays, as recorded by the source.',rushing_epa:'Total expected points added on rushing plays.',receiving_epa:'Expected points added attributed to receiving plays.',passing_cpoe:'Completion percentage over expected, in percentage points.',target_share:'Fraction of team targets attributed to the player.',air_yards_share:'Fraction of team receiving air yards attributed to the player; can be negative.',wopr:'Weighted opportunity rating: 1.5 × target share + 0.7 × air yards share.',racr:'Receiving yards divided by receiving air yards.',pacr:'Passing yards divided by passing air yards.'};
+ add(glossary[k]||'Source-recorded '+k.replaceAll('_',' ')+'.');
+ const games=d.games.filter(g=>g.season_type==='REG').slice().reverse();
+ const values=games.map(g=>g.stats[k]);const finite=values.filter(Number.isFinite);
+ if(finite.length){
+ const lo=Math.min(0,...finite),hi=Math.max(0,...finite),span=hi-lo||1;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 320 150');svg.setAttribute('width','100%');svg.setAttribute('role','img');svg.setAttribute('aria-label','Historical '+k.replaceAll('_',' ')+' by game, oldest first');
+ const y=v=>12+(hi-v)/span*110;
+ const axis=document.createElementNS(ns,'line');for(const [a,b] of Object.entries({x1:12,x2:308,y1:y(0),y2:y(0),stroke:'#BFC0C4'}))axis.setAttribute(a,b);svg.append(axis);
+ const w=296/games.length;
+ games.forEach((g,i)=>{const v=values[i];if(!Number.isFinite(v))return;const bar=document.createElementNS(ns,'rect');for(const [a,b] of Object.entries({x:12+i*w+1,y:Math.min(y(0),y(v)),width:Math.max(1,w-2),height:Math.max(1,Math.abs(y(v)-y(0))),fill:'#C6A66B'}))bar.setAttribute(a,b);const title=document.createElementNS(ns,'title');title.textContent=g.date+' · '+v;bar.append(title);svg.append(bar)});
+ out.append(svg);add('Oldest to newest · '+finite.length+'/'+games.length+' recorded values · range '+Math.min(...finite).toFixed(2)+' to '+Math.max(...finite).toFixed(2)+'. Missing values are not plotted.');
+ }else add('No recorded values available.');
+ }
  if(t==='Props'){
  if(line.value===''||!Number.isFinite(Number(line.value))){add('Enter a line to compare historical results.');return}
  const l=Number(line.value),games=d.games.filter(g=>g.season_type==='REG');
