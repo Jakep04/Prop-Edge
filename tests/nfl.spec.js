@@ -10,6 +10,7 @@ test('published NFL samples match official week 14 gamebook',()=>{
  expect(g.stats).toMatchObject(expected);
  }
 });
+test.use({serviceWorkers:'block'});
 test('NFL historical props count pushes and refuse missing values',async({page})=>{
  const id='00-9999999', retrieved_at='test-only';
  const games=[30,20,20,10,0].map((v,i)=>({date:'2026-12-0'+(5-i),season_type:'REG',team:'BUF',opponent:'GB',venue_side:'home',stats:{rushing_yards:v,receiving_yards:i===2?null:v}}));
@@ -19,8 +20,10 @@ test('NFL historical props count pushes and refuse missing values',async({page})
  await page.goto('/');
  await page.getByRole('button',{name:'Explore players'}).click();
  await page.locator('#nflLoad').click();
- await page.locator('#nflResults button').first().click();
+ await page.locator('#nflResults').getByRole('button',{name:/Synthetic test player/}).click();
+ await expect(page.locator('#profileBody')).toContainText('test-only');
  await page.locator('#profileTabs').getByRole('button',{name:'Props',exact:true}).click();
+ await page.locator('#profileBody select').selectOption('rushing_yards');
  await page.getByLabel('Historical prop line').fill('20');
  await expect(page.locator('#profileBody')).toContainText('Over 1/5 (20.0%) · Under 2/5 · Push 2/5');
  await page.locator('#profileBody select').selectOption('receiving_yards');
