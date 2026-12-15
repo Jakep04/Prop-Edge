@@ -1,0 +1,30 @@
+const {test,expect}=require('@playwright/test');
+test('navigation, player profile and manual projection',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/');
+ await page.getByRole('button',{name:'Explore players'}).click();
+ await expect(page.locator('#research')).toBeVisible();
+ await page.locator('#profileExamples button').first().click();
+ await expect(page.locator('#profile')).toBeVisible();
+ for(const tab of ['Game Log','Splits','Overview','Props']) await page.locator('#profileTabs').getByRole('button',{name:tab,exact:true}).click();
+ await page.locator('#profileProject').click();
+ await page.locator('#manualName').fill('Test player yards');
+ await page.locator('#logs').fill('10,20,30');
+ await page.locator('#line').fill('15');
+ await page.locator('#calculate').click();
+ await expect(page.locator('#result')).toContainText('20.00');
+ await page.locator('#save').click();
+ await expect(page.locator('#legCount')).toHaveText('1 LEGS');
+ await page.locator('[data-remove="0"]').click();
+ await expect(page.locator('#legCount')).toHaveText('0 LEGS');
+ expect(errors).toEqual([]);
+});
+test('mobile layout fits viewport',async({page})=>{
+ await page.goto('/');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ await page.locator('#menuToggle').click();
+ await expect(page.locator('#drawer')).toHaveClass(/open/);
+ await page.locator('#drawer').getByRole('button',{name:'Player research'}).click();
+ await expect(page.locator('#research')).toBeVisible();
+ await expect(page.locator('#drawer')).not.toHaveClass(/open/);
+});
