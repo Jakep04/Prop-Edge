@@ -9,10 +9,12 @@ def collect(year):
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
     required={"player_id","player_display_name","season","week","season_type","passing_yards","rushing_yards","receiving_yards"}
     if not required.issubset(reader.fieldnames or []): raise ValueError("Unexpected schema")
-    seen=set(); players={}
+    seen=set(); players={}; rejected=0
     for row in reader:
         pid=row["player_id"]
-        if not re.fullmatch(r"[0-9]{2}-[0-9]+",pid): raise ValueError("Invalid player ID")
+        if not re.fullmatch(r"[0-9]{2}-[0-9]+",pid or ""):
+            rejected+=1
+            continue
         week=int(row["week"])
         if int(row["season"])!=year or not 1<=week<=23 or row["season_type"] not in ("REG","POST"): raise ValueError("Invalid season/week")
         key=(pid,week,row["season_type"])
@@ -29,8 +31,10 @@ def collect(year):
         if not name: raise ValueError("Missing name")
         p=players.setdefault(pid,{"id":pid,"name":name,"games":[]})
         p["games"].append({"week":week,"season_type":row["season_type"],"team":row.get("team") or row.get("recent_team"),"opponent":row.get("opponent_team"),"stats":stats})
+    print("Excluded rows with invalid player IDs:",rejected)
+    if rejected>max(10,len(seen)*0.01): raise ValueError("Excessive invalid player IDs")
     if len(players)<100: raise ValueError("Unexpectedly small dataset")
-    return {"source":url,"attribution":"nflverse contributors / nflfastR player summary statistics","license":"https://creativecommons.org/licenses/by/4.0/","retrieved_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"season":year,"players":list(players.values())}
+    return {"source":url,"attribution":"nflverse contributors / nflfastR player summary statistics","license":"https://creativecommons.org/licenses/by/4.0/","retrieved_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"season":year,"excluded_invalid_id_rows":rejected,"players":list(players.values())}
 if __name__=="__main__":
     now=datetime.datetime.now(datetime.timezone.utc)
     year=now.year-(now.month<8)
