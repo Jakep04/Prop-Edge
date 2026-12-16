@@ -1,0 +1,40 @@
+name: Update score and odds cards
+on:
+  schedule:
+    - cron: '41 0,4,8,12,16,20 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/board.mjs, .github/workflows/snapshots.yml]
+permissions:
+  contents: write
+concurrency: provider-cards
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Render provider cards
+        id: cards
+        continue-on-error: true
+        env:
+          BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: node scripts/board.mjs
+      - name: Publish only rendered cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for card in data/{nfl,nba}-{score,odds}.html; do
+            if [ -f "$card" ]; then git add -- "$card"; fi
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh score and moneyline comparisons"
+          git push origin HEAD:main
+      - if: steps.cards.outcome == 'failure'
+        run: exit 1

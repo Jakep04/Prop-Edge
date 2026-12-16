@@ -54,3 +54,8 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Freeze 1,706 predictions across six markets. Daily 18:23 UTC workflow runs node scripts/forward.js. Score only the next published regular record strictly after issuance day and before the scoring day. Exclude late or same-day records. Unresolved forecasts stay pending. No inference about betting returns or availability. No forward outcomes yet.
 - [x] Run Chromium and WebKit including 320px roster navigation, snapshot fixtures, historical tests and forecast deduplication.
 - [ ] Verify authenticated provider responses with free keys, physical iPhone speed, future outcomes, remaining rights and actual league active lists. No iPhone device or free keys attached.
+
+## Scheduled snapshots
+- [x] Read optional repository Actions secrets in the trusted main-branch render step only. No keys in browser assets. The workflow skips missing providers, and commits only formatted cards.
+- [ ] Enter free keys and verify authenticated requests. In GitHub's web interface sign in as Jakep04, open Prop-Edge, then Settings → Secrets and variables → Actions → New repository secret. Add BALLDONTLIE_API_KEY and ODDS_API_KEY separately. Alternatively use gh secret set BALLDONTLIE_API_KEY --repo Jakep04/Prop-Edge and gh secret set ODDS_API_KEY --repo Jakep04/Prop-Edge from a trusted authenticated terminal, entering values only at the hidden prompts.
+- [ ] Check the first authenticated run under Actions → Update score and odds cards. Run workflow on main for an immediate refresh or await the four-hour schedule. Do not paste a key into a workflow input.

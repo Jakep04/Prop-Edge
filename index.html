@@ -40,7 +40,7 @@ body{background:var(--bg)}.app{padding:18px 20px 40px;max-width:960px}.top{displ
 <main>
 <section class="content active" id="home"><div class="report"><div class="eyebrow accent">THE EDGE REPORT</div><h1><span class="hero-side"><span class="metric">NFL</span></span> Intelligence</h1><p class="muted small">Matchups. Performance. Projections.</p></div><div class="spotlight"><div class="eyebrow accent">PLAYER RESEARCH</div><h2>Performance profiles</h2><p class="muted small">Search NFL and NBA players, compare matchups and test prop lines.</p><button class="btn ghost" onclick="switchTab('research')">Explore players ↗</button></div>
  <div class="section-head"><div><h2>NFL game board</h2><p>NFL schedules and scores.</p></div><span class="eyebrow">Curated research</span></div>
- <div id="seasonBoard" class="panel"></div><details class="panel" id="snapshots"><summary>Score and odds snapshots</summary>
+ <div id="seasonBoard" class="panel"></div><details class="panel" id="snapshots"><summary>Score and odds snapshots</summary><div id="scheduledCards" aria-live="polite"></div><h3>Optional personal refresh</h3>
 <p class="small muted">Use your own free plan. Each click sends one request directly to the selected provider. No keys are saved by PROP EDGE. Data can be delayed.</p>
 <label>Provider<select class="search" id="provider"><option value="score">BALLDONTLIE · scores</option><option value="odds">The Odds API · US moneylines</option></select></label>
 <label>Free API key<input class="search" type="password" autocomplete="off" id="providerKey" spellcheck="false"></label>

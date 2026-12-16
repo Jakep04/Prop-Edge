@@ -169,3 +169,61 @@
     }
   };
 })();
+
+(() => {
+  let version = 0;
+  async function scheduledCards() {
+    const node = $("scheduledCards"),
+      current = ++version,
+      league = sport.toLowerCase();
+    node.replaceChildren();
+    if (!$("snapshots").open || !["nba", "nfl"].includes(league)) return;
+    for (const type of ["score", "odds"]) {
+      const card = document.createElement("div");
+      card.className = "panel";
+      const title = document.createElement("strong");
+      title.textContent =
+        type === "score"
+          ? "BALLDONTLIE · game scores"
+          : "The Odds API · best US moneylines compared";
+      const status = document.createElement("p");
+      status.textContent = "Loading…";
+      card.append(title, status);
+      node.append(card);
+      try {
+        const r = await fetch("./data/" + league + "-" + type + ".html", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!r.ok) throw Error();
+        const doc = new DOMParser().parseFromString(
+          await r.text(),
+          "text/html",
+        );
+        if (current !== version) return;
+        const stamp = Date.parse(
+          doc.querySelector("section time")?.textContent,
+        );
+        const age = Date.now() - stamp;
+        if (!Number.isFinite(age) || age < 0 || age > 6 * 3600000)
+          throw Error();
+        const lines = doc.querySelectorAll("section p");
+        status.textContent =
+          "Snapshot · " +
+          new Date(stamp).toLocaleString() +
+          (lines.length ? " · verify before use" : " · no eligible results");
+        for (const line of lines) {
+          const row = document.createElement("p");
+          row.textContent = line.textContent;
+          card.append(row);
+        }
+      } catch {
+        status.textContent = "No recent automatic snapshot available.";
+      }
+    }
+  }
+  $("snapshots").addEventListener("toggle", scheduledCards);
+  document
+    .querySelectorAll(".tab")
+    .forEach((t) => t.addEventListener("click", scheduledCards));
+})();
