@@ -180,3 +180,11 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Copy FanDuel link refreshes published offers and copies one ordered URL when every pick qualifies. Show a selectable link if the clipboard is denied. Label text-only copies separately and identify blocking picks.
 - [x] Local Chromium and emulated iPhone WebKit passed 20/20 focused checks. The final 6/6 handoff rerun included clipboard denial, NFL same-game and multi-game slips and a three-leg NBA slip with overlapping offers. A local replay of the December 16 NBA snapshot produced a URL with three ID pairs.
 - [ ] Verify the undocumented URL opens all intended legs in the installed FanDuel app on a physical iPhone. Check every pick before proceeding. Browser URL tests cannot establish native prefill.
+
+## Pregame freshness
+
+- [x] Schedule additional NFL and NBA checks every half hour from 16:11 through 03:41 UTC alongside the original runs. Skip extra score and moneyline calls. Preserve the manual date option.
+- [x] Limit each extra run to one main and alternate pair per league using surplus credits. Check the actual balance and skip an extra request when published odds have over two minutes left. Rotate simultaneous starts and retain the 15-minute expiry.
+- [x] Check for new publications every 20 seconds on visible player and parlay views. No sportsbook API calls from this polling loop.
+- [ ] Verify actual Actions timing, provider balance and published coverage after merge.
+- [x] Local schedule and prop tests passed 16/16 on Chromium and emulated iPhone WebKit. Both stored league snapshots passed the two-minute boundary check.

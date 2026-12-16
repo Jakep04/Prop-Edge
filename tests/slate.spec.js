@@ -101,3 +101,45 @@ for (const league of ["NFL", "NBA"])
       await expect(page.locator(".matchPlayers")).toHaveCount(0);
     },
   );
+
+test("pregame updates spend only surplus on imminent games across UTC midnight", async () => {
+  const { fetchDay, reserve } = await import("../scripts/prop-pilot.mjs");
+  const now = Date.parse("2026-12-31T00:11:00Z");
+  const events = [10, 40, 40, 90].map((mins, i) => ({
+    id: String(i).repeat(32),
+    sport_key: "basketball_nba",
+    commence_time: new Date(now + mins * 60000).toISOString(),
+    away_team: "City Away" + i,
+    home_team: "City Home" + i,
+  }));
+  const fixtures = events.map((_, i) => ["2026-12-30", "Away" + i, "Home" + i]);
+  const floor = reserve(now, "surplus");
+  for (const extra of [NaN, 0, 1, 2, 100]) {
+    const calls = [];
+    await fetchDay({
+      events,
+      fixtures,
+      now,
+      automatic: true,
+      pregame: true,
+      remaining: floor + extra,
+      league: "NBA",
+      roster: { players: [] },
+      keys: ["points", "alt", "reb", "alt_reb"],
+      get: async (path, params) => {
+        calls.push([path, params.markets]);
+        return {
+          remaining: 500,
+          body: events.find((e) => path.includes(e.id)),
+        };
+      },
+    });
+    expect(calls).toHaveLength(extra >= 2 ? 1 : 0);
+    if (calls.length) {
+      expect(calls[0][1]).toBe("points,alt");
+      expect(
+        [events[1], events[2]].some((e) => calls[0][0].includes(e.id)),
+      ).toBe(true);
+    }
+  }
+});

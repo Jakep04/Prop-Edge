@@ -1054,5 +1054,5 @@ async function checkLineRevision() {
     /* Existing expiry timers remain authoritative offline. */
   }
 }
-setInterval(checkLineRevision, 60000);
+setInterval(checkLineRevision, 20000);
 document.addEventListener("visibilitychange", checkLineRevision);
