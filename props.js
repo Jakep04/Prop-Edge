@@ -623,6 +623,8 @@ function tapLines(offers, choose, initial = offers[0]) {
           );
           button.quote = q;
           button.append(node("strong"), node("small", priceText(q.price)));
+          if (q.previous)
+            button.append(node("small", movementLabel(q), "accent"));
           grid.append(button);
         }
         if (grid.isConnected) updateBookButtons();

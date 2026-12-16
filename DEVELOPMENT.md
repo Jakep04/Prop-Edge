@@ -188,3 +188,20 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Check for new publications every 20 seconds on visible player and parlay views. No sportsbook API calls from this polling loop.
 - [ ] Verify actual Actions timing, provider balance and published coverage after merge.
 - [x] Local schedule and prop tests passed 16/16 on Chromium and emulated iPhone WebKit. Both stored league snapshots passed the two-minute boundary check.
+
+## Private beta readiness · December 16
+
+- [x] Reviewed [beta plan, budget options and projection replay](BETA.md). No purchase or advertising authorization.
+- [x] Recomputed archive checks and independently compared a sample of 476 statistics in 15 final box scores. See [source notes](SOURCES.md).
+- [x] Added visible quote time, shortcut to priced games and scheduled public coverage sampling. Tested the live snapshot reader locally.
+- [x] Added plain-language beta terms, privacy, responsible-play resources and feedback instructions. Verified support and hosting links.
+- [x] Jacob reports successful FanDuel tests with friends. Automated desktop and iPhone WebKit emulation passed 26/26 targeted tests including copy, share, blocked IDs, expired quotes and help navigation.
+- [ ] Collect anonymous test results, separated by sport and scenario, and review scheduled coverage over seven days.
+- [ ] Check future prediction results after settlement. Review legal, licensing, hosting and platform requirements before promotion.
+
+## Game tracking and sportsbook movement
+
+- [x] Added continuous scheduling for NFL and NBA scores. Verified 144 unique daily scheduler slots at ten-minute spacing. GitHub scheduling and Pages propagation remain best effort. Extra slots skip odds calls.
+- [x] Keep the current bookmaker feed until a replacement works. Display changes between observed main lines and identical alternate thresholds in the active page.
+- [x] 24 focused Playwright checks passed on desktop Chromium and mobile WebKit, including 13 games, midnight rollover, expiry and price separation. No physical iPhone used in this run.
+- [ ] Verify production score timing during actual games after merge. Check the optional free secondary source in the manual Check secondary game coverage workflow if a free key is available. Player box scores and sportsbook replacement remain unverified.

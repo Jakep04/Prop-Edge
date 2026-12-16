@@ -71,3 +71,22 @@ The browser checks a static revision file and reloads changed cards. This does n
 The existing six score runs and three moneyline windows are unchanged. Additional scheduled runs use The Odds API event list to find games on the current Eastern date starting more than 15 and at most 75 minutes away. Extra prop checks use surplus only and request at most two markets per league, passing yards and its alternate for NFL or points and its alternate for NBA. Regular prop runs spread the available budget across remaining days and may cover a subset of games. A manual date run can still request the full slate within the reserve.
 
 While a profile or parlay is visible, the browser checks the publication marker every 20 seconds. This supersedes the earlier one-minute interval. A scheduled check does not guarantee fresh offers. Actions delays, provider timestamps, monthly credits and publication time all affect availability.
+
+## External box-score sample · December 16, 2026
+
+Compared the local NFL and NBA archives to final ESPN box scores using the [NFL schedule](https://www.espn.com/nfl/scoreboard/_/dates/20261213) and [NBA schedule](https://www.espn.com/nba/scoreboard/_/date/20261215). For local verification only, inspected the corresponding site summary responses. No ESPN payload is shipped or fetched by this audit from the app. The two publishers may share upstream sources.
+
+- NFL events 401873110 through 401873122 on Dec 13. All 350 reported passing, rushing and receiving yardage values checked against corresponding local rows matched. Eleven values needed the eight reviewed name variants recorded in the audit script.
+- NBA events 401910115 and 401910116 on Dec 15. All 126 points, rebounds and assists values for players with reported stats matched.
+
+For Python 3.11+ supply local final summary files named by event ID to `python3 scripts/check-boxes.py nfl /path/to/4018731{10..22}.json` and `python3 scripts/check-boxes.py nba /path/to/40191011{5,6}.json` in Bash. Matching requires a unique player for the date, team and opponent. Name exceptions apply only to the stated events. This sample does not test missing rows on the comparison site, advanced metrics, every player or projection accuracy.
+
+## Game tracker and observed prices
+
+PROP EDGE requests both leagues through the existing [NFL](https://nfl.balldontlie.io/) and [NBA](https://nba.balldontlie.io/) Games endpoints. The free tier lists games and five requests per minute, excluding individual game player stats. Each scheduled run makes one game request per league, including adjacent dates for UTC starts and games crossing Eastern midnight. The Games tracker checks for published scores once per minute when visible, hides snapshots aged 15 minutes or older and links to [NFL scores](https://www.nfl.com/scores) or [NBA games](https://www.nba.com/games). Publication can be delayed or skipped. Neither a time stamp nor a score establishes player production.
+
+The price tracker compares observations in the same open page for up to 24 hours before start. It keeps the current odds provider active. Comparison requires the same league, event, date, teams, player, market, sportsbook and side. For alternate lines the threshold must also match. The previous price cannot be added to a slip. Price tracking does not measure changes between observations.
+
+[FanDuel terms](https://www.fanduel.com/terms) require express written permission for automated access except RSS. [DraftKings NJ terms](https://sportsbook.draftkings.com/legal/nj-terms-of-use) restrict automated collection. No sportsbook scraping is used.
+
+The optional manual coverage test follows the [SportsGameOdds API schema](https://sportsgameodds.com/openapi.json), [limits](https://sportsgameodds.com/docs/info/rate-limiting), [pricing](https://sportsgameodds.com/pricing) and [terms](https://sportsgameodds.com/terms). The Amateur plan lists 2,500 monthly objects and ten-minute updates for testing and development. The [WebSocket service](https://sportsgameodds.com/docs/guides/realtime-streaming-api) requires AllStar or a custom plan. The manual check requires an existing free key in the repository secret SGO_API_KEY, checks the plan and remaining capacity first, then requests at most one in-progress event for one league. It prints counts only. No raw responses, account details or keys are published. A successful check alone does not verify player identity, statistical accuracy, odds freshness or public display rights. Do not activate a trial or paid plan.

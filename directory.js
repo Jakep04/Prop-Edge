@@ -830,6 +830,7 @@ document
   .forEach((b) => b.addEventListener("click", renderBoard));
 
 function setPage(page) {
+  if (page === "games") updateGameTracker();
   if (page === "parlay" || page === "profile") checkLineRevision();
   if (page === "parlay") {
     drawSchedule();
