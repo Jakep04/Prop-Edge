@@ -28,6 +28,49 @@ def validate_stats(stats):
     for a,b in (("completions","attempts"),("passing_interceptions","attempts"),("passing_tds","completions"),("receptions","targets")):
         if a in stats and b in stats and stats[a]>stats[b]:
             raise ValueError("Inconsistent counts: "+a+"/"+b)
+SNAP_BASE="https://github.com/nflverse/nflverse-data/releases/download/snap_counts/"
+PLAYER_URL="https://github.com/nflverse/nflverse-data/releases/download/players/players.csv"
+def csv_source(url):
+    with urllib.request.urlopen(url,timeout=90) as response:
+        raw=response.read(40_000_001)
+    if len(raw)>40_000_000: raise ValueError("Source too large")
+    return list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+def attach_snaps(players,year):
+    ids={}
+    for row in csv_source(PLAYER_URL):
+        pfr=row.get("pfr_id"); gsis=row.get("gsis_id")
+        if pfr and gsis and re.fullmatch(r"[0-9]{2}-[0-9]+",gsis):
+            ids.setdefault(pfr,set()).add(gsis)
+    url=SNAP_BASE+f"snap_counts_{year}.csv"
+    rows=csv_source(url)
+    fields=("offense_snaps","offense_pct","defense_snaps","defense_pct","st_snaps","st_pct")
+    if not rows or not {"pfr_player_id","game_id","team",*fields}.issubset(rows[0]):
+        raise ValueError("Unexpected snap schema")
+    lookup={}
+    for row in rows:
+        candidates=ids.get(row["pfr_player_id"],set())
+        if len(candidates)!=1: continue
+        key=(next(iter(candidates)),row["game_id"],row["team"])
+        if key in lookup: raise ValueError("Duplicate snap record")
+        stats={}
+        for field in fields:
+            raw=row[field]
+            if raw in ("","NA","NaN",None): continue
+            v=float(raw)
+            if not math.isfinite(v) or v<0 or (field.endswith("_pct") and v>1) or (field.endswith("_snaps") and not v.is_integer()):
+                raise ValueError("Invalid snap metric "+field)
+            stats[field]=v
+        lookup[key]=stats
+    matched=0
+    for pid,p in players.items():
+        for g in p["games"]:
+            snap=lookup.get((pid,g["game_id"],g["team"]))
+            if not snap: continue
+            g["stats"].update(snap)
+            matched+=1
+    if not matched: raise ValueError("No snap records matched")
+    print("Matched snap records:",matched)
+    return url
 def collect(year):
     games=schedule(year)
     url=BASE+f"stats_player_week_{year}.csv"
@@ -72,7 +115,8 @@ def collect(year):
     print("Excluded rows with invalid player IDs:",rejected)
     if rejected>max(10,len(seen)*0.01): raise ValueError("Excessive invalid player IDs")
     if len(players)<100: raise ValueError("Unexpectedly small dataset")
-    return {"source":url,"schedule_source":SCHEDULE,"attribution":"nflverse contributors / nflfastR player summary statistics","license":"https://creativecommons.org/licenses/by/4.0/","retrieved_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"season":year,"excluded_invalid_id_rows":rejected,"players":list(players.values())}
+    snap_source=attach_snaps(players,year)
+    return {"source":url,"snap_source":snap_source,"player_mapping_source":PLAYER_URL,"schedule_source":SCHEDULE,"attribution":"nflverse contributors / nflfastR player summary statistics","license":"https://creativecommons.org/licenses/by/4.0/","retrieved_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"season":year,"excluded_invalid_id_rows":rejected,"players":list(players.values())}
 if __name__=="__main__":
     now=datetime.datetime.now(datetime.timezone.utc)
     year=now.year-(now.month<8)
