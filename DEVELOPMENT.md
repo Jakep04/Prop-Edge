@@ -154,3 +154,13 @@ Follow-up verification passed 16/16 targeted cases with retries off across deskt
 - [x] Support an optional second NFL event for FanDuel main and alternate passing yards. Publication costs up to two extra free credits per eligible refresh while preserving the existing moneyline reserve. No extra schedule. The 15-minute freshness limit means long periods without eligible lines.
 - [ ] From the integrated builder on a physical iPhone, start with an empty FanDuel slip. Test same-game, multi-game, larger slips, copy and share. Compare every event, player, market, side and line exactly once. Check changed and removed lines. Stop before wagering. Any partial transfer fails acceptance.
 - [x] Local Chromium and iPhone 13 WebKit emulation with retries off. Existing suite passed 69/70 initially. The timed-out 1280px WebKit prop case passed alone. The new 320px handoff suite passed 4/4 in a single-worker rerun after reducing fixture downloads. Earlier concurrent runs hit two WebKit timeouts. Clipboard and share are mocked. No wager or external sportsbook request in these tests.
+
+## Scheduled games and one-tap lines
+
+- [x] Select an NFL or NBA matchup. Open either team for research even without prices. On a priced game, use Chart and return to the same matchup.
+- [x] Tap a main or alternate line to add it. Tap again to remove or choose a replacement. Only all-FanDuel slips support the experimental link.
+- [x] Read-only three-book checks used 12 free credits, plus six for the initial NBA check. No new subscription or client key.
+- [x] Initial focused tests passed 14/14 on Chromium and emulated iPhone WebKit including 320px game selection, research return, alternate replacement and unquoted games.
+- [ ] Continuous all-player prices remain outside the free quota. Physical iPhone verification of NBA handoff is pending.
+
+This supersedes the previous schedule. Scores keep six daily runs. Team moneylines run at 00, 16 and 20 UTC hours to reserve quota for props. NFL runs Thursday and Sunday from 16 UTC for up to two games, with passing yards only on the second. NBA runs daily from 20 UTC for one game. Actions runs at minute 41 and can be delayed. Manual main dispatches or main pushes affecting the snapshot workflow or board script also request a refresh. Refresh on the website checks published cards only. Quotes expire 15 minutes after the market update or at game start if earlier.

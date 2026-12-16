@@ -52,7 +52,7 @@ async function localJSON(path) {
 
 async function openDirectory(league) {
   $("lineLab").hidden = league !== "NFL";
-  if (league === "NFL") loadBooks();
+  loadBooks();
   const token = ++request;
   directory = null;
   browseAll = false;
@@ -546,10 +546,11 @@ function drawDirectory(more = false) {
           d.period = String(index.season - 1);
         }
         d.lastTeam = p.last_recorded_team;
-        if (league === "NFL") {
+        {
           const events = bookEvents(await loadBooks());
           const event = events.find(
             (e) =>
+              (e.league || "NFL") === league &&
               (!origin?.quote || origin.quote.event === e.id) &&
               e.offers.some((q) => q.player === p.id && q.team === d.lastTeam),
           );
@@ -690,6 +691,8 @@ async function renderBoard() {
   try {
     const games = await localJSON(league.toLowerCase() + "/board");
     if (league !== sport) return;
+    slates.set(league, games);
+    drawSchedule();
     const dates = [...new Set(games.map((g) => g[0]))];
     const days = document.createElement("select");
     days.className = "search";
@@ -787,6 +790,17 @@ async function renderBoard() {
           };
           row.append(b);
         }
+        if (!final && date >= today)
+          row.append(
+            action(
+              "Props & research ›",
+              () => {
+                switchTab("parlay");
+                selectMatch({ league, date, away, home });
+              },
+              "jump",
+            ),
+          );
         list.append(row);
       }
     };
@@ -798,6 +812,10 @@ async function renderBoard() {
     board.replaceChildren(controls, list, source);
     days.onchange();
   } catch {
+    if (league === sport) {
+      slates.set(league, []);
+      drawSchedule();
+    }
     if (league === sport)
       board.textContent = $("gamePreview").textContent =
         "Schedule unavailable.";
@@ -809,6 +827,11 @@ document
 
 function setPage(page) {
   if (page === "parlay") {
+    drawSchedule();
+    if ($("builderLab").dataset.league !== sport) {
+      $("builderLab").dataset.league = sport;
+      drawBooks($("builderLab"), liveBooks());
+    }
     loadBooks();
     $("builderLab").open = true;
   }

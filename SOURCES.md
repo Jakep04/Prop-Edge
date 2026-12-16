@@ -53,3 +53,9 @@ Counts include sides across 12 returned books and 12 matched players. These are 
 The [second test run](https://github.com/PropEdgeCo/Prop-Edge/actions/runs/49876825042) produced two indexed links from current individual selections. The tester reported both worked. Each contained two passing-yard selections including one alternate. One spanned two games and the other used one game. This is limited user feedback. FanDuel's [iOS association file](https://sportsbook.fanduel.com/.well-known/apple-app-site-association) covers the sportsbook domain but does not document the indexed query format or guarantee app behavior.
 
 The integrated flow is experimental. Review every leg in FanDuel, especially same-game combinations and alternate thresholds. The link carries market and selection identifiers. It cannot lock prices, guarantee availability, verify the resulting slip or submit a wager. Copy picks remains available separately. No SharpSports subscription or new API key is required.
+
+## Three-book NFL and NBA snapshots
+
+The [provider catalog](https://the-odds-api.com/sports-odds-data/bookmaker-apis.html) lists DraftKings, FanDuel and theScore Bet (formerly ESPN BET, still keyed as espnbet). The [market list](https://the-odds-api.com/sports-odds-data/betting-markets.html) includes NBA points, rebounds and assists with alternates. NBA names must uniquely match one participant team in current-season records for a scheduled game. Last-recorded teams cannot guarantee active status.
+
+The December 16, 2026 [three-book check](https://github.com/PropEdgeCo/Prop-Edge/actions/runs/49882210622) matched 665 NFL outcomes and 1,216 NBA outcomes across one game per sport. Counts include both sides and alternate thresholds. Availability varies by event and book.

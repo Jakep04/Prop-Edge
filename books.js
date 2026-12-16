@@ -6,7 +6,21 @@ let bookEvent,
 async function loadBooks(force = false) {
   if (force || !pendingBooks || Date.now() >= nextFetch) {
     nextFetch = Date.now() + 60000;
-    const request = readBooks()
+    const request = Promise.all(
+      ["NFL", "NBA"].map((league) => readBooks(league).catch(() => null)),
+    )
+      .then((results) => {
+        const [first, ...additional] = results.flatMap((result) =>
+          bookEvents(result),
+        );
+        if (
+          !first ||
+          new Set([first, ...additional].map((e) => e.id)).size !==
+            1 + additional.length
+        )
+          return null;
+        return { ...first, additional };
+      })
       .catch(() => null)
       .then((event) => {
         if (pendingBooks !== request) return pendingBooks;
@@ -18,22 +32,34 @@ async function loadBooks(force = false) {
   }
   return pendingBooks;
 }
-async function readBooks() {
-  const response = await fetch("./data/nfl-lines.html", {
-    cache: "no-cache",
-    signal: AbortSignal.timeout(4000),
-  });
+async function readBooks(league = "NFL") {
+  const response = await fetch(
+    "./data/" + league.toLowerCase() + "-lines.html",
+    {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(4000),
+    },
+  );
   if (!response.ok) return null;
   const cards = new DOMParser()
     .parseFromString(await response.text(), "text/html")
     .querySelectorAll("section[data-id]");
-  if (!cards.length) return null;
-  const [roster, context] = await Promise.all([
-    localJSON("nfl/roster"),
-    localJSON("nfl/context"),
-  ]);
+  if (
+    ![...cards].some(
+      (card) =>
+        Date.parse(card.dataset.start) > Date.now() &&
+        [...card.querySelectorAll("option")].some(
+          (o) => Date.parse(o.dataset.expires) > Date.now(),
+        ),
+    )
+  )
+    return null;
+  const [roster, context] =
+    league === "NBA"
+      ? await localJSON("nba/index").then((index) => [index, index])
+      : await Promise.all([localJSON("nfl/roster"), localJSON("nfl/context")]);
   const events = Array.from(cards, (card) =>
-    readBookCard(card, roster, context),
+    readBookCard(card, roster, context, league),
   ).filter(Boolean);
   if (!events.length || new Set(events.map((e) => e.id)).size !== events.length)
     return null;
@@ -46,7 +72,8 @@ function bookEvents(first = bookEvent) {
 function quoteEvent(q) {
   return bookEvents().find((e) => e.id === q.event);
 }
-function readBookCard(card, roster, context) {
+function readBookCard(card, roster, context, league) {
+  if (card.dataset.league !== league) return null;
   const { id, start: startsAt, away, home, date } = card.dataset;
   if (
     !/^[0-9a-f]{32}$/.test(id) ||
@@ -66,8 +93,11 @@ function readBookCard(card, roster, context) {
     roster.players
       .filter(
         (p) =>
-          p.confirmed &&
-          p.week === roster.week &&
+          (league === "NBA"
+            ? p.records > 0 &&
+              p.last_date >= roster.season + "-10-01" &&
+              p.last_date <= roster.asof
+            : p.confirmed && p.week === roster.week) &&
           [away, home].includes(p.last_recorded_team),
       )
       .map((p) => [p.id, p]),
@@ -95,6 +125,7 @@ function readBookCard(card, roster, context) {
     }
     offers.push({
       destination,
+      league,
       event: id,
       player: q.player,
       playerName: p.name,
@@ -128,7 +159,7 @@ function readBookCard(card, roster, context) {
     if (new Set(rows.map((q) => q.destination.url)).size > 1)
       for (const q of rows) q.destination = null;
   }
-  const event = { id, startsAt, date, away, home, offers };
+  const event = { id, league, startsAt, date, away, home, offers };
   event.offers = [...new Set(offers.map((q) => q.player))].flatMap((id) =>
     currentOffers({ id, propEvent: event }),
   );
@@ -146,6 +177,7 @@ function liveBooks() {
 }
 function refreshBooks() {
   clearTimeout(expiryWatch);
+  drawSchedule();
   const offers = liveBooks();
   for (const panel of document.querySelectorAll(".bookLab"))
     drawBooks(panel, offers, true);
@@ -181,6 +213,18 @@ function setupLab(panel) {
     select.setAttribute("aria-label", label);
     filters.append(select);
   }
+  if (panel.id === "builderLab") {
+    const toggle = action(
+      "Filters",
+      () => {
+        const open = filters.classList.toggle("expanded");
+        toggle.setAttribute("aria-expanded", String(open));
+      },
+      "jump filterToggle",
+    );
+    toggle.setAttribute("aria-expanded", "false");
+    filters.append(toggle);
+  }
   const quick = node("div", null, "commonProps");
   quick.setAttribute("role", "group");
   quick.setAttribute("aria-label", "Common props shortcuts");
@@ -192,6 +236,13 @@ function setupLab(panel) {
   drawBooks(panel, liveBooks());
 }
 function drawBooks(panel, offers, restoring = false) {
+  const builder = panel.id === "builderLab";
+  offers = offers.filter(
+    (q) => (q.league || "NFL") === (builder ? sport : "NFL"),
+  );
+  panel.classList.toggle("gameSelected", builder && !!chosenGame);
+  if (builder && chosenGame)
+    offers = offers.filter((q) => matchGame(quoteEvent(q), chosenGame));
   const filters = panel.querySelector(".bookFilters");
   if (!filters) return;
   const [input, game, team, book, market] = filters.children;
@@ -207,8 +258,8 @@ function drawBooks(panel, offers, restoring = false) {
   quick.replaceChildren();
   filters.hidden = !offers.length;
   panel.querySelector("small").textContent = offers.length
-    ? "NFL · The Odds API · Check prices before use"
-    : "No current NFL player lines. Player history is still available.";
+    ? "The Odds API · Check prices before use"
+    : "No current player lines. Player history is still available.";
   if (!offers.length) return;
   function options(el, labels, first) {
     const before = el.value;
@@ -225,6 +276,7 @@ function drawBooks(panel, offers, restoring = false) {
     events.map(eventLabel),
     events.length > 1 ? "All games" : undefined,
   );
+  game.hidden = !!(builder && chosenGame);
   if (game.value)
     offers = offers.filter((q) => eventLabel(quoteEvent(q)) === game.value);
   options(
@@ -244,6 +296,9 @@ function drawBooks(panel, offers, restoring = false) {
   );
   if (panel.id === "builderLab") {
     for (const [key, label] of [
+      ["points", "Points"],
+      ["rebounds", "Rebounds"],
+      ["assists", "Assists"],
       ["passing_yards", "Pass yds"],
       ["rushing_yards", "Rush yds"],
       ["receiving_yards", "Rec yds"],
@@ -279,6 +334,36 @@ function drawBooks(panel, offers, restoring = false) {
         (events.length > 1 ? eventLabel(quoteEvent(first)) : first.team) +
         " · " +
         marketLabel(first.market);
+    if (builder && chosenGame) {
+      const entry = node("article", null, "gameMarket");
+      const heading = node("div", null, "tapHead");
+      let current =
+        qs.find((q) => legs.some((p) => samePick(p, q))) ||
+        qs.find((q) => !q.alternate && q.bookId === "fanduel") ||
+        qs.find((q) => !q.alternate) ||
+        first;
+      const research = action(
+        "Chart ›",
+        () => openOfferChart(current, research, false),
+        "jump bookChart",
+      );
+      research.offer = current;
+      research.setAttribute("aria-label", "Chart " + title);
+      heading.append(node("strong", title), research);
+      entry.append(
+        heading,
+        tapLines(
+          qs,
+          (q) => {
+            current = q;
+            research.offer = q;
+          },
+          current,
+        ),
+      );
+      list.append(entry);
+      continue;
+    }
     const count = new Set(qs.map((q) => q.book)).size;
     const group = disclosure(
       title + " · " + count + (count === 1 ? " book" : " books"),
@@ -428,6 +513,7 @@ function drawBooks(panel, offers, restoring = false) {
       group.ontoggle();
     }
   }
+  if (builder && chosenGame) updateBookButtons();
 }
 function openOfferChart(quote, button, compare) {
   if (!liveBooks().includes(quote)) {
@@ -445,7 +531,12 @@ function openOfferChart(quote, button, compare) {
     compare,
     builderOpen: $("builderLab").open,
   };
-  openRef({ league: "NFL", kind: "player", id: quote.player, origin });
+  openRef({
+    league: quote.league || "NFL",
+    kind: "player",
+    id: quote.player,
+    origin,
+  });
 }
 function eventLabel(event) {
   return event.away + " @ " + event.home + " · " + event.date;
@@ -453,7 +544,7 @@ function eventLabel(event) {
 function legMatch(p, q) {
   return (
     p.event === q.event &&
-    p.playerId === "NFL-" + q.player &&
+    p.playerId === (q.league || "NFL") + "-" + q.player &&
     p.market === q.market
   );
 }
@@ -470,7 +561,7 @@ function samePick(p, q) {
 function bookedLeg(q) {
   return {
     name: q.playerName + " · " + marketLabel(q.market),
-    playerId: "NFL-" + q.player,
+    playerId: (q.league || "NFL") + "-" + q.player,
     market: q.market,
     side: q.side,
     line: q.line,
@@ -512,15 +603,19 @@ function setProfileAction(b) {
 function updateBookButtons() {
   for (const b of document.querySelectorAll(".pickButtons button"))
     setProfileAction(b);
-  for (const b of document.querySelectorAll(".bookToggle")) {
+  for (const b of document.querySelectorAll(".bookToggle,.tapOffer")) {
     const q = b.quote,
       prior = legs.find((p) => legMatch(p, q)),
       selected = prior && samePick(prior, q);
-    b.textContent = selected ? "Remove" : prior ? "Replace" : "Add";
+    const verb = selected ? "Remove" : prior ? "Replace" : "Add";
+    if (b.classList.contains("tapOffer")) {
+      b.querySelector("strong").textContent =
+        (selected ? "✓ " : prior ? "↔ " : "+ ") + q.side + " " + q.line;
+    } else b.textContent = verb;
     b.setAttribute("aria-pressed", String(!!selected));
     b.setAttribute(
       "aria-label",
-      b.textContent +
+      verb +
         " " +
         q.playerName +
         " " +
@@ -632,3 +727,135 @@ function reviewActions(info, p, index) {
   edit.append(select, preview, apply);
   info.append(edit);
 }
+
+// The schedule is independent of the much smaller set of published prices.
+const slates = new Map();
+let chosenGame, slateDate;
+function matchGame(e, g) {
+  return (
+    !!e &&
+    (e.league || "NFL") === g.league &&
+    e.date === g.date &&
+    e.away === g.away &&
+    e.home === g.home
+  );
+}
+function selectMatch(game, date = game?.date) {
+  chosenGame = game;
+  slateDate = date;
+  const lab = $("builderLab");
+  lab.open = true;
+  lab.querySelector(".bookFilters").classList.remove("expanded");
+  lab.querySelector(".filterToggle").setAttribute("aria-expanded", "false");
+  for (const field of lab.querySelectorAll(
+    ".bookFilters input,.bookFilters select",
+  ))
+    field.value = "";
+  drawBooks(lab, liveBooks());
+  drawSchedule();
+}
+function drawSchedule() {
+  const root = $("parlayGames");
+  if (!root || !$("parlay").classList.contains("active")) return;
+  if (chosenGame?.league !== sport) chosenGame = null;
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/New_York",
+  });
+  const games = (slates.get(sport) || [])
+    .filter(([day, , , a, h]) => day >= today && a === null && h === null)
+    .map(([date, away, home]) => ({ date, away, home, league: sport }));
+  const live = new Set(liveBooks().map(quoteEvent));
+  const priced = (g) => [...live].some((e) => matchGame(e, g));
+  const days = [...new Set(games.map((g) => g.date))];
+  if (!days.includes(slateDate))
+    slateDate = games.find(priced)?.date || days[0];
+  const head = node("div", null, "slateHead");
+  const day = node("select", null, "search");
+  day.setAttribute("aria-label", "Schedule date (Eastern)");
+  for (const date of days) {
+    const label = new Date(date + "T12:00:00Z").toLocaleDateString("en-US", {
+      timeZone: "America/New_York",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
+    day.add(
+      new Option(
+        label +
+          (games.some((g) => g.date === date && priced(g)) ? " · Props" : ""),
+        date,
+      ),
+    );
+  }
+  day.value = slateDate;
+  day.onchange = () => selectMatch(null, day.value);
+  const all = action("All lines", () => selectMatch(null), "slateAll");
+  all.setAttribute("aria-pressed", String(!chosenGame));
+  const reload = action(
+    "↻",
+    async () => {
+      reload.disabled = true;
+      await loadBooks(true);
+    },
+    "slateAll",
+  );
+  reload.setAttribute("aria-label", "Refresh published lines");
+  head.append(node("strong", sport), day, all, reload);
+  const list = node("div", null, "slateList");
+  root.replaceChildren(head, list);
+  if (!days.length) {
+    day.hidden = true;
+    list.append(
+      node(
+        "small",
+        slates.has(sport) ? "No upcoming games listed." : "Checking schedule…",
+      ),
+    );
+    return;
+  }
+  const visible = chosenGame
+    ? [chosenGame]
+    : games
+        .filter((g) => g.date === slateDate)
+        .sort((a, b) => Number(priced(b)) - Number(priced(a)));
+  for (const g of visible) {
+    const card = action(
+      "",
+      () => selectMatch(chosenGame ? null : g, g.date),
+      "slateGame",
+    );
+    card.setAttribute("aria-pressed", String(!!chosenGame));
+    card.append(
+      node(
+        "strong",
+        (teamNames[g.away] || g.away) + " @ " + (teamNames[g.home] || g.home),
+      ),
+      node(
+        "small",
+        chosenGame ? "Change game" : priced(g) ? "Props ›" : "Research ›",
+        priced(g) ? "accent" : "muted",
+      ),
+    );
+    list.append(card);
+  }
+  if (chosenGame) {
+    const { league, away, home } = chosenGame;
+    const links = node("div", null, "slateTeams");
+    for (const id of [away, home])
+      links.append(
+        action(
+          (teamNames[id] || id) + " players",
+          () => openRef({ league, kind: "team", id }),
+          "jump",
+        ),
+      );
+    root.append(links);
+  }
+}
+document.querySelectorAll(".tab").forEach((b) =>
+  b.addEventListener("click", () => {
+    chosenGame = null;
+    slateDate = null;
+    if ($("parlay").classList.contains("active")) selectMatch(null);
+  }),
+);

@@ -97,7 +97,7 @@
     const url = odds
       ? "https://api.the-odds-api.com/v4/sports/" +
         (nba ? "basketball_nba" : "americanfootball_nfl") +
-        "/odds/?regions=us&markets=h2h&oddsFormat=american&apiKey=" +
+        "/odds/?bookmakers=fanduel,draftkings,espnbet&markets=h2h&oddsFormat=american&apiKey=" +
         encodeURIComponent(secret)
       : "https://api.balldontlie.io/" +
         (nba ? "" : "nfl/") +
@@ -185,7 +185,7 @@
       title.textContent =
         type === "score"
           ? "BALLDONTLIE · game scores"
-          : "The Odds API · best US moneylines compared";
+          : "The Odds API · selected US moneylines";
       const status = document.createElement("p");
       status.textContent = "Loading…";
       card.append(title, status);

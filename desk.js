@@ -299,7 +299,7 @@ function fillLegs(target, picks, editable) {
       const empty = node("div", null, "emptyParlay");
       empty.append(
         node("h3", "Build your first pick"),
-        node("p", "Choose a posted line in Find NFL props.", "muted"),
+        node("p", "Choose a posted line in Find player props.", "muted"),
         action("Find a player", allPlayers, "btn"),
       );
       target.append(empty);

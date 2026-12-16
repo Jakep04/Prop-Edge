@@ -1,3 +1,8 @@
+import {
+  bookmakers,
+  selectedBooks,
+  dailyMoneylines,
+} from "./books-catalog.mjs";
 import fanDuelDestination from "../book-links.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -38,6 +43,9 @@ const teams = {
   WAS: "Washington Commanders",
 };
 const stats = {
+  points: "points",
+  rebounds: "rebounds",
+  assists: "assists",
   pass_yds: "passing_yards",
   rush_yds: "rushing_yards",
   reception_yds: "receiving_yards",
@@ -54,15 +62,15 @@ const markets = ["pass", "rush", "reception"].flatMap((k) => [
   "player_" + k + "_yds",
   "player_" + k + "_yds_alternate",
 ]);
-const regions = ["us", "us2"];
+
 const name = (s) =>
   typeof s === "string"
     ? s.trim().toLowerCase().replace(/[.']/g, "").replace(/\s+/g, " ")
     : "";
-export function matchup(e, fixtures, now) {
+export function matchup(e, fixtures, now, league = "NFL") {
   if (
     !e ||
-    e.sport_key !== sport ||
+    e.sport_key !== (league === "NBA" ? "basketball_nba" : sport) ||
     !/^[a-f0-9]{32}$/.test(e.id) ||
     !(Date.parse(e.commence_time) > now)
   )
@@ -70,13 +78,28 @@ export function matchup(e, fixtures, now) {
   const date = new Date(e.commence_time).toLocaleDateString("sv-SE", {
     timeZone: "America/New_York",
   });
+  if (league === "NBA") {
+    return fixtures.find(
+      ([day, a, h]) =>
+        day === date &&
+        e.away_team?.endsWith(" " + a) &&
+        e.home_team?.endsWith(" " + h),
+    );
+  }
   return fixtures.find(
     ([day, a, h]) =>
       date === day && teams[a] === e.away_team && teams[h] === e.home_team,
   );
 }
-export function normalizeEvent(event, data, fixtures, roster, now) {
-  const fixture = matchup(event, fixtures, now);
+export function normalizeEvent(
+  event,
+  data,
+  fixtures,
+  roster,
+  now,
+  league = "NFL",
+) {
+  const fixture = matchup(event, fixtures, now, league);
   if (
     !fixture ||
     !["id", "sport_key", "commence_time", "away_team", "home_team"].every(
@@ -107,8 +130,13 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
         if (
           matches.length !== 1 ||
           !matches[0].id ||
-          !matches[0].confirmed ||
-          matches[0].week !== roster.week ||
+          (league === "NBA"
+            ? !(
+                matches[0].records > 0 &&
+                matches[0].last_date >= roster.season + "-10-01" &&
+                matches[0].last_date <= roster.asof
+              )
+            : !matches[0].confirmed || matches[0].week !== roster.week) ||
           !["Over", "Under"].includes(o.name) ||
           !Number.isFinite(o.point) ||
           !Number.isInteger(o.price) ||
@@ -172,6 +200,7 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
       for (const q of rows) q.links = null;
   }
   return {
+    league,
     id: event.id,
     startsAt: event.commence_time,
     date,
@@ -215,7 +244,7 @@ export async function pilot(
   const { body, remaining } = await get("");
   const now = Date.now(),
     day = new Date(now);
-  // Reserve both existing moneyline requests at each of six daily refreshes.
+  // Reserve both existing moneyline requests at each of three daily refreshes.
   const days =
     new Date(
       Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0),
@@ -224,7 +253,7 @@ export async function pilot(
     1;
   if (!(
     Number.isInteger(remaining) &&
-    remaining >= days * 12 + markets.length * regions.length
+    remaining >= days * dailyMoneylines + (checkLinks ? 2 : markets.length)
   )) {
     console.log("Quota reserve reached or unknown");
     return;
@@ -246,19 +275,20 @@ export async function pilot(
           bookmakers: "fanduel",
           markets: "player_pass_yds,player_pass_yds_alternate",
         }
-      : { regions: regions.join(","), markets: markets.join(",") }),
+      : { bookmakers, markets: markets.join(",") }),
     includeLinks: "true",
     includeSids: "true",
     oddsFormat: "american",
   });
   const normalized = normalizeEvent(
     event,
-    result.body,
+    selectedBooks(result.body),
     fixtures,
     roster,
     Date.now(),
   );
   const { date, away, home, offers } = normalized;
+  console.log("Books", [...new Set(offers.map((q) => q.book))]);
   console.log(
     date,
     away,
@@ -290,16 +320,16 @@ export async function pilot(
     fd.filter((q) => q.links?.game).length,
   );
   // Keep the existing moneyline reserve. Only the optional second game
-  // requests two additional FanDuel markets, once per published snapshot.
+  // requests two additional passing markets, once per published snapshot.
   if (
     secondGame &&
     next &&
     next.id !== event.id &&
-    result.remaining >= days * 12 + 2
+    result.remaining >= days * dailyMoneylines + 2
   ) {
     try {
       const extra = await get("/" + next.id + "/odds", {
-        bookmakers: "fanduel",
+        bookmakers,
         markets: "player_pass_yds,player_pass_yds_alternate",
         includeLinks: "true",
         includeSids: "true",
@@ -307,7 +337,7 @@ export async function pilot(
       });
       const other = normalizeEvent(
         next,
-        extra.body,
+        selectedBooks(extra.body),
         fixtures,
         roster,
         Date.now(),
@@ -368,10 +398,19 @@ export function renderCard(event) {
   });
   return (
     "<section " +
-    attrs({ id, date, away, home, start: startsAt }) +
+    attrs({
+      id,
+      league: event.league || "NFL",
+      date,
+      away,
+      home,
+      start: startsAt,
+    }) +
     "><h3>" +
     escape(away + " @ " + home + " · " + date) +
-    "</h3><label>Compare NFL lines<select>" +
+    "</h3><label>Compare " +
+    (event.league === "NBA" ? "NBA" : "NFL") +
+    " lines<select>" +
     rows.join("\n") +
     "</select></label><small>The Odds API · Check prices with each book</small></section>"
   );

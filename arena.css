@@ -2067,3 +2067,42 @@ a:focus-visible,
 #slipTools .btn { min-height: 44px; }
 #slipTools [hidden] { display: none; }
 .findPlayer { margin-bottom: 12px; }
+.tapLines {padding: 4px 0 0; font-size: 12px;}
+.tapHead, .tapOffer {display:flex; align-items:center; justify-content:space-between; gap:5px;}
+.tapHead {margin:0 0 7px; color:#c9c9cf;}
+.tapHead select {max-width:56%; padding:6px; font:inherit; color:#ffe0a0; background:#15161a; border:1px solid #51442b; border-radius:8px;}
+.tapHead small {font-size:11px;}
+.tapGrid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;}
+.tapOffer {min-height:46px; padding:8px; color:#ffda88; background:#201c14; border:1px solid #80612d; border-radius:10px; font:inherit; font-variant-numeric:tabular-nums; cursor:pointer;}
+.tapOffer strong {font-size:clamp(12px,3.3vw,15px);}
+.tapOffer small {color:inherit; font-size:12px;}
+.tapOffer[aria-pressed=true] {background:#ffce71; color:#14110a;}
+.tapLines details.moreStats {margin:4px 0; padding:0; background:none; border:none;}
+.tapLines summary {padding:10px 2px; color:#ffda88; cursor:pointer;}
+.tapLines details .tapGrid {max-height:260px; overflow-y:auto;}
+.refreshLines {font-size:12px; min-height:40px; padding:4px;}
+.marketTitle {flex-wrap:wrap;}
+.slateHead,.slateTeams,.slateGame {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.slateHead .search {flex:1; min-width:0; font-size:16px; margin:0; padding:9px 5px;}
+.slateHead strong {font:600 24px Teko,sans-serif;}
+.slateGame,.slateAll {border:1px solid #34343a;border-radius:12px;background:#15161b;color:#eee;cursor:pointer;min-height:44px;padding:10px;font-size:13px;text-align:left;}
+.slateGame[aria-pressed=true],.slateAll[aria-pressed=true] {color:#ffda89;border-color:#ba9149;background:#241e12;}
+.slateList {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:6px; margin-top:10px;}
+.slateGame small {flex-shrink:0;}
+.slateTeams button {min-height:42px;}
+.gameMarket {padding:14px 0;border-top:1px solid #36363c;}
+.gameMarket>.tapHead strong {font-size:14px; color:#fff;}
+.gameMarket .bookChart {flex:none; padding:8px 2px;min-height:40px;width:auto;}
+#builderLab .tapOffer small {color:inherit;}
+#builderLab [hidden] {display:none;}
+.filterToggle {display:none;}
+.gameSelected .filterToggle {display:block;grid-column:2;grid-row:1;padding-inline:10px;}
+.gameSelected .bookFilters input {grid-column:1;}
+.gameSelected .bookFilters:not(.expanded) select {display:none;}
+.gameSelected .bookFilters:not(.expanded) {grid-template-columns:minmax(0,1fr) auto;}
+.gameSelected .bookFilters.expanded select:last-of-type {grid-column:1/-1;}
+.gameSelected .bookFilters {margin:6px 0;}
+.gameSelected .bookRows {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 18px; align-items:start;}
+.gameSelected .gameMarket {min-width:0;padding:6px 0;}
+.gameSelected .bookChart {display:block;}
+.slateHead .slateAll:last-child {font-size:21px;padding:6px 9px;}
