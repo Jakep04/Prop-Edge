@@ -229,6 +229,19 @@ export function reserve(now, league = "NBA") {
   return total;
 }
 
+// A delayed scheduled run may land directly after another publication.
+export function stillFresh(path, now) {
+  try {
+    const html = readFileSync(path, "utf8");
+    for (const [, expires] of html.matchAll(/data-expires="([^"]+)"/g)) {
+      if (Date.parse(expires) > now + 120000) return true;
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  return false;
+}
+
 export async function fetchDay({
   events,
   fixtures,
@@ -240,22 +253,49 @@ export async function fetchDay({
   get,
   date,
   limit = Infinity,
+  pregame = process.env.PREGAME_ONLY === "true",
+  automatic = process.env.GITHUB_EVENT_NAME === "schedule" ||
+    process.env.AUTO_LINES === "true",
 }) {
-  const automatic = process.env.GITHUB_EVENT_NAME === "schedule";
   const hour = new Date(now).getUTCHours();
   // Late refreshes use surplus only, including after UTC midnight.
   const retry = automatic && (hour < 4 || (league === "NFL" && hour >= 20));
-  const floor = reserve(now, retry ? "surplus" : league);
+  let floor = reserve(now, pregame || retry ? "surplus" : league);
+  // Keep tomorrow's scheduled allocation, even after delayed or repeated runs.
+  // Pace surplus over the remaining month. A pregame retry costs at most one
+  // main/alternate pair and never draws on a regular run's reserve.
+  if (automatic || pregame) {
+    const day = new Date(now);
+    const days =
+      new Date(
+        Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0),
+      ).getUTCDate() -
+      day.getUTCDate() +
+      1;
+    // Hold back one extra pair per two future days on surplus-only runs.
+    if (pregame || retry) floor += 2 * Math.floor((days - 1) / 2);
+    const surplus = Math.max(
+      0,
+      remaining - reserve(now, "surplus") - (days - 1),
+    );
+    const allowance = pregame
+      ? 2
+      : (retry ? 2 : league === "NBA" ? 6 : 8) +
+        2 * Math.floor(surplus / (2 * days));
+    if (!Number.isInteger(remaining)) return;
+    remaining = Math.min(remaining, floor + allowance);
+  }
   const valid = events
     .filter(
       (e) =>
         matchup(e, fixtures, now, league) &&
-        Date.parse(e.commence_time) > now + 900000,
+        Date.parse(e.commence_time) > now + 900000 &&
+        (!pregame || Date.parse(e.commence_time) <= now + 75 * 60000),
     )
     .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time));
   const day =
     date ||
-    (automatic
+    (automatic || pregame
       ? new Date(now).toLocaleDateString("sv-SE", {
           timeZone: "America/New_York",
         })
@@ -270,6 +310,13 @@ export async function fetchDay({
       return true;
     })
     .slice(0, limit);
+  if (pregame && games.length > 1) {
+    // Rotate simultaneous starts instead of favoring the first listed matchup.
+    const first = games[0].commence_time;
+    const tied = games.filter((e) => e.commence_time === first).length;
+    const index = Math.floor(now / 1800000) % tied;
+    [games[0], games[index]] = [games[index], games[0]];
+  }
   const cards = [];
   for (const [i, game] of games.entries()) {
     if (!Number.isInteger(remaining) || remaining - floor < 2) break;
@@ -518,6 +565,7 @@ if (
   // Include Monday, Saturday and special game days when surplus credits allow.
   const card = "data/nfl-lines.html";
   if (publish && process.env.GITHUB_EVENT_NAME === "schedule") {
+    if (stillFresh(card, day.getTime())) process.exit(0);
     const today = day.toLocaleDateString("sv-SE", {
       timeZone: "America/New_York",
     });
