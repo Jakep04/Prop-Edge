@@ -122,6 +122,8 @@ async function run() {
     }
     if (!found) lines.push("", title + " unavailable");
   }
+  // Echo only the rendered verification cards for CLI reviewers without a web session.
+  console.log(lines.join("\n"));
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
 }
 if (

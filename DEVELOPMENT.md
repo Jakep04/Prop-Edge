@@ -146,3 +146,8 @@ Follow-up verification passed 16/16 targeted cases with retries off across deskt
 ### Section 3 · builder to chart
 - [x] Open the selected book, side, price and main or alternate threshold directly from a builder row or current slip. Preserve the pick until the user explicitly replaces it. Restore the originating list and offer filters on Back.
 - [x] Eight focused cases passed in Chromium and iPhone WebKit emulation, including the 320 px round trip. Added refresh restoration coverage to the subsequent 70-case run. Full checks pending at handoff. No live requests or physical device test.
+
+### Isolated FanDuel iPhone test
+- [x] Branch-only manual experiment with two upcoming games, one bookmaker and two passing markets per game. Run `node --test scripts/fd-experiment.test.mjs` locally. Dispatch snapshots.yml only on experiment/fd-link to refresh the two test cards (up to four free credits per run). No scheduled experiment.
+- [ ] Indexed pairs are a hypothesis. On a physical iPhone with the app installed in a supported location, open each test from an empty slip before expiry. Check the app opens and both exact matchups, players, markets, sides and thresholds appear once. Confirm the correct parlay type is available. Clear the slip between tests. Stop before wagering. Record missing, changed and expired behavior separately.
+- [ ] Keep the production handoff disabled until verified. Never reuse these test links as current offers.
