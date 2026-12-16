@@ -59,3 +59,8 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Read optional repository Actions secrets in the trusted main-branch render step only. No keys in browser assets. The workflow skips missing providers, and commits only formatted cards.
 - [x] Verified both repository secrets in run 49689144155. For rotation use the following instructions. In GitHub's web interface sign in as Jakep04, open Prop-Edge, then Settings → Secrets and variables → Actions → New repository secret. Add BALLDONTLIE_API_KEY and ODDS_API_KEY separately. Alternatively use gh secret set BALLDONTLIE_API_KEY --repo Jakep04/Prop-Edge and gh secret set ODDS_API_KEY --repo Jakep04/Prop-Edge from a trusted authenticated terminal, entering values only at the hidden prompts.
 - [x] Verified all four cards on Pages after run 49689204188. Check the workflow under Actions → Update score and odds cards. Run workflow on main for an immediate refresh or await the four-hour schedule. Do not paste a key into a workflow input.
+
+## Visual redesign
+- [x] Sport-specific dashboards, five-game trends, team matchup cards, interactive game histories and prop bars. Navigation focuses on the two supported leagues.
+- [x] Six real archive photographs matched by player ID. Credits and license links are in the page footer. Initials remain for other players. No generated player images. Archive shots can show an earlier team or a non-game setting.
+- [x] Local 320, 390, 768 and 1400 CSS pixel layout checks. Playwright verifies image loading and navigation from real trend cards to NFL and NBA charts.

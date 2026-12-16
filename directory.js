@@ -122,6 +122,12 @@ function drawDirectory(more = false) {
     ]
       .filter(Boolean)
       .join(" · ");
+    b.dataset.id = p.id;
+    b.dataset.mark = p.name
+      .split(" ")
+      .map((x) => x[0])
+      .slice(0, 2)
+      .join("");
     b.textContent =
       [
         p.name,
@@ -135,6 +141,7 @@ function drawDirectory(more = false) {
       ]
         .filter(Boolean)
         .join(" · ") + " ›";
+    decoratePlayer(b, p.id, p.name);
     b.onclick = async () => {
       const token = ++request;
       b.disabled = true;
@@ -210,6 +217,7 @@ function drawDirectory(more = false) {
           league,
           nflData: d,
         });
+        decoratePlayer($("profileHero"), p.id, p.name);
       } catch {
         if (token === request)
           b.textContent = p.name + " · Profile unavailable. Reload directory.";
@@ -266,16 +274,58 @@ async function renderBoard() {
         if (date !== days.value) continue;
         const row = document.createElement("article");
         row.className = "prop";
-        const title = document.createElement("h3");
-        title.textContent = away + " at " + home;
-        row.append(
-          title,
-          a === null || h === null ? "Score unavailable" : a + " – " + h,
-        );
+        const state = document.createElement("div");
+        state.className = "matchState";
+        state.textContent = a === null || h === null ? "Scheduled" : "Final";
+        row.append(state);
         for (const team of [away, home]) {
           const b = document.createElement("button");
           b.className = "playerLink";
-          b.textContent = team + " players ›";
+          b.setAttribute("aria-label", team + " players");
+          const mark = document.createElement("i");
+          mark.textContent = team.slice(0, 3).toUpperCase();
+          mark.style.setProperty(
+            "--hue",
+            [...team].reduce((h, x) => h * 7 + x.charCodeAt(0), 0) % 360,
+          );
+          const result = document.createElement("strong");
+          result.textContent =
+            (team === home ? h : a) ?? (team === home ? "HOME" : "AWAY");
+          const names = {
+            NE: "Patriots",
+            SF: "49ers",
+            ARI: "Cardinals",
+            ATL: "Falcons",
+            BAL: "Ravens",
+            BUF: "Bills",
+            CHI: "Bears",
+            CLE: "Browns",
+            DAL: "Cowboys",
+            GB: "Packers",
+            MIA: "Dolphins",
+            NO: "Saints",
+            NYJ: "Jets",
+            TB: "Buccaneers",
+            WAS: "Commanders",
+            DEN: "Broncos",
+            DET: "Lions",
+            CAR: "Panthers",
+            CIN: "Bengals",
+            IND: "Colts",
+            JAX: "Jaguars",
+            LV: "Raiders",
+            MIN: "Vikings",
+            PHI: "Eagles",
+            PIT: "Steelers",
+            SEA: "Seahawks",
+            NYG: "Giants",
+            HOU: "Texans",
+            KC: "Chiefs",
+            LA: "Rams",
+            LAC: "Chargers",
+            TEN: "Titans",
+          };
+          b.append(mark, names[team] || team, result, "›");
           b.onclick = async () => {
             $("playerSearch").value = "";
             navigate("research");
@@ -290,13 +340,12 @@ async function renderBoard() {
         list.append(row);
       }
     };
-    board.replaceChildren(
+    const source = document.createElement("small");
+    source.textContent =
       "Regular season · " +
-        (league === "NBA" ? "Eoin A Moore / Kaggle" : "nflverse") +
-        " · historical scores, no live updates",
-      days,
-      list,
-    );
+      (league === "NBA" ? "Eoin A Moore / Kaggle" : "nflverse") +
+      " · historical scores";
+    board.replaceChildren(days, list, source);
     days.onchange();
   } catch {
     if (league === sport) board.textContent = "Schedule unavailable.";

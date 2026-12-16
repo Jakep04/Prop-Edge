@@ -1,0 +1,30 @@
+const { test, expect } = require("@playwright/test");
+test("Real photographs and pulse cards open the matching historical charts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [league, name, market] of [
+    ["NFL", "Josh Allen", "passing_yards"],
+    ["NBA", "Luka Doncic", "points"],
+  ]) {
+    await page.locator('[data-sport="' + league + '"]').click();
+    const card = page.locator(".pulseCard").filter({ hasText: name });
+    await expect(card).toBeVisible();
+    await expect
+      .poll(() => card.locator("img").evaluate((img) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await card.click();
+    await expect(page.locator("#profileHero h1")).toHaveText(
+      name.toUpperCase(),
+    );
+    await expect(page.getByLabel("Player metric")).toHaveValue(market);
+    await expect(page.locator(".bars button")).toHaveCount(20);
+    await page.locator(".bars button").last().click();
+    await expect(page.locator(".history small")).toContainText("vs");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBeTruthy();
+  }
+});

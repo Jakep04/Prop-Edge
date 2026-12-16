@@ -13,3 +13,6 @@ Use only your own free-tier key in the matching provider field on the deployed s
 
 ## Scheduled cards
 The optional repository-secret workflow adds scheduled requests to the personal browser option described above. Six runs per day, two sports, one US moneyline market and one region total up to 372 scheduled credits per 31 days, excluding manual runs, workflow updates or other use. Use only free plans. If a provider is absent it is skipped. The published website includes only timestamped presentation cards for scores and derived best-price comparisons across at least two books. No raw response archive. Cards over six hours old are hidden on load. Prices are snapshots and may have changed. Previously published card versions remain in Git history.
+
+## Photography and typography
+See Photography & licenses in index.html for individual Wikimedia Commons file links, photographers and image-specific licenses. The local WebP copies are resized, compressed and cropped in the layout. CC BY-SA adaptations retain the indicated license. No endorsement implied. Teko from Google Fonts uses the bundled SIL Open Font License in assets/OFL.txt.
