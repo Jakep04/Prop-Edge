@@ -103,18 +103,20 @@ function matchup(d, out) {
       " · " +
       defense[opp].length +
       " games · " +
-      ["gross pass", "rush"]
+      (d.credit ? ["points"] : ["gross pass", "rush"])
         .map((label, i) => {
           const mean = (t) => average(defense[t].map((x) => x[i]));
           const rank =
             1 + Object.keys(defense).filter((t) => mean(t) < mean(opp)).length;
           return (
             label +
-            " yards allowed/game " +
+            (d.credit ? " allowed/game " : " yards allowed/game ") +
             mean(opp).toFixed(1) +
             " (#" +
             rank +
-            "/32)"
+            "/" +
+            Object.keys(defense).length +
+            ")"
           );
         })
         .join(" · ") +

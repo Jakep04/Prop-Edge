@@ -2,7 +2,7 @@
 - [x] Inspect history, nightly publication, browser suite and current profiles
 - [x] Cross-check Week 14 against official gamebook
 - [x] NFL multi-season records, defensive context, red zone and validation
-- [ ] NBA historical research and source verification
+- [x] NBA historical research and source verification
 - [ ] Both sports on desktop and mobile, Pages verification
 
 ## NFL milestone
@@ -13,3 +13,14 @@
 Red zone includes recorded run/pass roles from 1–20 yards, excluding two-point tries. Suppress unmatched totals, missing distances and zero-opportunity samples. No imputation. Historical windows are recorded regular games. Prior year adds 12 core metrics. Defensive averages use gross passing and rushing totals allowed per team game, ranks tied on equal means.
 
 Walk-forward comparison for Josh Allen passing yards through 2026 W14 used 24 predictions, MAE 57.76 yards versus 74.63 for previous value. Five-game mean 210.80. Model screening on the same sample is exploratory. No independent future holdout, injury adjustment or betting accuracy claim.
+
+## NBA and directory milestone
+- [x] NFL roster union with logged players, team filters, pagination, both schedule boards and manual line selections
+- [x] NBA 2025–26 and 2026–27 regular season archive through December 14, 2026
+- [x] 14 Playwright project cases passed locally, including WebKit iPhone emulation
+
+[Historical NBA Data and Player Box Scores](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores) by Eoin A Moore lists CC0. Check metadata on each rebuild. This is the distributor's declaration. Upstream rights and timeliness cannot be guaranteed. Use Games, LeagueSchedule26_27, Players and PlayerStatistics. Season rollover requires updating NBA_YEAR and checking schedule availability. Derive PRA, PA, PR, stocks, eFG% and TS% locally. No inferred minutes. Skip zero lines with no positive minutes. Retain listings separately, including DNP players. Last listed team can differ from last game played. A team filter is not proof of current contract status.
+
+Both team scores reconciled to player totals for 1,610 games. 35,041 player records, 677 listings and 655 players with records. [Official NBA book](https://statsdmz.nba.com/pdfs/20251021/20251021_GSWLAL_book.pdf) confirms Luka Doncic opening night line. NFL includes 3,100 roster listings, including released players, and 1,918 current-season statistical profiles. Two listings without GSIS IDs stay separate. No claims of complete active rosters or guaranteed participation.
+
+Run python3 scripts/nba.py for NBA. For NFL run collect_nfl.py, build_nfl_profiles.py, context.py and roster.py in order from scripts/ with repository root as working directory. Only publish successful builds. See .github/workflows for schedules and browser setup.
