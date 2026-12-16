@@ -57,6 +57,7 @@ async function prepareSearch(league, index) {
   }
 }
 function nextMatchup(d) {
+  if (d.propEvent && currentOffers(d).length) return eventLabel(d.propEvent);
   const today = new Date().toLocaleDateString("sv-SE", {
     timeZone: "America/New_York",
   });
@@ -103,7 +104,7 @@ function grades(games, key, line) {
   }
   return counts;
 }
-// Presentation contract only. The moneyline snapshots have no player offers.
+// Player offers are separate from the game moneylines.
 // A provider adapter must normalize player, event, market and expiration upstream.
 function currentOffers(d, now = Date.now()) {
   const event = d.propEvent;
@@ -124,11 +125,12 @@ function currentOffers(d, now = Date.now()) {
       !/^[a-z0-9_]+$/.test(q.market || "") ||
       !["Under", "Over"].includes(q.side) ||
       !Number.isFinite(q.line) ||
-      !Number.isFinite(q.price) ||
+      !Number.isInteger(q.price) ||
+      Math.abs(q.price) < 100 ||
       !(Date.parse(q.updatedAt) <= now && now < Date.parse(q.expiresAt))
     )
       continue;
-    const key = JSON.stringify([q.book, q.market, q.line, q.side]);
+    const key = JSON.stringify([q.bookId || q.book, q.market, q.line, q.side]);
     if (
       !offers.has(key) ||
       Date.parse(offers.get(key).updatedAt) < Date.parse(q.updatedAt)
@@ -266,6 +268,21 @@ function renderMarkets(profile, root) {
       paint(offers[0]);
       rows.set(key, { row, offers, paint });
       root.append(row);
+      if (offers.length) {
+        const compare = action(
+          "Compare Books",
+          () => {
+            expand(key, true);
+            root.querySelector(".marketDetail details").open = true;
+          },
+          "jump compareAction",
+        );
+        compare.setAttribute(
+          "aria-label",
+          "Compare books for " + option.textContent,
+        );
+        root.append(compare);
+      }
     }
   }
   function expand(key, shortcut = false) {
@@ -317,7 +334,7 @@ function marketDetail(d, key, logs, offers, detail, paint) {
         new Set(offers.map((q) => q.book)).size +
         " available",
     );
-    for (const title of ["Reference line", "Compare with"]) {
+    for (const title of ["Reference line", "Compare with", "Third line"]) {
       const select = node("select", null, "search");
       select.setAttribute("aria-label", title);
       if (selectors.length) select.add(new Option("No comparison", ""));
@@ -326,7 +343,12 @@ function marketDetail(d, key, logs, offers, detail, paint) {
         group.label = alt ? "Alternate lines" : "Main lines";
         offers.forEach((q, i) => {
           if (!!q.alternate === alt)
-            group.append(new Option(quoteLabel(q), String(i)));
+            group.append(
+              new Option(
+                quoteLabel(q) + (bestPrice(q, offers) ? " · Best price" : ""),
+                String(i),
+              ),
+            );
         });
         if (group.children.length) select.append(group);
       }
@@ -336,6 +358,8 @@ function marketDetail(d, key, logs, offers, detail, paint) {
       label.append(select);
       books.append(label);
     }
+    if (d.propEvent.away)
+      books.append(node("small", eventLabel(d.propEvent) + " · The Odds API"));
     detail.append(books);
   }
   windows.forEach(([label], i) => {
@@ -349,17 +373,16 @@ function marketDetail(d, key, logs, offers, detail, paint) {
   detail.append(controls, metrics);
   function draw() {
     const [windowName, games] = windows[active];
-    const ref = offers[selectors[0]?.value],
-      other = offers[selectors[1]?.value];
-    if (ref && selectors[1])
-      for (const opt of selectors[1].options)
-        opt.disabled = opt.value === selectors[0].value;
-    if (other && ref === other) {
-      selectors[1].value = "";
-      return draw();
+    const used = new Set();
+    for (const select of selectors) {
+      if (used.has(select.value)) select.value = "";
+      for (const opt of select.options) opt.disabled = used.has(opt.value);
+      if (select.value) used.add(select.value);
     }
+    const picked = selectors.map((s) => offers[s.value]).filter(Boolean);
+    const [ref, ...others] = picked;
     const live = currentOffers(d);
-    if ([ref, other].some((q) => q && !live.includes(q))) {
+    if (picked.some((q) => q && !live.includes(q))) {
       renderProfile("Props");
       return;
     }
@@ -370,7 +393,7 @@ function marketDetail(d, key, logs, offers, detail, paint) {
     const eligible = games.filter((g) => Number.isFinite(g.stats[key]));
     metrics.replaceChildren();
     if (!eligible.length) {
-      if (ref) metrics.append(node("strong", quoteLabel(ref)));
+      for (const q of picked) metrics.append(node("p", quoteLabel(q)));
       metrics.append(node("p", "No recorded values in this window."));
       return;
     }
@@ -387,12 +410,22 @@ function marketDetail(d, key, logs, offers, detail, paint) {
       metrics.append(
         node("small", "No sportsbook line · hit rates unavailable"),
       );
-    plotHistory(d, key, metrics, ref?.line, games, other?.line);
-    for (const q of [ref, other].filter(Boolean)) {
+    plotHistory(
+      d,
+      key,
+      metrics,
+      ref?.line,
+      games,
+      ...others.map((q) => q.line),
+    );
+    for (const q of picked) {
       const c = grades(games, key, q.line);
       const label = node("div", null, "gradeLine");
       label.append(
-        node("strong", quoteLabel(q)),
+        node(
+          "strong",
+          quoteLabel(q) + (bestPrice(q, offers) ? " · Best price" : ""),
+        ),
         node(
           "span",
           "Over " +
@@ -408,7 +441,7 @@ function marketDetail(d, key, logs, offers, detail, paint) {
       );
       metrics.append(label);
     }
-    if (other) {
+    for (const other of others) {
       const changed = eligible.filter(
         (g) =>
           grade(g.stats[key], ref.line) !== grade(g.stats[key], other.line),
@@ -416,13 +449,15 @@ function marketDetail(d, key, logs, offers, detail, paint) {
       metrics.append(
         node(
           "p",
-          ref.line === other.line
-            ? "Same line · no grade changes"
-            : "Different line · " +
+          quoteLabel(other) +
+            " · " +
+            (ref.line === other.line
+              ? "Same line · no grade changes"
+              : "Different line · " +
                 changed +
                 " of " +
                 eligible.length +
-                " changed",
+                " changed"),
           "changeNote",
         ),
       );
@@ -436,4 +471,19 @@ function marketDetail(d, key, logs, offers, detail, paint) {
     metrics.append(disclosure("Historical tests", tests));
   }
   draw();
+}
+
+function bestPrice(q, offers) {
+  const peers = offers.filter(
+    (x) =>
+      x.event === q.event &&
+      x.player === q.player &&
+      x.market === q.market &&
+      x.side === q.side &&
+      x.line === q.line,
+  );
+  return (
+    new Set(peers.map((x) => x.bookId || x.book)).size > 1 &&
+    peers.every((x) => x.price <= q.price)
+  );
 }

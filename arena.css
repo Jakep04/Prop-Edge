@@ -1949,3 +1949,91 @@ a:focus-visible,
     padding: 8px;
   }
 }
+.bookLab {
+  margin: 10px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bookLab summary {
+  cursor: pointer;
+  padding: 10px 0;
+  line-height: 1.4;
+}
+.bookLab > summary,
+.compareAction {
+  color: var(--gold);
+  font-weight: 700;
+}
+.bookLab small {
+  display: block;
+  color: #bfc0c4;
+  font-size: 12px;
+}
+.bookFilters:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.bookFilters input {
+  grid-column: 1/-1;
+}
+.bookFilters .search {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.bookPick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 8px 0;
+  border-top: 1px solid #ffffff14;
+}
+.bookToggle {
+  border-radius: 10px;
+  min-width: 58px;
+  min-height: 42px;
+  background: #ffce64;
+  color: #121212;
+  font-weight: 750;
+  padding: 6px;
+}
+.bookToggle[aria-pressed="true"] {
+  color: #ffce64;
+  background: #282215;
+}
+.bookRows .moreStats {
+  margin: 4px 0;
+  padding: 4px 8px;
+}
+.compareAction {
+  display: block;
+  margin: 0 0 0 auto;
+  padding: 6px;
+  font-size: 12px;
+}
+.bars .thirdLine {
+  border-color: #fff;
+  border-top-style: dotted;
+}
+#copyText {
+  width: 100%;
+  min-height: 120px;
+}
+#copyStatus {
+  display: block;
+  margin: 8px 0;
+}
+.gradeLine,
+.changeNote,
+.leginfo {
+  overflow-wrap: anywhere;
+}
+.bookPick[hidden] {
+  display: none;
+}

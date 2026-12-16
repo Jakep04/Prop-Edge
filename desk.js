@@ -102,6 +102,7 @@ async function openRef(ref) {
       drawDirectory();
       const link = [...results.children].find((b) => b.dataset.id === ref.id);
       if (link) {
+        if (ref.market) link.dataset.compare = ref.market;
         link.click();
         return;
       }
@@ -173,7 +174,7 @@ function offerActions(d, key, out, quote, games, windowName) {
       const hits = values.filter((v) =>
         side === "Over" ? v > threshold : v < threshold,
       ).length;
-      const title = "Add " + side + " " + threshold;
+      const title = side + " " + threshold;
       const b = action(
         "",
         () => {
@@ -195,10 +196,17 @@ function offerActions(d, key, out, quote, games, windowName) {
             market: key,
             book: quote.book,
             event: quote.event,
+            price: quote.price,
+            bookId: quote.bookId,
+            expiresAt: quote.expiresAt,
+            matchup: d.propEvent.away ? eventLabel(d.propEvent) : undefined,
           };
-          const prior = legs.findIndex(
-            (x) => x.playerId === playerId && x.market === key,
-          );
+          const prior = legs.findIndex((x) => legMatch(x, quote));
+          if (prior >= 0 && samePick(legs[prior], quote)) {
+            legs.splice(prior, 1);
+            renderLegs();
+            return;
+          }
           if (prior >= 0) legs[prior] = leg;
           else legs.push(leg);
           renderLegs();
@@ -213,7 +221,8 @@ function offerActions(d, key, out, quote, games, windowName) {
         },
         side,
       );
-      b.setAttribute("aria-label", title);
+      b.quote = quote;
+      b.pickLabel = title;
       b.append(
         node("strong", title),
         node(
@@ -221,6 +230,7 @@ function offerActions(d, key, out, quote, games, windowName) {
           hits + "/" + n + " · " + ((100 * hits) / n).toFixed(1) + "%",
         ),
       );
+      setProfileAction(b);
       actions.append(b);
     }
     out.append(
@@ -241,7 +251,8 @@ function validLeg(p) {
     p &&
     typeof p.name === "string" &&
     Number.isFinite(p.line) &&
-    Number.isFinite(p.mean) &&
+    (Number.isFinite(p.mean) ||
+      (p.mean === null && p.event && p.book && Number.isFinite(p.price))) &&
     (!p.side || ["Over", "Under"].includes(p.side)) &&
     (p.n === undefined ||
       ([p.n, p.hits, p.pushes].every(Number.isInteger) &&
@@ -288,7 +299,7 @@ function fillLegs(target, picks, editable) {
       const empty = node("div", null, "emptyParlay");
       empty.append(
         node("h3", "Build your first pick"),
-        node("p", "Choose a player, open Props and set a line.", "muted"),
+        node("p", "Choose a posted line in Find NFL props.", "muted"),
         action("Find a player", allPlayers, "btn"),
       );
       target.append(empty);
@@ -300,6 +311,29 @@ function fillLegs(target, picks, editable) {
     target.append(
       node("small", "Same player · outcomes may be related", "accent"),
     );
+  const games = picks.map((p) => p.event).filter(Boolean);
+  if (new Set(games).size < games.length)
+    target.append(
+      node("small", "Same game · combination unverified", "accent"),
+    );
+  if (new Set(picks.map((p) => p.book).filter(Boolean)).size > 1)
+    target.append(
+      node("small", "Multiple books · review separately", "accent"),
+    );
+  if (
+    new Set(
+      picks.map((p) =>
+        JSON.stringify([
+          p.event,
+          p.playerId || p.name,
+          p.market,
+          p.line,
+          p.side,
+        ]),
+      ),
+    ).size < picks.length
+  )
+    target.append(node("small", "Duplicate picks · check slip", "accent"));
   picks.forEach((p, i) => {
     const row = node("div", null, "leg"),
       info = node("div", null, "leginfo");
@@ -307,10 +341,24 @@ function fillLegs(target, picks, editable) {
       node("strong", p.name),
       node(
         "div",
-        (p.side || "Over") + " " + p.line + " · Avg " + p.mean.toFixed(2),
+        (p.side || "Over") +
+          " " +
+          p.line +
+          (Number.isFinite(p.mean) ? " · Avg " + p.mean.toFixed(2) : ""),
       ),
     );
-    if (p.book) info.append(node("small", p.book, "muted"));
+    if (p.book)
+      info.append(
+        node(
+          "small",
+          [p.matchup || p.event, p.book, priceText(p.price)]
+            .filter(Boolean)
+            .join(" · "),
+          "muted",
+        ),
+      );
+    const status = legStatus(p);
+    if (status) info.append(node("small", status, "accent"));
     if (p.n)
       info.append(
         node(
@@ -357,6 +405,10 @@ function renderLegs() {
   fillLegs($("legs"), legs, true);
   fillLegs($("miniLegs"), legs, true);
   persist("draft", legs);
+  updateBookButtons();
+  $("copyPicks").hidden = !legs.length;
+  $("copyText").hidden = true;
+  $("copyStatus").textContent = "";
 }
 function renderSaved() {
   $("savedSlips").hidden = !legs.length && !saved.length;
@@ -418,6 +470,33 @@ $("saveSlip").onclick = () => {
   persist("saved", saved);
   renderSaved();
   $("saveSlip").disabled = true;
+};
+for (const panel of document.querySelectorAll(".bookLab")) setupLab(panel);
+$("copyPicks").onclick = async () => {
+  const text = legs
+    .map((p) =>
+      [
+        p.matchup || p.event,
+        p.name,
+        (p.side || "Over") + " " + p.line,
+        p.book,
+        priceText(p.price),
+        legStatus(p),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    )
+    .join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copyStatus").textContent = "Picks copied · check lines with each book";
+  } catch {
+    const area = $("copyText");
+    area.value = text;
+    area.hidden = false;
+    area.select();
+    $("copyStatus").textContent = "Select and copy picks";
+  }
 };
 renderLegs();
 renderSaved();

@@ -51,6 +51,8 @@ async function localJSON(path) {
 }
 
 async function openDirectory(league) {
+  $("lineLab").hidden = league !== "NFL";
+  if (league === "NFL") loadBooks();
   const token = ++request;
   directory = null;
   browseAll = false;
@@ -542,6 +544,14 @@ function drawDirectory(more = false) {
           d.period = String(index.season - 1);
         }
         d.lastTeam = p.last_recorded_team;
+        if (league === "NFL") {
+          const event = await loadBooks();
+          if (
+            event &&
+            event.offers.some((q) => q.player === p.id && q.team === d.lastTeam)
+          )
+            d.propEvent = event;
+        }
         d.priorOnly = !d.games.some((g) => g.date >= index.season + "-08-01");
         if (token !== request) return;
         lastPlayer = { button: b, scroll: window.scrollY };
@@ -564,6 +574,17 @@ function drawDirectory(more = false) {
         $("profileBack").textContent =
           "← " + (teamNames[team] || team || "Players");
         emptyListing(p, league, d);
+        if (b.dataset.compare) {
+          const row = [
+            ...document.querySelectorAll("#profile .marketRow"),
+          ].find((r) => r.dataset.market === b.dataset.compare);
+          delete b.dataset.compare;
+          if (row) {
+            row.click();
+            const books = document.querySelector(".marketDetail details");
+            if (books && books.querySelector("select")) books.open = true;
+          }
+        }
         rememberPlayer(p, league);
       } catch {
         if (token === request) meta.textContent = "Unavailable · tap to retry";
@@ -740,6 +761,10 @@ document
   .forEach((b) => b.addEventListener("click", renderBoard));
 
 function setPage(page) {
+  if (page === "parlay") {
+    loadBooks();
+    $("builderLab").open = true;
+  }
   const active = page === "profile" ? "research" : page;
   for (const button of document.querySelectorAll("[data-page]")) {
     if (button.dataset.page === active)

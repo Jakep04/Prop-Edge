@@ -26,24 +26,31 @@ jobs:
           BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/board.mjs
+      - name: Render one NFL matchup within the free reserve
+        if: github.event_name != 'push'
+        id: lines
+        continue-on-error: true
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: node scripts/prop-pilot.mjs --card
       - name: Publish only rendered cards
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for card in data/{nfl,nba}-{score,odds}.html; do
+          for card in data/{nfl,nba}-{score,odds}.html data/nfl-lines.html; do
             if [ -f "$card" ]; then git add -- "$card"; fi
           done
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Refresh score and moneyline comparisons"
+          git commit -m "Refresh rendered sports comparisons"
           git push origin HEAD:main
-      - if: steps.cards.outcome == 'failure'
+      - if: steps.cards.outcome == 'failure' || steps.lines.outcome == 'failure'
         run: exit 1
   nfl-pilot:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/nfl-book-lines'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,7 +58,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Count matched NFL offers without publishing
+      - name: Install WebKit for a local-only check
+        run: |
+          npm install --no-save --package-lock=false @playwright/test@1.56.1
+          for file in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if [ -f "$file" ] && grep -q 'packages.microsoft.com/ubuntu/24.04/prod' "$file" && ! grep -E 'https?://' "$file" | grep -qv 'packages.microsoft.com/ubuntu/24.04/prod'; then
+              sudo mv "$file" "$file.disabled"
+            fi
+          done
+          npx playwright install --with-deps webkit
+      - name: Render one temporary NFL matchup without publishing
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-        run: node scripts/prop-pilot.mjs
+        run: node scripts/prop-pilot.mjs --card
+      - name: Check the rendered card on mobile WebKit
+        run: |
+          mkdir review
+          python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 &
+          node scripts/check-lines.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webkit-review
+          path: review/*.png
+          retention-days: 3

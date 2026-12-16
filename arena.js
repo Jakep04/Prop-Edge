@@ -156,7 +156,7 @@ async function updatePulse() {
     });
   }
 }
-function plotHistory(d, k, out, limit, games, other) {
+function plotHistory(d, k, out, limit, games, ...lines) {
   const sample = games
     ? games.slice().reverse()
     : d.games
@@ -172,10 +172,10 @@ function plotHistory(d, k, out, limit, games, other) {
   chart.className = "history";
   bars.className = "bars";
   const has = Number.isFinite(limit),
-    compare = has && Number.isFinite(other);
+    comparisons = lines.filter(Number.isFinite);
   if (v.length > 20) bars.classList.add("seasonBars");
-  const lo = Math.min(0, ...valid, has ? limit : 0, compare ? other : 0),
-    hi = Math.max(0, ...valid, has ? limit : 0, compare ? other : 0),
+  const lo = Math.min(0, ...valid, has ? limit : 0, ...comparisons),
+    hi = Math.max(0, ...valid, has ? limit : 0, ...comparisons),
     span = hi - lo || 1;
   const y = (x) => (100 * (x - lo)) / span;
   label.textContent =
@@ -200,11 +200,12 @@ function plotHistory(d, k, out, limit, games, other) {
       bar.style.bottom = Math.min(y(0), y(value)) + "%";
       if (has) {
         const status = grade(value, limit),
-          second = compare ? grade(value, other) : null;
+          results = comparisons.map((line) => grade(value, line));
         bar.className = status;
-        const changed = compare && second !== status;
+        const changed = results.some((result) => result !== status);
         b.classList.toggle("changed", changed);
-        const result = note + " · " + status + (compare ? " → " + second : "");
+        const result =
+          note + " · " + status + results.map((r) => " → " + r).join("");
         b.setAttribute("aria-label", result);
         b.onclick =
           b.onfocus =
@@ -219,8 +220,10 @@ function plotHistory(d, k, out, limit, games, other) {
     const ref = document.createElement("div");
     ref.style.bottom = y(limit) + "%";
     bars.append(ref);
-    if (compare && other !== limit) {
+    for (const other of new Set(comparisons)) {
+      if (other === limit) continue;
       const alt = node("div", null, "otherLine");
+      if (other === comparisons[1]) alt.classList.add("thirdLine");
       alt.style.bottom = y(other) + "%";
       bars.append(alt);
     }

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const sport = "americanfootball_nfl";
@@ -105,6 +105,7 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
         );
         if (
           matches.length !== 1 ||
+          !matches[0].id ||
           !matches[0].confirmed ||
           matches[0].week !== roster.week ||
           !["Over", "Under"].includes(o.name) ||
@@ -233,14 +234,103 @@ export async function pilot(key, request = fetch) {
   }
   return normalized;
 }
+// Render a single app-specific control. Never persist provider JSON or request URLs.
+export function renderCard(event) {
+  const escape = (v) =>
+    String(v)
+      .replaceAll("&", "&amp;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  const attrs = (obj) =>
+    Object.entries(obj)
+      .map(([k, v]) => "data-" + k + '="' + escape(v) + '"')
+      .join(" ");
+  const { id, date, away, home, startsAt, offers } = event;
+  const rows = offers.map((q) => {
+    const data = {
+      player: q.player,
+      name: q.playerName,
+      team: q.team,
+      book: q.book,
+      provider: q.bookId,
+      market: q.market,
+      side: q.side,
+      line: q.line,
+      price: q.price,
+      alt: Number(q.alternate),
+      updated: q.updatedAt,
+      expires: q.expiresAt,
+    };
+    return (
+      "<option " +
+      attrs(data) +
+      ">" +
+      escape(
+        [
+          q.playerName,
+          q.market.replaceAll("_", " "),
+          q.book,
+          q.alternate ? "Alt" : "Main",
+          q.side,
+          q.line,
+          q.price > 0 ? "+" + q.price : q.price,
+        ].join(" · "),
+      ) +
+      "</option>"
+    );
+  });
+  return (
+    "<section " +
+    attrs({ id, date, away, home, start: startsAt }) +
+    "><h3>" +
+    escape(away + " @ " + home + " · " + date) +
+    "</h3><label>Compare NFL lines<select>" +
+    rows.join("\n") +
+    "</select></label><small>The Odds API · Check prices with each book</small></section>"
+  );
+}
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  pilot(process.env.ODDS_API_KEY).catch(() => {
-    console.error(
-      "NFL pilot unavailable. No provider payload or request URL logged.",
-    );
-    process.exitCode = 1;
-  });
+  const key = process.env.ODDS_API_KEY;
+  const publish = process.argv.includes("--card");
+  const day = new Date();
+  // At most one scheduled card per Thursday and Sunday UTC.
+  const card = "data/nfl-lines.html";
+  if (publish && process.env.GITHUB_EVENT_NAME === "schedule") {
+    if (![0, 4].includes(day.getUTCDay())) process.exit(0);
+    if (day.getUTCHours() < 16) process.exit(0);
+    try {
+      if (
+        readFileSync(card, "utf8").includes(
+          'data-run="' + day.toISOString().slice(0, 10) + '"',
+        )
+      )
+        process.exit(0);
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+    }
+  }
+  pilot(key)
+    .then((event) => {
+      if (!event) return;
+      const html = renderCard(event);
+      if (html.includes(key)) throw Error();
+      if (publish)
+        writeFileSync(
+          card,
+          html.replace(
+            "<section ",
+            '<section data-run="' + day.toISOString().slice(0, 10) + '" ',
+          ),
+        );
+    })
+    .catch(() => {
+      console.error(
+        "NFL pilot unavailable. No provider payload or request URL logged.",
+      );
+      process.exitCode = 1;
+    });
 }
