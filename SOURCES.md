@@ -25,3 +25,19 @@ The 30 square portraits use player IDs as filenames. The football and basketball
 - NFL first team uses the [nflverse depth chart release](https://github.com/nflverse/nflverse-data/releases/tag/depth_charts) under the repository's CC BY 4.0 declaration. We match the latest snapshot by team and GSIS ID to players marked active in both roster sources. First team means rank one for a listed position within the selected unit. Published formations can have more or fewer than eleven names, including return and specialist roles. This is a dated depth chart, not confirmation of who will start a particular game. If the chart cannot be retrieved or is more than a week behind the roster, active listings remain available.
 - NBA starters use the CC0 PlayerStatistics startingPosition field from the team's latest recorded regular-season box score, matched on team, date and person ID. We show the starter filter only when five recognized positions are present. Last game includes listed players who did not play. All listings can include former players.
 - Game logs display an approximation sign on rounded values. Tap to see the source precision. Hit rates and summaries use unrounded records.
+
+## NFL player lines · 2026-12-16 UTC
+
+[Provider terms](https://the-odds-api.com/terms-and-conditions.html) allow display in user-facing analytical tools and prohibit standalone data redistribution. The integration renders a game-specific HTML selection control for the app. No provider response archive, public odds API or download feature. The existing Actions secret is scoped to the provider step. The request uses HTTPS, refuses redirects and logs aggregate counts and credit headers. Verify final availability and settlement with the operator.
+
+[Event API](https://the-odds-api.com/liveapi/guides/v4/) and [market catalog](https://the-odds-api.com/sports-odds-data/betting-markets.html) document event-specific props and alternates. [Read-only pilot](https://github.com/Jakep04/Prop-Edge/actions/runs/49824644197) matched the December 17 SF at LAC fixture by home team, away team and Eastern date. Checked the response event ID, sport, teams and kickoff. Required an unambiguous player name on those teams with a confirmed weekly roster entry. Names are not stable provider IDs. Roster status does not guarantee participation.
+
+| Market | Main outcomes | Alternate outcomes |
+| --- | ---: | ---: |
+| Passing yards | 46 | 274 |
+| Rushing yards | 115 | 463 |
+| Receiving yards | 203 | 775 |
+
+Counts include sides across 12 returned books and 12 matched players. These are provider observations, not independent validation of prices with each book. Regions us and us2 cover a subset of books. The app accepts additional returned over/under markets and only grades mapped statistics. The pilot requests six market keys. Distinct sportsbook rules, market suspensions and local availability require operator confirmation.
+
+[Bookmaker deep links](https://the-odds-api.com/releases/deep-links.html) document individual outcomes and events. No verified third-party FanDuel full-slip prefill mechanism was established. Homepages and Copy picks do not prefill selections.
