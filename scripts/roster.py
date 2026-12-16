@@ -13,6 +13,10 @@ for r in csv_source(url):
     players.append(dict(id=pid,name=r["full_name"],last_recorded_team=r["team"],
                         position=r["position"],status=r["status"],week=int(r["week"])))
 assert len(players)>1600 and len(set(p["last_recorded_team"] for p in players))==32
+context=json.loads((path/"context.json").read_text())
+assert context["retrieved_at"]==index["retrieved_at"]
+for player in players:
+    player["previous"]=player["id"] in context["history"]
 (path/"roster.json").write_text(json.dumps(dict(retrieved_at=index["retrieved_at"],players=players),separators=(",",":")))
 from collect_nfl import SCHEDULE
 fixtures=[]

@@ -24,3 +24,20 @@ Walk-forward comparison for Josh Allen passing yards through 2026 W14 used 24 pr
 Both team scores reconciled to player totals for 1,610 games. 35,041 player records, 677 listings and 655 players with records. [Official NBA book](https://statsdmz.nba.com/pdfs/20251021/20251021_GSWLAL_book.pdf) confirms Luka Doncic opening night line. NFL includes 3,100 roster listings, including released players, and 1,918 current-season statistical profiles. Two listings without GSIS IDs stay separate. No claims of complete active rosters or guaranteed participation.
 
 Run python3 scripts/nba.py for NBA. For NFL run collect_nfl.py, build_nfl_profiles.py, context.py and roster.py in order from scripts/ with repository root as working directory. Only publish successful builds. See .github/workflows for schedules and browser setup.
+
+## Historical validation, December 16 UTC
+Run `node scripts/validate.js`. Each 2026–27 season target is withheld from both model screening and fitting. Score only forecasts that would pass the minimum ten earlier tests and beat the previous value in those tests. MAE is in market units. This replay uses the current archive, including later corrections and current directory membership. It cannot establish live performance or betting profitability.
+
+| Market | Eligible predictions | L5 MAE | Previous game MAE |
+| --- | ---: | ---: | ---: |
+| NFL passing yards | 266 | 58.408 | 73.195 |
+| NFL rushing yards | 1396 | 12.966 | 15.261 |
+| NFL receiving yards | 2061 | 19.618 | 24.600 |
+| NBA points | 7256 | 4.984 | 5.997 |
+| NBA rebounds | 7188 | 1.991 | 2.456 |
+| NBA assists | 7026 | 1.467 | 1.755 |
+
+- [x] Both scheduled collection jobs completed in GitHub Actions on initial push
+- [x] Connect 335 prior-season-only NFL profiles and suppress forecasts for prior-only records
+- [ ] Verify physical iPhone performance, complete active roster coverage and upstream reuse rights
+- [ ] Find an authorized free live score and sportsbook odds source with public redistribution terms

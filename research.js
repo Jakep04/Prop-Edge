@@ -83,7 +83,7 @@ async function expandNFL(d) {
 
 function matchup(d, out) {
   const { fixtures, defense } = d.context;
-  const team = d.games[0].team;
+  const team = d.lastTeam || d.games[0].team;
   const dates = fixtures.filter(([date, a, h]) => a === team || h === team);
   const select = document.createElement("select");
   select.className = "search";
@@ -130,8 +130,9 @@ function researchActions(d, key, out, add, line) {
   const values = d.games
     .filter((g) => g.season_type === "REG")
     .map((g) => g.stats[key]);
-  const result = backtest(values);
-  if (!result)
+  const result = d.priorOnly ? null : backtest(values);
+  if (d.priorOnly) add("Prior season only · forecast unavailable.");
+  else if (!result)
     add(
       "Forecast unavailable · requires 10 complete rolling tests and five recent values.",
     );

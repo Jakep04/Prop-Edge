@@ -17,6 +17,7 @@ async function localJSON(path) {
 async function openDirectory(league) {
   const token = ++request;
   directory = null;
+  $("morePlayers").hidden = true;
   results.replaceChildren();
   teamFilter.replaceChildren(new Option("All teams", ""));
   $("nflStatus").textContent = "Loading " + league + "…";
@@ -107,7 +108,11 @@ function drawDirectory(more = false) {
         p.name,
         p.last_recorded_team,
         details,
-        p.records === 0 ? "Listing only" : "",
+        p.records === 0
+          ? p.previous
+            ? "Prior season only"
+            : "Listing only"
+          : "",
       ]
         .filter(Boolean)
         .join(" · ") + " ›";
@@ -116,6 +121,7 @@ function drawDirectory(more = false) {
       b.disabled = true;
       try {
         let d = {
+          id: p.id,
           name: p.name,
           season: index.season,
           games: [],
@@ -170,7 +176,13 @@ function drawDirectory(more = false) {
           )
             throw Error();
           await expandNFL(d);
+        } else if (p.previous) {
+          await expandNFL(d);
+          if (!d.games.length) throw Error();
+          d.period = String(index.season - 1);
         }
+        d.lastTeam = p.last_recorded_team;
+        d.priorOnly = !d.games.some((g) => g.date >= index.season + "-08-01");
         if (token !== request) return;
         showProfile({
           name: p.name,
@@ -196,9 +208,11 @@ teamFilter.onchange = () => drawDirectory();
 $("playerSearch").addEventListener("input", () => drawDirectory());
 const navigate = switchTab;
 switchTab = function (t) {
+  const returning = $("profile").classList.contains("active");
   navigate(t);
   if (
     t === "research" &&
+    !returning &&
     (!directory || directory.league !== sport) &&
     ["NFL", "NBA"].includes(sport)
   )

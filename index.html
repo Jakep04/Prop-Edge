@@ -121,11 +121,11 @@ renderProfile=function(t){
  const note=document.createElement('p');note.className='footnote';note.textContent=d.credit||'nflverse · '+(d.period||d.season)+' · retrieved '+d.retrieved_at+' · historical records · nflfastR / nflverse contributors · derived under CC BY 4.0 · snaps via PFR';root.append(note);
  if(t==='Overview'&&d.context&&d.games.length)matchup(d,root);
  const keys=Object.keys(d.regular_season_summaries||{});if(!keys.length){root.append('No supported regular-season statistics.');return}
- const select=document.createElement('select');select.className='search';for(const k of keys){const o=document.createElement('option');o.value=k;o.textContent=k.replaceAll('_',' ');select.append(o)}root.append(select);
- const out=document.createElement('div');root.append(out);
+ const select=document.createElement('select');select.className='search';select.setAttribute('aria-label','Player metric');for(const k of keys){const o=document.createElement('option');o.value=k;o.textContent=k.replaceAll('_',' ');select.append(o)}root.append(select);
+ const out=document.createElement('div');root.append(out);if(keys.includes(selectedProfile.market))select.value=selectedProfile.market;
  const line=document.createElement('input');line.type='number';line.step='any';line.className='search';line.placeholder='Enter prop line';line.setAttribute('aria-label','Historical prop line');
  if(t==='Props'){root.insertBefore(line,out);line.oninput=()=>draw();}
- function draw(){out.replaceChildren();const k=select.value;const add=s=>{const p=document.createElement('p');p.className='panel';p.textContent=s;out.append(p)};
+ function draw(){out.replaceChildren();const k=select.value;selectedProfile.market=k;const add=s=>{const p=document.createElement('p');p.className='panel';p.textContent=s;out.append(p)};
  if(t==='Advanced'){
  const glossary={true_shooting_pct:'Points divided by twice (FGA + 0.44 × FTA), expressed as a percentage.',effective_fg_pct:'Field goals plus half of made threes, divided by attempts, as a percentage.',red_zone_carries:'Runs from the opponent 20 or closer. Only reconciled games with carries.',red_zone_targets:'Targets from the opponent 20 or closer. Only reconciled games with targets.',passing_epa:'Total expected points added on passing plays, as recorded by the source.',rushing_epa:'Total expected points added on rushing plays.',receiving_epa:'Expected points added attributed to receiving plays.',passing_cpoe:'Completion percentage over expected, in percentage points.',target_share:'Fraction of team targets attributed to the player.',air_yards_share:'Fraction of team receiving air yards attributed to the player; can be negative.',wopr:'Weighted opportunity rating: 1.5 × target share + 0.7 × air yards share.',racr:'Receiving yards divided by receiving air yards.',pacr:'Passing yards divided by passing air yards.'};
  add(glossary[k]||'Source-recorded '+k.replaceAll('_',' ')+'.');
