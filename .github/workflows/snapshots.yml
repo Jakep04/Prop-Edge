@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '41 0,4,8,12,16,20 * * *'
   workflow_dispatch:
+    inputs:
+      slate_date:
+        description: Optional game date in Eastern time (YYYY-MM-DD)
+        required: false
+        type: string
   push:
     branches: [main]
     paths: [scripts/board.mjs, .github/workflows/snapshots.yml]
@@ -13,7 +18,9 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      SLATE_DATE: ${{ inputs.slate_date }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,6 +52,10 @@ jobs:
           for card in data/{nfl,nba}-{score,odds}.html data/{nfl,nba}-lines.html; do
             if [ -f "$card" ]; then git add -- "$card"; fi
           done
+          if ! git diff --cached --quiet -- data/nfl-lines.html data/nba-lines.html; then
+            printf '{"revision":"%s-%s"}\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > data/lines-version.json
+            git add data/lines-version.json
+          fi
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Refresh rendered sports comparisons"
           git push origin HEAD:main

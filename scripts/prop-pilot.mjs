@@ -209,11 +209,120 @@ export function normalizeEvent(
     offers,
   };
 }
+// Reserve team prices and the remaining scheduled baseline before expanding a slate.
+export function reserve(now, league = "NBA") {
+  const day = new Date(now);
+  let total = 0;
+  for (
+    const month = day.getUTCMonth();
+    day.getUTCMonth() === month;
+    day.setUTCDate(day.getUTCDate() + 1)
+  ) {
+    total += dailyMoneylines;
+    if (day.getTime() !== now || league !== "NBA") total += 6;
+    if (
+      [0, 4].includes(day.getUTCDay()) &&
+      (day.getTime() !== now || league !== "NFL")
+    )
+      total += 8;
+  }
+  return total;
+}
+
+export async function fetchDay({
+  events,
+  fixtures,
+  roster,
+  league,
+  now,
+  remaining,
+  keys,
+  get,
+  date,
+  limit = Infinity,
+}) {
+  const automatic = process.env.GITHUB_EVENT_NAME === "schedule";
+  const hour = new Date(now).getUTCHours();
+  // Late refreshes use surplus only, including after UTC midnight.
+  const retry = automatic && (hour < 4 || (league === "NFL" && hour >= 20));
+  const floor = reserve(now, retry ? "surplus" : league);
+  const valid = events
+    .filter(
+      (e) =>
+        matchup(e, fixtures, now, league) &&
+        Date.parse(e.commence_time) > now + 900000,
+    )
+    .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time));
+  const day =
+    date ||
+    (automatic
+      ? new Date(now).toLocaleDateString("sv-SE", {
+          timeZone: "America/New_York",
+        })
+      : valid.length && matchup(valid[0], fixtures, now, league)[0]);
+  const seen = new Set();
+  const games = valid
+    .filter((e) => {
+      const fixture = matchup(e, fixtures, now, league);
+      const key = JSON.stringify(fixture);
+      if (fixture[0] !== day || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, limit);
+  const cards = [];
+  for (const [i, game] of games.entries()) {
+    if (!Number.isInteger(remaining) || remaining - floor < 2) break;
+    // Prefer a main + alternate pair for every game before adding more markets.
+    const available = remaining - floor;
+    const count = Math.max(
+      2,
+      Math.min(
+        keys.length,
+        2 * Math.floor((available - 2 * (games.length - i - 1)) / 2),
+      ),
+    );
+    const result = await get("/" + game.id + "/odds", {
+      bookmakers,
+      markets: keys.slice(0, count).join(","),
+      includeLinks: "true",
+      includeSids: "true",
+      oddsFormat: "american",
+    }).catch(() => null);
+    if (!result) break; // No reliable balance after a failed request.
+    remaining = Math.min(remaining - count, result.remaining);
+    try {
+      const card = normalizeEvent(
+        game,
+        selectedBooks(result.body),
+        fixtures,
+        roster,
+        now,
+        league,
+      );
+      if (card.offers.length) cards.push(card);
+    } catch {
+      console.log("Skipped mismatched event");
+    }
+  }
+  console.log(
+    league,
+    day,
+    "matched events",
+    games.length,
+    "with offers",
+    cards.length,
+  );
+  if (!cards.length) return;
+  const [first, ...additional] = cards;
+  return { ...first, additional };
+}
+
 export async function pilot(
   key,
   request = fetch,
   checkLinks = false,
-  secondGame = false,
+  fullDay = false,
 ) {
   if (!key) throw Error("Missing key");
   const read = (k) => JSON.parse(readFileSync("data/nfl/" + k + ".json"));
@@ -244,6 +353,18 @@ export async function pilot(
   const { body, remaining } = await get("");
   const now = Date.now(),
     day = new Date(now);
+  if (fullDay)
+    return fetchDay({
+      events: body,
+      fixtures,
+      roster,
+      league: "NFL",
+      now,
+      remaining,
+      keys: markets,
+      get,
+      date: process.env.SLATE_DATE,
+    });
   // Reserve both existing moneyline requests at each of three daily refreshes.
   const days =
     new Date(
@@ -264,7 +385,7 @@ export async function pilot(
         matchup(e, fixtures, now) && Date.parse(e.commence_time) > now + 900000,
     )
     .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time));
-  const [event, next] = upcoming;
+  const [event] = upcoming;
   if (!event) {
     console.log("No matching upcoming game");
     return;
@@ -319,34 +440,6 @@ export async function pilot(
     "event fallbacks",
     fd.filter((q) => q.links?.game).length,
   );
-  // Keep the existing moneyline reserve. Only the optional second game
-  // requests two additional passing markets, once per published snapshot.
-  if (
-    secondGame &&
-    next &&
-    next.id !== event.id &&
-    result.remaining >= days * dailyMoneylines + 2
-  ) {
-    try {
-      const extra = await get("/" + next.id + "/odds", {
-        bookmakers,
-        markets: "player_pass_yds,player_pass_yds_alternate",
-        includeLinks: "true",
-        includeSids: "true",
-        oddsFormat: "american",
-      });
-      const other = normalizeEvent(
-        next,
-        selectedBooks(extra.body),
-        fixtures,
-        roster,
-        Date.now(),
-      );
-      if (other.offers.length) normalized.additional = [other];
-    } catch {
-      console.log("Second matchup unavailable");
-    }
-  }
   return normalized;
 }
 // Render a single app-specific control. Never persist provider JSON or request URLs.
@@ -422,21 +515,19 @@ if (
   const key = process.env.ODDS_API_KEY;
   const publish = process.argv.includes("--card");
   const day = new Date();
-  // At most one scheduled card per Thursday and Sunday UTC.
+  // Include Monday, Saturday and special game days when surplus credits allow.
   const card = "data/nfl-lines.html";
   if (publish && process.env.GITHUB_EVENT_NAME === "schedule") {
-    if (![0, 4].includes(day.getUTCDay())) process.exit(0);
-    if (day.getUTCHours() < 16) process.exit(0);
-    try {
-      if (
-        readFileSync(card, "utf8").includes(
-          'data-run="' + day.toISOString().slice(0, 10) + '"',
-        )
+    const today = day.toLocaleDateString("sv-SE", {
+      timeZone: "America/New_York",
+    });
+    if (day.getUTCHours() < 16 && day.getUTCHours() >= 4) process.exit(0);
+    if (
+      !JSON.parse(readFileSync("data/nfl/context.json", "utf8")).fixtures.some(
+        ([date]) => date === today,
       )
-        process.exit(0);
-    } catch (e) {
-      if (e.code !== "ENOENT") throw e;
-    }
+    )
+      process.exit(0);
   }
   pilot(key, fetch, process.argv.includes("--check-links"), publish)
     .then((event) => {

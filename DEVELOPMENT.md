@@ -164,3 +164,12 @@ Follow-up verification passed 16/16 targeted cases with retries off across deskt
 - [ ] Continuous all-player prices remain outside the free quota. Physical iPhone verification of NBA handoff is pending.
 
 This supersedes the previous schedule. Scores keep six daily runs. Team moneylines run at 00, 16 and 20 UTC hours to reserve quota for props. NFL runs Thursday and Sunday from 16 UTC for up to two games, with passing yards only on the second. NBA runs daily from 20 UTC for one game. Actions runs at minute 41 and can be delayed. Manual main dispatches or main pushes affecting the snapshot workflow or board script also request a refresh. Refresh on the website checks published cards only. Quotes expire 15 minutes after the market update or at game start if earlier.
+
+## Full schedule and automatic line updates
+
+- [x] Both sports show every listed game for the chosen Eastern date. Search both teams by last listed affiliation, open recorded stats and return to the same matchup.
+- [x] Fetch matched games in start order with free-credit checks. Retry in later scheduled windows. Check the published revision every minute and on return while viewing a profile or builder.
+- [x] Local Playwright reruns passed 12/12 desktop builder, slip and schedule checks plus 14/14 schedule and tap checks in Chromium and iPhone WebKit emulation. Fixed a race where prices loaded after the default schedule date.
+- [ ] Confirm production publication timing and availability after merge. Physical iPhone testing remains open.
+
+The schedule below supersedes the prior single-game NBA and two-game NFL limits. The existing workflow attempts NFL on game days at 16, 20 and 00 UTC and NBA at 20 and 00 UTC, subject to Actions timing and remaining credits. The midnight run targets the previous UTC date in Eastern time. Use the optional slate_date workflow input to target a different Eastern game date.

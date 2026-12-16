@@ -96,6 +96,10 @@ for (const league of ["NBA", "NFL"])
       );
       expect(normalized.offers).toHaveLength(4);
       let html = renderCard(normalized);
+      let revision = "1";
+      await page.route("**/data/lines-version.json", (r) =>
+        r.fulfill({ body: revision }),
+      );
       await page.route("**/data/*-lines.html", (r) =>
         r.fulfill({
           contentType: "text/html",
@@ -174,6 +178,19 @@ for (const league of ["NBA", "NFL"])
       html = "";
       await page.locator(".refreshLines").click();
       await expect(page.locator(".tapOffer")).toHaveCount(0);
+      await expect(page.locator(".marketTitle")).toContainText("no book lines");
+      await expect.poll(() => page.evaluate(() => lineRevision)).toBe("1");
+      html = renderCard(normalized);
+      revision = "2";
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      );
+      await expect(lines.locator(".tapOffer").first()).toBeVisible();
+      revision = "3";
+      html = "";
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      );
       await expect(page.locator(".marketTitle")).toContainText("no book lines");
     },
   );

@@ -546,15 +546,18 @@ function drawDirectory(more = false) {
           d.period = String(index.season - 1);
         }
         d.lastTeam = p.last_recorded_team;
+        d.selectedGame = origin?.game;
+        d.selectedEvent = origin?.quote?.event;
         {
           const events = bookEvents(await loadBooks());
           const event = events.find(
             (e) =>
               (e.league || "NFL") === league &&
               (!origin?.quote || origin.quote.event === e.id) &&
+              (!origin?.game || matchGame(e, origin.game)) &&
               e.offers.some((q) => q.player === p.id && q.team === d.lastTeam),
           );
-          if (event) d.propEvent = event;
+          d.propEvent = event;
         }
         d.priorOnly = !d.games.some((g) => g.date >= index.season + "-08-01");
         if (token !== request) return;
@@ -578,7 +581,8 @@ function drawDirectory(more = false) {
         $("profileBack").textContent =
           "← " + (teamNames[team] || team || "Players");
         emptyListing(p, league, d);
-        if (origin) {
+        if (origin?.game) $("profileBack").textContent = "← Parlay";
+        if (origin?.quote) {
           $("profileBack").textContent =
             origin.page === "parlay" ? "← Parlay" : "← Compare lines";
           const q = origin.quote;
@@ -640,7 +644,7 @@ $("playerSearch").addEventListener("input", () => {
   drawDirectory();
 });
 $("profileBack").onclick = () => {
-  if (lastPlayer?.quote) {
+  if (lastPlayer?.quote || lastPlayer?.game) {
     const origin = lastPlayer;
     lastPlayer = null;
     switchTab(origin.page);
@@ -651,7 +655,7 @@ $("profileBack").onclick = () => {
           (b) =>
             b.pick
               ? b.pick === origin.button.pick
-              : b.offer && samePick(origin.pick, b.offer),
+              : origin.pick && b.offer && samePick(origin.pick, b.offer),
         );
     if (target) {
       window.scrollBy(0, target.getBoundingClientRect().top - origin.top);
@@ -826,6 +830,7 @@ document
   .forEach((b) => b.addEventListener("click", renderBoard));
 
 function setPage(page) {
+  if (page === "parlay" || page === "profile") checkLineRevision();
   if (page === "parlay") {
     drawSchedule();
     if ($("builderLab").dataset.league !== sport) {

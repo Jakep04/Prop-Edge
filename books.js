@@ -37,7 +37,7 @@ async function readBooks(league = "NFL") {
     "./data/" + league.toLowerCase() + "-lines.html",
     {
       cache: "no-cache",
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(15000),
     },
   );
   if (!response.ok) return null;
@@ -243,6 +243,8 @@ function drawBooks(panel, offers, restoring = false) {
   panel.classList.toggle("gameSelected", builder && !!chosenGame);
   if (builder && chosenGame)
     offers = offers.filter((q) => matchGame(quoteEvent(q), chosenGame));
+  if (builder && slateDate && !chosenGame)
+    offers = offers.filter((q) => quoteEvent(q).date === slateDate);
   const filters = panel.querySelector(".bookFilters");
   if (!filters) return;
   const [input, game, team, book, market] = filters.children;
@@ -276,8 +278,8 @@ function drawBooks(panel, offers, restoring = false) {
     events.map(eventLabel),
     events.length > 1 ? "All games" : undefined,
   );
-  game.hidden = !!(builder && chosenGame);
-  if (game.value)
+  game.hidden = builder;
+  if (!builder && game.value)
     offers = offers.filter((q) => eventLabel(quoteEvent(q)) === game.value);
   options(
     team,
@@ -730,7 +732,7 @@ function reviewActions(info, p, index) {
 
 // The schedule is independent of the much smaller set of published prices.
 const slates = new Map();
-let chosenGame, slateDate;
+let chosenGame, slateDate, selectedDay;
 function matchGame(e, g) {
   return (
     !!e &&
@@ -742,6 +744,7 @@ function matchGame(e, g) {
 }
 function selectMatch(game, date = game?.date) {
   chosenGame = game;
+  selectedDay = date;
   slateDate = date;
   const lab = $("builderLab");
   lab.open = true;
@@ -751,8 +754,8 @@ function selectMatch(game, date = game?.date) {
     ".bookFilters input,.bookFilters select",
   ))
     field.value = "";
-  drawBooks(lab, liveBooks());
   drawSchedule();
+  drawBooks(lab, liveBooks());
 }
 function drawSchedule() {
   const root = $("parlayGames");
@@ -762,13 +765,27 @@ function drawSchedule() {
     timeZone: "America/New_York",
   });
   const games = (slates.get(sport) || [])
-    .filter(([day, , , a, h]) => day >= today && a === null && h === null)
-    .map(([date, away, home]) => ({ date, away, home, league: sport }));
-  const live = new Set(liveBooks().map(quoteEvent));
+    .filter(([day]) => day >= today)
+    .map(([date, away, home, a, h]) => ({
+      date,
+      away,
+      home,
+      league: sport,
+      score: Number.isFinite(a) && Number.isFinite(h) ? a + "–" + h : null,
+    }));
+  const live = new Set(
+    liveBooks()
+      .map(quoteEvent)
+      .filter((e) => (e.league || "NFL") === sport),
+  );
+  for (const e of live) {
+    if (!games.some((g) => matchGame(e, g)))
+      games.push({ date: e.date, away: e.away, home: e.home, league: sport });
+  }
+  games.sort((a, b) => a.date.localeCompare(b.date));
   const priced = (g) => [...live].some((e) => matchGame(e, g));
   const days = [...new Set(games.map((g) => g.date))];
-  if (!days.includes(slateDate))
-    slateDate = games.find(priced)?.date || days[0];
+  slateDate = selectedDay || games.find(priced)?.date || days[0];
   const head = node("div", null, "slateHead");
   const day = node("select", null, "search");
   day.setAttribute("aria-label", "Schedule date (Eastern)");
@@ -789,7 +806,11 @@ function drawSchedule() {
   }
   day.value = slateDate;
   day.onchange = () => selectMatch(null, day.value);
-  const all = action("All lines", () => selectMatch(null), "slateAll");
+  const all = action(
+    "All games",
+    () => selectMatch(null, day.value),
+    "slateAll",
+  );
   all.setAttribute("aria-pressed", String(!chosenGame));
   const reload = action(
     "↻",
@@ -813,6 +834,36 @@ function drawSchedule() {
     );
     return;
   }
+  const slate = games.filter((g) => g.date === slateDate);
+  const choices = node("select", null, "search slateChoices");
+  choices.setAttribute("aria-label", "Choose any game on " + slateDate);
+  choices.add(
+    new Option(
+      "All " +
+        slate.length +
+        (slate.length === 1 ? " game · " : " games · ") +
+        slate.filter(priced).length +
+        " with lines",
+      "",
+    ),
+  );
+  for (const [i, g] of slate.entries()) {
+    const opt = new Option(
+      (teamNames[g.away] || g.away) +
+        " @ " +
+        (teamNames[g.home] || g.home) +
+        (priced(g) ? " · Props" : ""),
+      String(i),
+    );
+    choices.add(opt);
+    if (chosenGame && matchGame(chosenGame, g)) choices.value = String(i);
+  }
+  choices.onchange = () =>
+    selectMatch(
+      choices.value === "" ? null : slate[Number(choices.value)],
+      slateDate,
+    );
+  list.before(choices);
   const visible = chosenGame
     ? [chosenGame]
     : games
@@ -832,7 +883,11 @@ function drawSchedule() {
       ),
       node(
         "small",
-        chosenGame ? "Change game" : priced(g) ? "Props ›" : "Research ›",
+        chosenGame
+          ? "Change game"
+          : priced(g)
+            ? "Props ›"
+            : g.score || "Research ›",
         priced(g) ? "accent" : "muted",
       ),
     );
@@ -849,13 +904,140 @@ function drawSchedule() {
           "jump",
         ),
       );
-    root.append(links);
+    root.append(links, matchupPlayers(chosenGame));
   }
 }
 document.querySelectorAll(".tab").forEach((b) =>
   b.addEventListener("click", () => {
     chosenGame = null;
-    slateDate = null;
+    selectedDay = slateDate = null;
     if ($("parlay").classList.contains("active")) selectMatch(null);
   }),
 );
+
+// Reuse the directory's identifiers so listing-only players stay accessible.
+let rosterPanel;
+function matchupPlayers(game) {
+  if (rosterPanel && matchGame(rosterPanel.game, game)) return rosterPanel;
+  const panel = disclosure("All players & stats");
+  panel.game = game;
+  panel.className = "matchPlayers";
+  rosterPanel = panel;
+  panel.ontoggle = async () => {
+    if (!panel.open || panel.childElementCount > 1) return;
+    const body = node("div", "Loading players…");
+    panel.append(body);
+    try {
+      const { league, away, home } = game;
+      const nba = league === "NBA";
+      const index = await localJSON(nba ? "nba/index" : "nfl/profiles/index");
+      const players = new Map(index.players.map((p) => [listingId(p), p]));
+      if (!nba) {
+        const roster = await localJSON("nfl/roster");
+        if (roster.retrieved_at !== index.retrieved_at) throw Error();
+        for (const p of roster.players)
+          players.set(listingId(p), { ...players.get(listingId(p)), ...p });
+      }
+      const pool = [...players.values()]
+        .filter((p) => [away, home].includes(p.last_recorded_team))
+        .sort(
+          (a, b) =>
+            Number(!!b.confirmed) - Number(!!a.confirmed) ||
+            (b.last_date || "").localeCompare(a.last_date || "") ||
+            a.name.localeCompare(b.name),
+        );
+      const input = node("input", null, "search");
+      input.type = "search";
+      input.placeholder = "Search both teams";
+      input.setAttribute("aria-label", input.placeholder);
+      const list = node("div", null, "matchPlayerList");
+      const count = node("small");
+      function draw() {
+        list.replaceChildren();
+        const hits = pool.filter((p) =>
+          normalize(
+            p.name + " " + p.last_recorded_team + " " + (p.position || ""),
+          ).includes(normalize(input.value.trim())),
+        );
+        count.textContent = hits.length + " · Last listed team";
+        for (const p of hits) {
+          const button = action(
+            "",
+            () =>
+              openRef({
+                league,
+                kind: "player",
+                id: listingId(p),
+                origin: {
+                  page: "parlay",
+                  game,
+                  button,
+                  scroll: window.scrollY,
+                  top: button.getBoundingClientRect().top,
+                  builderOpen: $("builderLab").open,
+                },
+              }),
+            "matchPlayer",
+          );
+          button.append(
+            node("strong", p.name),
+            node(
+              "small",
+              [p.last_recorded_team, p.position].filter(Boolean).join(" · "),
+            ),
+          );
+          list.append(button);
+        }
+      }
+      input.oninput = draw;
+      body.replaceChildren(input, count, list);
+      draw();
+    } catch {
+      body.textContent = "Roster unavailable. Try the team links.";
+    }
+  };
+  return panel;
+}
+
+// Only poll a tiny static revision file while the builder or profile is visible.
+let lineRevision;
+async function checkLineRevision() {
+  if (
+    document.hidden ||
+    !document.querySelector("#parlay.active,#profile.active")
+  )
+    return;
+  try {
+    const response = await fetch("./data/lines-version.json", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return;
+    const revision = await response.text();
+    if (!lineRevision) {
+      lineRevision = revision;
+      return;
+    }
+    if (lineRevision === revision) return;
+    const events = bookEvents(await loadBooks(true));
+
+    lineRevision = revision;
+    if (!document.querySelector("#profile.active .marketTitle")) return;
+    const d = selectedProfile.nflData;
+    const event = events.find(
+      (e) =>
+        (e.league || "NFL") === selectedProfile.league &&
+        (!d.selectedGame || matchGame(e, d.selectedGame)) &&
+        (!d.selectedEvent || d.selectedEvent === e.id) &&
+        e.offers.some((q) => q.player === d.id && q.team === d.lastTeam),
+    );
+    if (event || d.propEvent) {
+      d.propEvent = event;
+      renderProfile("Props");
+    }
+  } catch {
+    /* Existing expiry timers remain authoritative offline. */
+  }
+}
+setInterval(checkLineRevision, 60000);
+document.addEventListener("visibilitychange", checkLineRevision);
