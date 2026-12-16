@@ -33,17 +33,24 @@ jobs:
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/prop-pilot.mjs --card
+      - name: Render NBA player lines within remaining free quota
+        if: github.event_name != 'push'
+        id: nba
+        continue-on-error: true
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: node scripts/nba-props.mjs --card
       - name: Publish only rendered cards
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for card in data/{nfl,nba}-{score,odds}.html data/nfl-lines.html; do
+          for card in data/{nfl,nba}-{score,odds}.html data/{nfl,nba}-lines.html; do
             if [ -f "$card" ]; then git add -- "$card"; fi
           done
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Refresh rendered sports comparisons"
           git push origin HEAD:main
-      - if: steps.cards.outcome == 'failure' || steps.lines.outcome == 'failure'
+      - if: steps.cards.outcome == 'failure' || steps.lines.outcome == 'failure' || steps.nba.outcome == 'failure'
         run: exit 1
   nfl-pilot:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/nfl-book-lines'
@@ -98,3 +105,20 @@ jobs:
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/prop-pilot.mjs --check-links
+
+  nba-check:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/tap-lines'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/nba-props.mjs
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
