@@ -398,7 +398,14 @@ export function renderCard(event) {
   });
   return (
     "<section " +
-    attrs({ id, date, away, home, start: startsAt }) +
+    attrs({
+      id,
+      league: event.league || "NFL",
+      date,
+      away,
+      home,
+      start: startsAt,
+    }) +
     "><h3>" +
     escape(away + " @ " + home + " · " + date) +
     "</h3><label>Compare " +

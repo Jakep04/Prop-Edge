@@ -584,8 +584,7 @@ function tapLines(offers, choose, initial = offers[0]) {
         .sort(
           (a, b) =>
             a.line - b.line ||
-            Number(b.bookId === "fanduel") - Number(a.bookId === "fanduel") ||
-      Number(a.side === "Under") - Number(b.side === "Under"),
+            Number(a.side === "Under") - Number(b.side === "Under"),
         );
       if (!subset.length) continue;
       const grid = node("div", null, "tapGrid");

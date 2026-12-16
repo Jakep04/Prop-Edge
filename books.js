@@ -73,6 +73,7 @@ function quoteEvent(q) {
   return bookEvents().find((e) => e.id === q.event);
 }
 function readBookCard(card, roster, context, league) {
+  if (card.dataset.league !== league) return null;
   const { id, start: startsAt, away, home, date } = card.dataset;
   if (
     !/^[0-9a-f]{32}$/.test(id) ||
@@ -739,9 +740,9 @@ function matchGame(e, g) {
     e.home === g.home
   );
 }
-function selectMatch(game) {
+function selectMatch(game, date = game?.date) {
   chosenGame = game;
-  slateDate = game?.date;
+  slateDate = date;
   const lab = $("builderLab");
   lab.open = true;
   lab.querySelector(".bookFilters").classList.remove("expanded");
@@ -787,12 +788,7 @@ function drawSchedule() {
     );
   }
   day.value = slateDate;
-  day.onchange = () => {
-    const date = day.value;
-    selectMatch(null);
-    slateDate = date;
-    drawSchedule();
-  };
+  day.onchange = () => selectMatch(null, day.value);
   const all = action("All lines", () => selectMatch(null), "slateAll");
   all.setAttribute("aria-pressed", String(!chosenGame));
   const reload = action(
@@ -825,7 +821,7 @@ function drawSchedule() {
   for (const g of visible) {
     const card = action(
       "",
-      () => selectMatch(chosenGame ? null : g),
+      () => selectMatch(chosenGame ? null : g, g.date),
       "slateGame",
     );
     card.setAttribute("aria-pressed", String(!!chosenGame));

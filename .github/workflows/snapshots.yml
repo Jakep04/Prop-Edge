@@ -26,15 +26,13 @@ jobs:
           BALLDONTLIE_API_KEY: ${{ secrets.BALLDONTLIE_API_KEY }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/board.mjs
-      - name: Render one NFL matchup within the free reserve
-        if: github.event_name != 'push'
+      - name: Render NFL matchups within the free reserve
         id: lines
         continue-on-error: true
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/prop-pilot.mjs --card
       - name: Render NBA player lines within remaining free quota
-        if: github.event_name != 'push'
         id: nba
         continue-on-error: true
         env:
