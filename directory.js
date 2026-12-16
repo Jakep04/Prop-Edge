@@ -563,9 +563,8 @@ function drawDirectory(more = false) {
         });
         $("profileBack").textContent =
           "← " + (teamNames[team] || team || "Players");
-        attachBio(p, league, d);
+        emptyListing(p, league, d);
         rememberPlayer(p, league);
-        decoratePlayer($("profileHero"), p.id, p.name);
       } catch {
         if (token === request) meta.textContent = "Unavailable · tap to retry";
       } finally {
@@ -648,13 +647,36 @@ async function renderBoard() {
     controls.append(prev, days, next);
     const list = document.createElement("div");
     list.className = "grid";
+    const upcoming = games.filter(
+      ([date, , , a, h]) => date >= today && a === null && h === null,
+    );
+    const preview = $("gamePreview");
+    for (const [date, away, home] of upcoming.slice(0, 4)) {
+      const tile = action(
+        "",
+        () => {
+          switchTab("games");
+          days.value = date;
+          days.onchange();
+        },
+        "previewGame",
+      );
+      tile.append(
+        node("small", date),
+        node(
+          "strong",
+          (teamNames[away] || away) + " @ " + (teamNames[home] || home),
+        ),
+      );
+      preview.append(tile);
+    }
+    if (!upcoming.length) preview.textContent = "No upcoming games listed.";
     days.onchange = () => {
       gameDays[league] = days.value;
       list.replaceChildren();
       prev.disabled = days.selectedIndex <= 0;
       next.disabled = days.selectedIndex >= dates.length - 1;
-      const preview = $("gamePreview");
-      preview.replaceChildren();
+
       for (const [date, away, home, a, h] of games) {
         if (date !== days.value) continue;
         const row = document.createElement("article");
@@ -698,26 +720,6 @@ async function renderBoard() {
           row.append(b);
         }
         list.append(row);
-        const tile = action(
-          "",
-          () => {
-            switchTab("games");
-            row.scrollIntoView({ block: "center" });
-            row.querySelector("button").focus({ preventScroll: true });
-          },
-          "previewGame",
-        );
-        tile.append(
-          node("small", date + " · " + state.textContent),
-          node(
-            "strong",
-            (teamNames[away] || away) +
-              (final ? " " + a + " – " + h + " " : " @ ") +
-              (teamNames[home] || home),
-          ),
-        );
-        if (row.classList.contains("pinnedGame")) tile.style.order = "-1";
-        preview.append(tile);
       }
     };
     const source = document.createElement("small");

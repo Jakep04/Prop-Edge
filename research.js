@@ -147,20 +147,16 @@ function showAverages(windows, out, tab) {
 function hitTable(d, key, line, out) {
   const games = d.games.filter((g) => g.season_type === "REG");
   const rows = [];
-  for (const n of new Set([5, 10, 20, games.length])) {
-    if (!n || n > games.length) continue;
-    const values = games.slice(0, n).map((g) => g.stats[key]);
-    if (!values.every(Number.isFinite)) {
-      rows.push(["Last " + n, "—", "—", "—"]);
-      continue;
-    }
-    const over = values.filter((x) => x > line).length,
-      under = values.filter((x) => x < line).length;
+  let partial = false;
+  for (const size of new Set([5, 10, 15, 20, games.length])) {
+    if (!size || size > games.length) continue;
+    const { Over, Under, Push, n } = grades(games.slice(0, size), key, line);
+    if (n < size) partial = true;
     rows.push([
-      "Last " + n,
-      over + "/" + n + " (" + ((100 * over) / n).toFixed(1) + "%)",
-      under + "/" + n,
-      n - over - under + "/" + n,
+      "Last " + size,
+      n ? Over + "/" + n + " (" + ((100 * Over) / n).toFixed(1) + "%)" : "—",
+      n ? Under + "/" + n : "—",
+      n ? Push + "/" + n : "—",
     ]);
   }
   out.append(
@@ -173,8 +169,13 @@ function hitTable(d, key, line, out) {
       ),
     ),
   );
-  if (rows.some((r) => r[1] === "—"))
-    out.append(node("small", "— incomplete metric coverage"));
+  if (partial)
+    out.append(
+      node(
+        "small",
+        "Some windows have incomplete metric coverage. Missing values excluded.",
+      ),
+    );
 }
 function gameRows(d, k, out) {
   const table = statTable(

@@ -96,3 +96,17 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Add date-stamped depth chart roles to the NFL import and five-player last-game starting groups to the NBA import. Preserve access to all historical listings.
 - [x] Inspect both sports at 320, 390, 768, 1024 and 1440 px. Review data joins for 32 NFL teams and 30 NBA teams. The local profile audit checked 205,253 NFL summaries and 35,041 NBA rows.
 - [x] Local Playwright suite passed 42 tests including both league views, filters, position sorting controls, roster return and empty state. Existing NBA and NFL index fields were compared to the previous commit and matched.
+
+## Mobile review — Section 1
+
+- [x] Start from main at a763d8f5, review existing profiles, grading, My Board, workflows and tests, and check for overlapping work.
+- [x] Put league search, My Board and games first. Open players on Props with Game Log and More. Restore the filtered roster on Back.
+- [x] Show regular-season L5/L10/L15 and Season history. Exclude missing observations. Show averages without a quote and hit counts only for a quoted threshold.
+- [x] Provide two selectors for posted NFL lines, including each book’s alternate lines. No manual player-page threshold. Check changed grades, pushes, unavailable quotes and expiration with isolated browser fixtures.
+- [x] Capture [phone screenshots](.github/review/props-first) with existing repository data in emulated iPhone 13 WebKit.
+- [ ] Section 2 — verify event-level access, rights, freshness, identities and book coverage within the free quota before supplying player offers. Current moneylines cannot populate player rows. Include all supported books and their published alternates. No manual fallback.
+- [ ] Section 3 — verify authorized FanDuel full-slip support and physical iPhone behavior separately.
+
+The optional NFL propEvent presentation input in props.js expects an upcoming event ID and start time plus normalized offers tied to that event and player. Each offer carries a market, book, side, threshold, price, update and expiry timestamps and an optional alternate flag. Only tests currently supply this input. No claim of live coverage or physical-device verification.
+
+Local verification passed all 52 Playwright cases in 2.6 minutes on desktop Chromium and iPhone 13 WebKit emulation with retries disabled and a local server on port 8097. The 10 focused cases also passed separately. Tested widths included 320, 390 and 1280 pixels. git diff --cached --check passed.

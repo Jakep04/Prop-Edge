@@ -117,6 +117,7 @@ function drawBoard() {
   );
   board.replaceChildren();
   board.hidden = !pinned.length && !history.length;
+  $("boardHint").hidden = !board.hidden;
   if (board.hidden) return;
   const head = node("div", null, "trendsHead"),
     rail = node("div", null, "watchRail");
@@ -135,7 +136,7 @@ function drawBoard() {
     );
   for (const ref of [...pinned, ...history]) {
     const card = action("", () => openRef(ref), "watchCard");
-    if (ref.kind === "player") decoratePlayer(card, ref.id, ref.name);
+
     const label = node("span");
     label.append(
       node(
@@ -161,92 +162,25 @@ function allPlayers() {
   research();
 }
 let slipTimer;
-function setupExplorer(d, root, line, out, draw) {
-  const controls = node("div", null, "exploreControls");
-  const range = node("div", null, "ranges");
-  const games = d.games.filter((g) => g.season_type === "REG");
-  const cutoff = d.context?.fixtures?.[0]?.[0] || d.season + "-08-01";
-  const season = games.filter((g) => g.date >= cutoff);
-  const windows = [5, 10, 20]
-    .filter((n) => n <= games.length)
-    .map((n) => ["L" + n, games.slice(0, n)]);
-  if (season.length) windows.push(["Season", season]);
-  if (!windows.length) windows.push(["All", games]);
-  function activate(button, sample) {
-    line.sample = sample;
-    line.windowLabel = button.textContent;
-    for (const b of range.children)
-      b.setAttribute("aria-pressed", String(b === button));
-  }
-  for (const [title, sample] of windows) {
-    const b = action(title, () => {
-      activate(b, sample);
-      draw();
-    });
-    range.append(b);
-  }
-  activate(range.firstChild, windows[0][1]);
-  const stepper = node("div", null, "lineStepper");
-  function adjust(delta) {
-    if (!Number.isFinite(line.valueAsNumber)) {
-      line.focus();
-      return;
-    }
-    line.value = String(Number((line.valueAsNumber + delta).toFixed(6)));
-    draw();
-  }
-  const minus = action("−", () => adjust(-0.5)),
-    plus = action("+", () => adjust(0.5));
-  minus.setAttribute("aria-label", "Decrease line by 0.5");
-  plus.setAttribute("aria-label", "Increase line by 0.5");
-  line.placeholder = "Your line";
-  line.oninput = draw;
-  const reset = action("Use avg", () => {
-    const values = line.sample.map(
-      (g) => g.stats[root.querySelector("select").value],
-    );
-    if (values.length && values.every(Number.isFinite)) {
-      line.value = average(values).toFixed(2);
-      draw();
-    }
-  });
-  reset.id = "useAverage";
-  stepper.append(minus, line, plus, reset);
-  controls.append(range, stepper);
-  root.insertBefore(controls, out);
-}
-function drawExplorer(d, key, out, add, line) {
-  const games = line.sample;
+function offerActions(d, key, out, quote, games, windowName) {
   const values = games.map((g) => g.stats[key]);
-  const complete = values.length > 0 && values.every(Number.isFinite);
-  $("useAverage").disabled = !complete;
-  const threshold = line.valueAsNumber;
-  const has = Number.isFinite(threshold);
-  const caption = node("div", null, "sampleSummary");
-  const n = games.length;
-  const windowLabel = line.windowLabel;
-  const windowName =
-    windowLabel === "Season" ? d.season + " season" : windowLabel;
-  caption.append(
-    node("span", windowName + " · " + n + (n === 1 ? " game" : " games")),
-    node(
-      "strong",
-      complete ? "Avg " + average(values).toFixed(2) : "Incomplete data",
-    ),
-  );
-  out.append(caption);
-  plotHistory(d, key, out, line, games);
-  if (has && complete) {
+  const threshold = quote.line,
+    n = values.length;
+  if (n && values.every(Number.isFinite)) {
     const actions = node("div", null, "pickButtons");
     const pushes = values.filter((v) => v === threshold).length;
-    for (const side of ["Over", "Under"]) {
+    for (const side of [quote.side]) {
       const hits = values.filter((v) =>
         side === "Over" ? v > threshold : v < threshold,
       ).length;
-      const title = "Add " + side + " " + line.value;
+      const title = "Add " + side + " " + threshold;
       const b = action(
         "",
         () => {
+          if (!currentOffers(d).includes(quote)) {
+            renderProfile("Props");
+            return;
+          }
           const playerId = selectedProfile.league + "-" + d.id;
           const leg = {
             name: d.name + " · " + marketLabel(key) + " · " + windowName,
@@ -259,6 +193,8 @@ function drawExplorer(d, key, out, add, line) {
             pushes,
             playerId,
             market: key,
+            book: quote.book,
+            event: quote.event,
           };
           const prior = legs.findIndex(
             (x) => x.playerId === playerId && x.market === key,
@@ -299,10 +235,7 @@ function drawExplorer(d, key, out, add, line) {
       ),
     );
   }
-  if (has) hitTable(d, key, threshold, out);
-  researchActions(d, key, out, add, line);
 }
-
 function validLeg(p) {
   return (
     p &&
@@ -377,6 +310,7 @@ function fillLegs(target, picks, editable) {
         (p.side || "Over") + " " + p.line + " · Avg " + p.mean.toFixed(2),
       ),
     );
+    if (p.book) info.append(node("small", p.book, "muted"));
     if (p.n)
       info.append(
         node(

@@ -17,6 +17,12 @@ test("Real photographs and pulse cards open the matching historical charts", asy
     await expect(page.locator("#profileHero h1")).toHaveText(
       name.toUpperCase(),
     );
+    await expect(page.locator("#profileTabs [aria-pressed=true]")).toHaveText(
+      "Props",
+    );
+    await expect(page.locator('[data-market="' + market + '"]')).toBeVisible();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.locator("#profileTabs").getByText("Overview").click();
     await expect(page.getByLabel("Player metric")).toHaveValue(market);
     await expect(page.locator(".bars button")).toHaveCount(20);
     await page.locator(".bars button").last().click();

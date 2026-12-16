@@ -30,23 +30,32 @@ test("adjust line, replace a pick and save a manual result", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.locator("#nbaLoad").click();
-  await page.locator(".pulseCard").filter({ hasText: "Luka" }).click();
-  await page.locator("#profileTabs").getByText("Props").click();
+  await page.locator(".pulseCard").filter({ hasText: "Josh Allen" }).click();
+  await expect(page.locator("#profile.active")).toBeVisible();
+  const points = await page.evaluate(() =>
+    selectedProfile.nflData.games
+      .filter((g) => g.season_type === "REG")
+      .slice(0, 10)
+      .map((g) => g.stats.passing_yards),
+  );
+  await require("./offers")(page, [
+    { line: points[0] },
+    { line: points[0] + 0.5, alternate: true },
+    { line: points[0] + 0.5, alternate: true, side: "Under" },
+  ]);
+  await page.locator("[data-market=passing_yards]").click();
   await page.getByRole("button", { name: "L10", exact: true }).click();
   await expect(page.locator(".bars button")).toHaveCount(10);
-  const points = require("../data/nba/1629029.json")
-    .slice(0, 10)
-    .map((g) => g[4]);
-  await page.getByLabel("Historical prop line").fill(String(points[0]));
   await expect(page.locator(".bars .Push")).toHaveCount(
     points.filter((x) => x === points[0]).length,
   );
-  await page.getByLabel("Increase line by 0.5").click();
+  await page.getByText(/Compare books/).click();
+  await page.getByLabel("Reference line").selectOption("1");
   await expect(page.locator(".pickButtons .Over")).toContainText(
     points.filter((x) => x > points[0] + 0.5).length + "/10",
   );
   await page.locator(".pickButtons .Over").click();
+  await page.getByLabel("Reference line").selectOption("2");
   await page.locator(".pickButtons .Under").click();
   await expect(page.locator("#slipSize")).toHaveText("1");
   await page.locator("#toggleSlip").click();
@@ -74,10 +83,12 @@ test("season and opponent samples use recorded games only", async ({
   const games = require("../data/nba/1629029.json");
   const start = require("../data/nba/index.json").fixtures[0][0];
   await page.locator("#profileTabs").getByText("Props").click();
+  await page.locator("[data-market=points]").click();
   await page.getByRole("button", { name: "Season", exact: true }).click();
   await expect(page.locator(".bars button")).toHaveCount(
     games.filter((g) => g[0] >= start).length,
   );
+  await page.locator("#profileTabs").getByText("More").click();
   await page.locator("#profileTabs").getByText("Splits").click();
   await page.getByText("By opponent").click();
   const group = games.filter((g) => g[2] === games[0][2]);

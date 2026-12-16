@@ -1641,3 +1641,311 @@ a:focus-visible,
 .statTable th {
   font-weight: 600;
 }
+/* Search and player markets */
+#home .trendsHead {
+  margin: 20px 0 10px;
+}
+#homeSearch {
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid #a08047;
+  background: #121318;
+  border-radius: 14px;
+}
+#homeMatches button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#homeMatches span {
+  font-size: 12px;
+  color: var(--muted);
+}
+#boardHint {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-top: 20px;
+  background: #131418;
+}
+#boardHint p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+#boardHint > h2 {
+  font-size: 24px;
+}
+#gamePreview,
+.watchRail,
+#home #pulse {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: visible;
+  gap: 8px;
+}
+#home #pulse {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#gamePreview button,
+.watchCard,
+#home .pulseCard {
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+#gamePreview strong {
+  font-size: 14px;
+  margin-top: 5px;
+}
+#home .pulseCard:last-child {
+  grid-column: auto;
+}
+#profile {
+  max-width: 830px;
+  margin: auto;
+}
+#profileHero {
+  display: block;
+  min-height: 0;
+  background: none;
+  overflow: visible;
+  margin: 10px 0 0;
+  border: 0;
+  padding: 4px 0;
+  border-radius: 0;
+}
+#profileHero h1 {
+  font: 600 clamp(30px, 7vw, 42px)/1 Teko;
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+#profileHero p {
+  color: #c1c6d0;
+  margin: 3px 0 8px;
+  font-size: 13px;
+}
+#profileBack {
+  padding: 9px 12px;
+}
+#profileTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: visible;
+}
+#profileTabs button {
+  font-size: 14px;
+  padding: 10px 0;
+  min-height: 42px;
+}
+.moreOptions {
+  display: flex;
+  grid-column: 1/-1;
+  background: #14151a;
+  border-radius: 10px;
+}
+#profileBody h3 {
+  text-transform: uppercase;
+  font: 600 24px/1 Teko;
+  letter-spacing: 0.02em;
+}
+.featureLinks {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0 20px;
+}
+.featureLinks button {
+  color: var(--lime);
+  font-weight: 650;
+  background: #241f15;
+  border: 1px solid #785a28;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  min-height: 42px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.marketTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.marketTitle small {
+  font-size: 12px;
+  text-align: right;
+}
+.propColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(4, 14%);
+  align-items: center;
+  text-align: right;
+  font-size: 14px;
+  line-height: 1.3;
+  padding: 8px 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.propColumns > *:first-child {
+  text-align: left;
+  font-weight: 650;
+  padding-right: 4px;
+}
+.propColumns small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.groupLabel {
+  font-size: 12px;
+  color: #cccfd7;
+  background: #1b1d22;
+  border-radius: 7px;
+  margin-top: 8px;
+}
+.groupLabel span:first-child {
+  color: var(--lime);
+}
+.marketRow {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  min-height: 54px;
+  color: var(--text);
+  scroll-margin-top: 8px;
+}
+.marketRow:hover,
+.marketRow[aria-expanded="true"] {
+  background: #241f15;
+  color: var(--lime);
+}
+.marketDetail {
+  padding: 12px;
+  border-radius: 0 0 16px 16px;
+  background: #111216;
+  border: 1px solid #514127;
+  overflow-wrap: anywhere;
+}
+.marketDetail .ranges {
+  gap: 4px;
+  margin: 6px 0 12px;
+}
+.marketDetail .ranges button {
+  padding: 4px 0;
+  font-size: 13px;
+}
+.marketDetail .ranges [aria-pressed="true"] {
+  background: var(--lime);
+  color: #151413;
+}
+.marketDetail .history {
+  margin: 10px 0;
+}
+.marketDetail .history small {
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 12px;
+}
+.marketDetail .bars {
+  height: 184px;
+}
+.bars .otherLine {
+  border-color: var(--lime);
+  border-top-style: solid;
+}
+.bars .changed i {
+  outline: 2px solid var(--lime);
+  outline-offset: -1px;
+}
+.bars .changed:after {
+  content: "◆";
+  color: var(--lime);
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+}
+.bars.seasonBars {
+  gap: 0;
+  overflow: visible;
+}
+.bars.seasonBars button {
+  min-width: 0;
+}
+.gradeLine {
+  display: grid;
+  gap: 3px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.gradeLine + .gradeLine strong,
+.changeNote {
+  color: var(--lime);
+}
+.changeNote {
+  font-size: 13px;
+  margin: 4px 0;
+}
+@media (max-width: 680px) {
+  #home #pulse {
+    grid-template-columns: 1fr;
+  }
+  #home .pulseCard {
+    display: grid;
+    grid-template-columns: 1fr 36%;
+    align-items: center;
+    gap: 6px;
+  }
+  #home .pulseStats {
+    margin-top: 0;
+    font-size: 24px;
+  }
+  #home .pulseTitle {
+    gap: 8px;
+  }
+  #home .pulseTitle span {
+    display: none;
+  }
+  #home .pulseTitle strong {
+    font-size: 14px;
+  }
+  #home .pulseTitle small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #home .pulseStats svg {
+    width: 54%;
+    height: 36px;
+  }
+  #home .portrait {
+    height: 34px;
+    width: 34px;
+  }
+  .propColumns {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
+  .marketDetail {
+    padding: 9px;
+  }
+  #profileBody .history {
+    padding: 10px;
+  }
+  .watchCard {
+    font-size: 13px;
+  }
+  .marketTitle small {
+    font-size: 11px;
+  }
+  .featureLinks button {
+    font-size: 12px;
+    padding: 8px;
+  }
+}

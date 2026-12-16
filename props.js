@@ -1,0 +1,439 @@
+// The directory is still the authority for player IDs and profile navigation.
+async function prepareSearch(league, index) {
+  const input = $("homeSearch"),
+    box = $("homeMatches");
+  input.value = "";
+  box.replaceChildren();
+  input.oninput = () => (box.textContent = input.value ? "Searching…" : "");
+  try {
+    const { players } = await index;
+    if (sport !== league) return;
+    input.oninput = () => {
+      const q = normalize(input.value.trim());
+      box.replaceChildren();
+      if (!q) return;
+      const hits = players
+        .filter((p) => normalize(p.name).includes(q))
+        .sort(
+          (a, b) =>
+            Number(normalize(b.name).startsWith(q)) -
+              Number(normalize(a.name).startsWith(q)) ||
+            a.name.localeCompare(b.name),
+        );
+      for (const p of hits.slice(0, 6)) {
+        const b = action(
+          "",
+          () =>
+            openRef({ league, kind: "player", name: p.name, id: listingId(p) }),
+          "playerLink",
+        );
+        b.append(
+          node("strong", p.name),
+          node(
+            "span",
+            [p.last_recorded_team, p.position].filter(Boolean).join(" · "),
+          ),
+        );
+        box.append(b);
+      }
+      if (!hits.length) box.textContent = "No player found in " + league;
+      if (hits.length > 6)
+        box.append(
+          action(
+            "View all " + hits.length,
+            () => {
+              $("playerSearch").value = input.value;
+              navigate("research");
+              openDirectory(league);
+            },
+            "jump",
+          ),
+        );
+    };
+    input.oninput();
+  } catch {
+    if (sport === league)
+      box.textContent = "Search unavailable. Try Explore players.";
+  }
+}
+function nextMatchup(d) {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/New_York",
+  });
+  const fixture = d.context?.fixtures?.find(
+    ([date, a, h]) => date >= today && (a === d.lastTeam || h === d.lastTeam),
+  );
+  if (!fixture || d.priorOnly) return "Historical records";
+  const [date, a, h] = fixture;
+  return (a === d.lastTeam ? "at " + h : "vs " + a) + " · " + date;
+}
+function profileTabs(t) {
+  const tabs = $("profileTabs");
+  tabs.replaceChildren();
+  const extra = ["Overview", "Splits", "Advanced"];
+  const button = (label) => {
+    const b = action(label, () => renderProfile(label));
+    b.classList.toggle("active", label === t);
+    b.setAttribute("aria-pressed", String(label === t));
+    return b;
+  };
+  const more = action("More", () => {
+    options.hidden = !options.hidden;
+    more.setAttribute("aria-expanded", String(!options.hidden));
+  });
+  more.classList.toggle("active", extra.includes(t));
+  more.setAttribute("aria-expanded", String(extra.includes(t)));
+  const options = node("div", null, "moreOptions");
+  options.hidden = !extra.includes(t);
+  options.append(...extra.map(button));
+  tabs.append(button("Props"), button("Game Log"), more, options);
+}
+function grade(value, line) {
+  if (!Number.isFinite(value) || !Number.isFinite(line)) return null;
+  return value === line ? "Push" : value > line ? "Over" : "Under";
+}
+function grades(games, key, line) {
+  const counts = { Over: 0, Under: 0, Push: 0, n: 0 };
+  for (const g of games) {
+    const outcome = grade(g.stats[key], line);
+    if (outcome) {
+      counts[outcome]++;
+      counts.n++;
+    }
+  }
+  return counts;
+}
+// Presentation contract only. The moneyline snapshots have no player offers.
+// A provider adapter must normalize player, event, market and expiration upstream.
+function currentOffers(d, now = Date.now()) {
+  const event = d.propEvent;
+  if (
+    !event?.id ||
+    !Array.isArray(event.offers) ||
+    !(Date.parse(event.startsAt) > now)
+  )
+    return [];
+  const offers = new Map();
+  for (const q of event.offers) {
+    if (
+      !q ||
+      q.event !== event.id ||
+      q.player !== d.id ||
+      !q.book ||
+      typeof q.book !== "string" ||
+      !/^[a-z0-9_]+$/.test(q.market || "") ||
+      !["Under", "Over"].includes(q.side) ||
+      !Number.isFinite(q.line) ||
+      !Number.isFinite(q.price) ||
+      !(Date.parse(q.updatedAt) <= now && now < Date.parse(q.expiresAt))
+    )
+      continue;
+    const key = JSON.stringify([q.book, q.market, q.line, q.side]);
+    if (
+      !offers.has(key) ||
+      Date.parse(offers.get(key).updatedAt) < Date.parse(q.updatedAt)
+    )
+      offers.set(key, q);
+  }
+  return [...offers.values()].sort(
+    (a, b) =>
+      Number(!!a.alternate) - Number(!!b.alternate) ||
+      Number(a.side === "Under") - Number(b.side === "Under"),
+  );
+}
+let expiryTimer;
+function renderMarkets(profile, root) {
+  clearTimeout(expiryTimer);
+  const d = profile.nflData;
+  const logs = d.games.filter((g) => g.season_type === "REG");
+  const quotes = profile.league === "NFL" ? currentOffers(d) : [];
+  if (quotes.length) {
+    const deadline = Math.min(
+      Date.parse(d.propEvent.startsAt),
+      ...quotes.map((q) => Date.parse(q.expiresAt)),
+    );
+    expiryTimer = setTimeout(
+      () => {
+        if (selectedProfile === profile && root.querySelector(".marketTitle"))
+          renderProfile("Props");
+      },
+      Math.min(2147483647, Math.max(1, deadline - Date.now() + 1)),
+    );
+  }
+  const keys = [
+    ...new Set([
+      ...quotes.map((q) => q.market),
+      ...Object.keys(d.regular_season_summaries || {}),
+    ]),
+  ];
+  if (!keys.length) {
+    root.append("No verified regular-season games.");
+    return;
+  }
+  const priority =
+    profile.league === "NBA"
+      ? ["points", "rebounds", "assists", "threes", "points_rebounds_assists"]
+      : [
+          profile.market,
+          ...(profile.market === "passing_yards"
+            ? ["passing_tds", "completions", "rushing_yards"]
+            : [
+                "receptions",
+                "targets",
+                "carries",
+                "rushing_yards",
+                "receiving_yards",
+              ]),
+        ];
+  const order = [
+    ...new Set([...quotes.map((q) => q.market), ...priority, ...keys]),
+  ].filter((k) => keys.includes(k));
+  const featuredKeys = order
+    .filter(
+      (k) =>
+        quotes.some((q) => q.market === k) ||
+        logs
+          .slice(0, 15)
+          .some((g) => Number.isFinite(g.stats[k]) && g.stats[k] !== 0),
+    )
+    .slice(0, 3);
+  const groups = node("select");
+  fillMarkets(groups, order);
+  const rows = new Map();
+  let opened = null;
+  const feature = node("div", null, "featureLinks");
+  if (featuredKeys.length) root.append(node("h3", "Featured props"), feature);
+  const head = node("div", null, "marketTitle");
+  head.append(
+    node("h3", "All props"),
+    node(
+      "small",
+      quotes.length
+        ? "Book lines · historical hits"
+        : "Averages · no book lines",
+    ),
+  );
+  root.append(head);
+  for (const group of groups.children) {
+    const header = node("div", null, "propColumns groupLabel");
+    header.append(
+      ...[group.label, "Line", "L5", "L10", "L15"].map((x) => node("span", x)),
+    );
+    root.append(header);
+    for (const option of group.children) {
+      const key = option.value,
+        offers = quotes.filter((q) => q.market === key);
+      const row = action("", () => expand(key), "propColumns marketRow");
+      row.dataset.market = key;
+      row.setAttribute("aria-expanded", "false");
+      function paint(quote) {
+        const name = node("span", option.textContent);
+        if (quote)
+          name.append(
+            node(
+              "small",
+              quote.book +
+                " · " +
+                quote.side +
+                (quote.alternate ? " · Alt" : ""),
+            ),
+          );
+        row.replaceChildren(
+          name,
+          node("span", quote ? String(quote.line) : "—"),
+        );
+        for (const n of [5, 10, 15]) {
+          const games = logs.slice(0, n);
+          if (quote) {
+            const c = grades(games, key, quote.line);
+            row.append(node("strong", c.n ? c[quote.side] + "/" + c.n : "—"));
+          } else {
+            const values = games
+              .map((g) => g.stats[key])
+              .filter(Number.isFinite);
+            const cell = node(
+              "span",
+              values.length ? String(+average(values).toFixed(1)) : "—",
+            );
+            if (values.length && values.length < n)
+              cell.append(node("small", values.length + " g"));
+            row.append(cell);
+          }
+        }
+        if (!quote && quotes.length)
+          name.append(node("small", "Avg · no line"));
+      }
+      paint(offers[0]);
+      rows.set(key, { row, offers, paint });
+      root.append(row);
+    }
+  }
+  function expand(key, shortcut = false) {
+    const { row, offers, paint } = rows.get(key);
+    const same = opened === key;
+    if (opened) {
+      const old = rows.get(opened);
+      old.row.setAttribute("aria-expanded", "false");
+      old.paint(old.offers[0]);
+      root.querySelector(".marketDetail").remove();
+      opened = null;
+    }
+    if (same && !shortcut) return;
+    opened = profile.market = key;
+    row.setAttribute("aria-expanded", "true");
+    const detail = node("div", null, "marketDetail");
+    row.after(detail);
+    marketDetail(d, key, logs, offers, detail, paint);
+    row.scrollIntoView({ block: "start" });
+  }
+  for (const key of featuredKeys)
+    feature.append(action(marketLabel(key), () => expand(key, true)));
+}
+function quoteLabel(q) {
+  return (
+    q.book +
+    " · " +
+    q.side +
+    " " +
+    q.line +
+    " (" +
+    (q.price > 0 ? "+" : "") +
+    q.price +
+    ")"
+  );
+}
+function marketDetail(d, key, logs, offers, detail, paint) {
+  const controls = node("div", null, "ranges");
+  const metrics = node("div");
+  const cutoff = d.context?.fixtures?.[0]?.[0] || d.season + "-08-01";
+  const season = logs.filter((g) => g.date >= cutoff);
+  const windows = [5, 10, 15].map((n) => ["L" + n, logs.slice(0, n)]);
+  windows.push(["Season", season]);
+  let active = 0;
+  const selectors = [];
+  if (offers.length) {
+    const books = disclosure(
+      "Compare books · " +
+        new Set(offers.map((q) => q.book)).size +
+        " available",
+    );
+    for (const title of ["Reference line", "Compare with"]) {
+      const select = node("select", null, "search");
+      select.setAttribute("aria-label", title);
+      if (selectors.length) select.add(new Option("No comparison", ""));
+      for (const alt of [false, true]) {
+        const group = node("optgroup");
+        group.label = alt ? "Alternate lines" : "Main lines";
+        offers.forEach((q, i) => {
+          if (!!q.alternate === alt)
+            group.append(new Option(quoteLabel(q), String(i)));
+        });
+        if (group.children.length) select.append(group);
+      }
+      select.onchange = draw;
+      selectors.push(select);
+      const label = node("label", title);
+      label.append(select);
+      books.append(label);
+    }
+    detail.append(books);
+  }
+  windows.forEach(([label], i) => {
+    const b = action(label, () => {
+      active = i;
+      draw();
+    });
+    b.disabled = !windows[i][1].length;
+    controls.append(b);
+  });
+  detail.append(controls, metrics);
+  function draw() {
+    const [windowName, games] = windows[active];
+    const ref = offers[selectors[0]?.value],
+      other = offers[selectors[1]?.value];
+    if (ref && selectors[1])
+      for (const opt of selectors[1].options)
+        opt.disabled = opt.value === selectors[0].value;
+    if (other && ref === other) {
+      selectors[1].value = "";
+      return draw();
+    }
+    const live = currentOffers(d);
+    if ([ref, other].some((q) => q && !live.includes(q))) {
+      renderProfile("Props");
+      return;
+    }
+    paint(ref);
+    [...controls.children].forEach((b, i) =>
+      b.setAttribute("aria-pressed", String(active === i)),
+    );
+    const eligible = games.filter((g) => Number.isFinite(g.stats[key]));
+    metrics.replaceChildren();
+    if (!eligible.length) {
+      if (ref) metrics.append(node("strong", quoteLabel(ref)));
+      metrics.append(node("p", "No recorded values in this window."));
+      return;
+    }
+    const caption = node("div", null, "sampleSummary");
+    caption.append(
+      node("span", eligible.length + " of " + games.length + " recorded"),
+      node(
+        "strong",
+        "Avg " + average(eligible.map((g) => g.stats[key])).toFixed(2),
+      ),
+    );
+    metrics.append(caption);
+    if (!ref)
+      metrics.append(
+        node("small", "No sportsbook line · hit rates unavailable"),
+      );
+    plotHistory(d, key, metrics, ref?.line, games, other?.line);
+    for (const q of [ref, other].filter(Boolean)) {
+      const c = grades(games, key, q.line);
+      const label = node("div", null, "gradeLine");
+      label.append(
+        node("strong", quoteLabel(q)),
+        node(
+          "span",
+          "Over " +
+            c.Over +
+            " · Push " +
+            c.Push +
+            " · Under " +
+            c.Under +
+            " / " +
+            c.n,
+        ),
+        node("small", "Updated " + new Date(q.updatedAt).toLocaleString()),
+      );
+      metrics.append(label);
+    }
+    if (other) {
+      const changed = eligible.filter(
+        (g) =>
+          grade(g.stats[key], ref.line) !== grade(g.stats[key], other.line),
+      ).length;
+      metrics.append(
+        node(
+          "p",
+          ref.line === other.line
+            ? "Same line · no grade changes"
+            : "Different line · " +
+                changed +
+                " of " +
+                eligible.length +
+                " changed",
+          "changeNote",
+        ),
+      );
+    }
+    if (ref) {
+      offerActions(d, key, metrics, ref, eligible, windowName);
+      hitTable(d, key, ref.line, metrics);
+    }
+    const tests = node("div");
+    researchActions(d, key, tests, (text) => tests.append(node("p", text)));
+    metrics.append(disclosure("Historical tests", tests));
+  }
+  draw();
+}
