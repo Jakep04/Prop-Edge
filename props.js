@@ -58,6 +58,10 @@ async function prepareSearch(league, index) {
 }
 function nextMatchup(d) {
   if (d.propEvent && currentOffers(d).length) return eventLabel(d.propEvent);
+  if (d.selectedGame) {
+    const { away, home, date } = d.selectedGame;
+    return (away === d.lastTeam ? "at " + home : "vs " + away) + " · " + date;
+  }
   const today = new Date().toLocaleDateString("sv-SE", {
     timeZone: "America/New_York",
   });
@@ -226,6 +230,8 @@ function renderMarkets(profile, root) {
       d.propEvent = events.find(
         (e) =>
           (e.league || "NFL") === profile.league &&
+          (!d.selectedGame || matchGame(e, d.selectedGame)) &&
+          (!d.selectedEvent || d.selectedEvent === e.id) &&
           e.offers.some((q) => q.player === d.id && q.team === d.lastTeam),
       );
       renderProfile("Props");

@@ -2106,3 +2106,21 @@ a:focus-visible,
 .gameSelected .gameMarket {min-width:0;padding:6px 0;}
 .gameSelected .bookChart {display:block;}
 .slateHead .slateAll:last-child {font-size:21px;padding:6px 9px;}
+#parlayGames .slateChoices {width:100%;margin:8px 0 0;font-size:16px;min-height:44px;text-overflow:ellipsis;}
+.matchPlayers summary {font-weight:700;color:#ffda88;padding:12px 2px;cursor:pointer;}
+.matchPlayerList {max-height:45vh; overflow:auto; margin:6px 0;}
+.matchPlayer {display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; padding:10px 4px; text-align:left; background:none; color:#fff; border:0; border-bottom:1px solid #313139;min-height:46px;cursor:pointer;}
+.matchPlayer small {color:#bcbcc6;text-align:right;}
+/* iOS can paint a light native picker under the dark theme's white text. */
+#parlayGames select.search {
+  -webkit-appearance:none;
+  appearance:none;
+  color-scheme:dark;
+  color:#f6f6f8;
+  background:#15161b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ffda88' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;
+  padding-right:28px;
+  text-overflow:ellipsis;
+  border:1px solid #383940;
+  border-radius:10px;
+  min-height:44px;
+}

@@ -1,30 +1,19 @@
-import {
-  bookmakers,
-  selectedBooks,
-  dailyMoneylines,
-} from "./books-catalog.mjs";
-// One upcoming game per refresh. No provider JSON or key is published.
+import { fetchDay, reserve, renderCard } from "./prop-pilot.mjs";
+export { reserve };
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { matchup, normalizeEvent, renderCard } from "./prop-pilot.mjs";
+
 const markets = ["points", "rebounds", "assists"].flatMap((k) => [
   "player_" + k,
   "player_" + k + "_alternate",
 ]);
-export function reserve(now) {
-  const day = new Date(now);
-  let credits = 0;
-  for (
-    const month = day.getUTCMonth();
-    day.getUTCMonth() === month;
-    day.setUTCDate(day.getUTCDate() + 1)
-  ) {
-    credits += dailyMoneylines;
-    if ([0, 4].includes(day.getUTCDay())) credits += 8;
-  }
-  return credits;
-}
-export async function nbaProps(key, index, request = fetch, now = Date.now()) {
+export async function nbaProps(
+  key,
+  index,
+  request = fetch,
+  now = Date.now(),
+  fullDay = false,
+) {
   if (!key) throw Error();
   async function get(path, params = {}) {
     const url = new URL(
@@ -38,76 +27,51 @@ export async function nbaProps(key, index, request = fetch, now = Date.now()) {
     if (!response.ok) throw Error();
     const balance = Number(response.headers.get("x-requests-remaining"));
     console.log("Remaining credits", balance);
-    return { body: await response.json(), balance };
+    return { body: await response.json(), remaining: balance };
   }
-  const { body, balance } = await get("");
-  if (!Number.isInteger(balance) || balance < reserve(now) + markets.length) {
+  const { body, remaining: balance } = await get("");
+  if (
+    !Number.isInteger(balance) ||
+    balance < reserve(now) + (fullDay ? 2 : markets.length)
+  ) {
     console.log("Insufficient or unknown free balance");
     return;
   }
-  const game = body
-    .filter(
-      (e) =>
-        matchup(e, index.fixtures, now, "NBA") &&
-        Date.parse(e.commence_time) > now + 900000,
-    )
-    .sort(
-      (a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time),
-    )[0];
-  if (!game) {
-    console.log("No upcoming NBA matchup");
-    return;
-  }
-  const result = await get("/" + game.id + "/odds", {
-    bookmakers,
-    markets: markets.join(","),
-    includeLinks: "true",
-    includeSids: "true",
-    oddsFormat: "american",
-  });
-  const event = normalizeEvent(
-    game,
-    selectedBooks(result.body),
-    index.fixtures,
-    index,
+  return fetchDay({
+    events: body,
+    limit: fullDay ? Infinity : 1,
+    fixtures: index.fixtures,
+    roster: index,
+    league: "NBA",
     now,
-    "NBA",
-  );
-  console.log("Books", [...new Set(event.offers.map((q) => q.book))]);
-  console.log(
-    event.away,
-    event.home,
-    "NBA outcomes",
-    event.offers.length,
-    "alternates",
-    event.offers.filter((q) => q.alternate).length,
-    "selection links",
-    event.offers.filter((q) => q.links?.selection).length,
-  );
-  return event;
+    remaining: balance,
+    keys: markets,
+    get,
+    date: process.env.SLATE_DATE,
+  });
 }
 async function run() {
   const key = process.env.ODDS_API_KEY,
     day = new Date(),
     path = "data/nba-lines.html";
   if (process.env.GITHUB_EVENT_NAME === "schedule") {
-    if (
-      day.getUTCHours() < 20 ||
-      readFileSync(path, "utf8").includes(
-        'data-run="' + day.toISOString().slice(0, 10) + '"',
-      )
-    )
-      return;
+    if (day.getUTCHours() < 20 && day.getUTCHours() >= 4) return;
   }
   const event = await nbaProps(
     key,
     JSON.parse(readFileSync("data/nba/index.json")),
+    fetch,
+    Date.now(),
+    process.argv.includes("--card"),
   );
   if (!event) return;
-  const html = renderCard(event).replace(
-    "<section ",
-    '<section data-run="' + day.toISOString().slice(0, 10) + '" ',
-  );
+  const html = [event, ...(event.additional || [])]
+    .map(renderCard)
+    .join("\n")
+    .replace(
+      "<section ",
+      '<section data-run="' + day.toISOString().slice(0, 10) + '" ',
+    );
   if (html.includes(key) || html.includes(encodeURIComponent(key)))
     throw Error();
   if (process.argv.includes("--card")) writeFileSync(path, html);

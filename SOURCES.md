@@ -59,3 +59,9 @@ The integrated flow is experimental. Review every leg in FanDuel, especially sam
 The [provider catalog](https://the-odds-api.com/sports-odds-data/bookmaker-apis.html) lists DraftKings, FanDuel and theScore Bet (formerly ESPN BET, still keyed as espnbet). The [market list](https://the-odds-api.com/sports-odds-data/betting-markets.html) includes NBA points, rebounds and assists with alternates. NBA names must uniquely match one participant team in current-season records for a scheduled game. Last-recorded teams cannot guarantee active status.
 
 The December 16, 2026 [three-book check](https://github.com/PropEdgeCo/Prop-Edge/actions/runs/49882210622) matched 665 NFL outcomes and 1,216 NBA outcomes across one game per sport. Counts include both sides and alternate thresholds. Availability varies by event and book.
+
+## Full schedule availability
+
+The builder uses the existing league boards, last recorded team affiliations and player archives independently of sportsbook coverage. A listed player is not necessarily active for a game. The Odds API supplies pregame snapshots. Each run targets a single Eastern date per league and requires a matching fixture more than 15 minutes from start. A full request includes three main and three alternate markets per game. When credits are limited, the collector reduces market pairs or stops. It protects the scheduled moneyline budget, daily NBA baseline and Thursday/Sunday NFL baseline. Later attempts use surplus credits. Missing or invalid balances stop further paid-by-credit requests.
+
+The browser checks a static revision file and reloads changed cards. This does not request provider data. Quotes expire 15 minutes after the market timestamp or at game start, whichever comes first. Publication delays can leave a game with no usable prices. No continuous live feed or complete book coverage is implied.
