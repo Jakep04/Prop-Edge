@@ -3,6 +3,81 @@ let bookEvent,
   pendingBooks,
   nextFetch = 0,
   expiryWatch;
+// Compare observed snapshots in memory. No old quote is eligible for a slip.
+const observedPrices = new Map();
+function trackPrices(events, now = Date.now()) {
+  for (const [key, prior] of observedPrices) {
+    if (prior.start <= now || now - prior.time > 86400000)
+      observedPrices.delete(key);
+  }
+  const unique = new Map();
+  for (const event of events) {
+    const start = Date.parse(event.startsAt);
+    if (!(start > now)) continue;
+    for (const q of event.offers) {
+      const time = Date.parse(q.updatedAt);
+      if (
+        !(time <= now && now < Date.parse(q.expiresAt)) ||
+        q.event !== event.id
+      )
+        continue;
+      const key = JSON.stringify([
+        event.league,
+        event.id,
+        event.date,
+        event.away,
+        event.home,
+        q.player,
+        q.market,
+        q.bookId,
+        q.side,
+        q.alternate ? q.line : null,
+      ]);
+      unique.set(key, unique.has(key) ? null : { q, time, start });
+    }
+  }
+  for (const [key, item] of unique) {
+    if (!item) {
+      observedPrices.delete(key);
+      continue;
+    }
+    const { q, time, start } = item;
+    const prior = observedPrices.get(key);
+    if (prior && prior.time >= time) {
+      if (
+        prior.time === time &&
+        prior.line === q.line &&
+        prior.price === q.price
+      )
+        q.previous = prior.previous;
+      continue;
+    }
+    if (prior && (prior.line !== q.line || prior.price !== q.price)) {
+      q.previous = { line: prior.line, price: prior.price, time: prior.time };
+    }
+    observedPrices.set(key, {
+      line: q.line,
+      price: q.price,
+      time,
+      start,
+      previous: q.previous,
+    });
+  }
+}
+function movementLabel(q) {
+  const p = q.previous;
+  if (!p) return "";
+  return (
+    "Was " +
+    (q.line === p.line ? "" : p.line + " at ") +
+    priceText(p.price) +
+    " · " +
+    new Date(p.time).toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    })
+  );
+}
 async function loadBooks(force = false) {
   if (force || !pendingBooks || Date.now() >= nextFetch) {
     nextFetch = Date.now() + 60000;
@@ -24,6 +99,7 @@ async function loadBooks(force = false) {
       .catch(() => null)
       .then((event) => {
         if (pendingBooks !== request) return pendingBooks;
+        trackPrices(bookEvents(event));
         bookEvent = event;
         refreshBooks();
         return event;
@@ -498,7 +574,9 @@ function drawBooks(panel, offers, restoring = false) {
             " " +
             quoteLabel(q),
         );
-        info.append(name, time, node("span", "Chart ›"));
+        info.append(name, time);
+        if (q.previous) info.append(node("small", movementLabel(q), "accent"));
+        info.append(node("span", "Chart ›"));
         row.append(info, add);
         (q.alternate ? alt : group).append(row);
       }

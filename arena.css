@@ -2131,3 +2131,10 @@ a:focus-visible,
 #parlay .betaJump {font-size:12px;color:#c1c2c8;padding:8px 0}
 .lineCoverage {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0;color:#c1c2c8}
 .lineCoverage small {font-size:12px;line-height:1.5}
+#gameTracker {padding:0 0 16px}
+#gameTracker a {color:#ffda88;font-size:13px;padding:10px 0}
+#currentScores {color:#bfc0c8;font-size:13px}
+.scoreRail {display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin-top:8px}
+.scoreRail p {flex:0 0 min(85%,300px);margin:0;padding:12px;line-height:1.5;color:#fff;background:#15161b;border:1px solid #34343a;border-radius:12px;scroll-snap-align:start}
+.tapOffer:has(.accent) {flex-wrap:wrap}
+.tapOffer .accent {flex-basis:100%;font-size:11px;white-space:normal}

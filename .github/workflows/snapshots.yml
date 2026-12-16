@@ -5,6 +5,10 @@ on:
     # Pregame checks use the free event list before requesting any prices.
     - cron: '11,41 1-3,17-19,21-23 * * *'
     - cron: '11 0,16,20 * * *'
+    # Additional free game scores only. Never query odds on these runs.
+    - cron: '1,21,31,51 * * * *'
+    - cron: '11 4-15 * * *'
+    - cron: '41 5-7,9-11,13-15 * * *'
   workflow_dispatch:
     inputs:
       slate_date:
@@ -23,6 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
+      SCORES_ONLY: ${{ github.event.schedule == '1,21,31,51 * * * *' || github.event.schedule == '11 4-15 * * *' || github.event.schedule == '41 5-7,9-11,13-15 * * *' }}
       AUTO_LINES: ${{ github.event_name != 'workflow_dispatch' }}
       PREGAME_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '41 0,4,8,12,16,20 * * *' }}
       SLATE_DATE: ${{ inputs.slate_date }}
@@ -32,11 +37,10 @@ jobs:
         with:
           node-version: '22'
       - name: Sample public quote coverage before scheduled updates
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && env.SCORES_ONLY != 'true'
         continue-on-error: true
         run: python3 scripts/check-coverage.py >> "$GITHUB_STEP_SUMMARY"
       - name: Render provider cards
-        if: env.PREGAME_ONLY != 'true'
         id: cards
         continue-on-error: true
         env:
@@ -44,12 +48,14 @@ jobs:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/board.mjs
       - name: Render NFL matchups within the free reserve
+        if: env.SCORES_ONLY != 'true'
         id: lines
         continue-on-error: true
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/prop-pilot.mjs --card
       - name: Render NBA player lines within remaining free quota
+        if: env.SCORES_ONLY != 'true'
         id: nba
         continue-on-error: true
         env:

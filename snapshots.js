@@ -227,3 +227,68 @@
     .querySelectorAll(".tab")
     .forEach((t) => t.addEventListener("click", scheduledCards));
 })();
+
+// Public snapshots only. No personal key, odds request or continuous data claim.
+let trackerRequest = 0,
+  trackerExpiry;
+async function updateGameTracker() {
+  if (document.hidden || !$("games").classList.contains("active")) return;
+  const league = sport;
+  const nba = league === "NBA";
+  const link = $("officialGames"),
+    out = $("currentScores");
+  const token = ++trackerRequest;
+  link.href = nba ? "https://www.nba.com/games" : "https://www.nfl.com/scores";
+  link.textContent = league + " scores & box scores ↗";
+  if (out.dataset.sport !== league) {
+    out.dataset.sport = league;
+    out.textContent = "Checking scores…";
+  }
+  const unavailable = () => {
+    if (token === trackerRequest)
+      out.textContent = "No recent scores · Check the league site";
+  };
+  try {
+    const response = await fetch(
+      "./data/" + league.toLowerCase() + "-score.html",
+      { cache: "no-store", signal: AbortSignal.timeout(8000) },
+    );
+    if (!response.ok) throw Error();
+    const doc = new DOMParser().parseFromString(
+      await response.text(),
+      "text/html",
+    );
+    if (token !== trackerRequest || league !== sport) return;
+    const stamp = Date.parse(doc.querySelector("section time")?.textContent),
+      age = Date.now() - stamp;
+    const rows = Array.from(doc.querySelectorAll("section p"), (el) =>
+      el.textContent.trim(),
+    ).filter(Boolean);
+    if (!rows.length || !(age >= 0 && age < 900000)) return unavailable();
+    const offset = out.querySelector(".scoreRail")?.scrollLeft || 0;
+    clearTimeout(trackerExpiry);
+    out.replaceChildren(
+      node(
+        "small",
+        "BALLDONTLIE · As of " +
+          new Date(stamp).toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short",
+          }),
+      ),
+    );
+    const rail = node("div", null, "scoreRail");
+    for (const row of rows) rail.append(node("p", row));
+    out.append(rail);
+    rail.scrollLeft = offset;
+    trackerExpiry = setTimeout(unavailable, 900000 - age);
+  } catch {
+    unavailable();
+  }
+}
+setInterval(updateGameTracker, 60000);
+document.addEventListener("visibilitychange", updateGameTracker);
+document
+  .querySelectorAll(".tab")
+  .forEach((b) => b.addEventListener("click", updateGameTracker));

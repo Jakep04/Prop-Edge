@@ -1,9 +1,34 @@
 import { bookmakers, selectedBooks } from "./books-catalog.mjs";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const now = new Date();
-const day = now.toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
+// Query adjacent dates in one call to cover UTC starts and late finishes.
+const eastern = (date) =>
+  date.toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
+export function scoreDates(at) {
+  const day = eastern(at);
+  const noon = Date.parse(day + "T12:00:00Z");
+  return [-1, 0, 1].map((n) =>
+    new Date(noon + n * 86400000).toISOString().slice(0, 10),
+  );
+}
+export function gameDay(game) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(game.date)) return game.date;
+  const start = Date.parse(game.datetime || game.date);
+  return Number.isFinite(start) ? eastern(new Date(start)) : null;
+}
+export function activeGames(payload, at) {
+  if (!Array.isArray(payload.data) || payload.meta?.next_cursor != null)
+    throw Error();
+  const days = scoreDates(at);
+  return payload.data.filter(
+    (g) =>
+      gameDay(g) === days[1] ||
+      (gameDay(g) === days[0] && g.status_state === "in_progress"),
+  );
+}
+
 const name = (s) => typeof s === "string" && s.length > 0 && s.length <= 90;
 const escapeText = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -94,7 +119,7 @@ async function refresh(kind, key) {
       : "https://api.balldontlie.io/" +
         (nba ? "" : "nfl/") +
         "v1/games?per_page=100&dates[]=" +
-        day;
+        scoreDates(now).join("&dates[]=");
     try {
       const r = await fetch(url, {
         redirect: "error",
@@ -105,7 +130,7 @@ async function refresh(kind, key) {
       const data = await r.json();
       const rows = odds
         ? comparisons(data.map(selectedBooks), now.getTime())
-        : scores(data);
+        : scores({ data: activeGames(data, now) });
       const html =
         "<section><time>" +
         now.toISOString() +
@@ -119,7 +144,16 @@ async function refresh(kind, key) {
         )
       )
         throw Error();
-      writeFileSync("data/" + sport.toLowerCase() + "-" + kind + ".html", html);
+      const file = "data/" + sport.toLowerCase() + "-" + kind + ".html";
+      if (
+        !odds &&
+        process.env.PREGAME_ONLY === "true" &&
+        !rows.some((row) => row.endsWith("In progress at retrieval"))
+      ) {
+        const previous = readFileSync(file, "utf8");
+        if (previous.split("</time>")[1] === html.split("</time>")[1]) continue;
+      }
+      writeFileSync(file, html);
       console.log(sport + " " + kind + " updated.");
     } catch {
       console.error(
@@ -135,8 +169,10 @@ if (
 ) {
   await refresh("score", process.env.BALLDONTLIE_API_KEY);
   if (
-    process.env.GITHUB_EVENT_NAME !== "schedule" ||
-    [0, 16, 20].includes(now.getUTCHours())
+    process.env.SCORES_ONLY !== "true" &&
+    process.env.PREGAME_ONLY !== "true" &&
+    (process.env.GITHUB_EVENT_NAME !== "schedule" ||
+      [0, 16, 20].includes(now.getUTCHours()))
   )
     await refresh("odds", process.env.ODDS_API_KEY);
 }
