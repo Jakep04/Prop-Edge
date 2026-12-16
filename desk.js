@@ -198,6 +198,7 @@ function offerActions(d, key, out, quote, games, windowName) {
             event: quote.event,
             price: quote.price,
             bookId: quote.bookId,
+            selectionKey: selectionKey(quote),
             expiresAt: quote.expiresAt,
             matchup: d.propEvent.away ? eventLabel(d.propEvent) : undefined,
           };
@@ -506,6 +507,31 @@ function pickText() {
     .join("\n");
 }
 $("copyPicks").onclick = async () => {
+  if ($("copyPicks").dataset.mode === "link") {
+    // Safari requires the clipboard request to begin inside the tap gesture.
+    const pending = prepareHandoff();
+    let copied = false;
+    try {
+      if (navigator.clipboard?.write && typeof ClipboardItem === "function") {
+        const blob = pending.then((url) => {
+          if (!url || url !== checkedHandoff()) throw Error("Slip changed");
+          return new Blob([url], { type: "text/plain" });
+        });
+        blob.catch(() => {}); // Some browsers reject the item before consuming it.
+        await navigator.clipboard.write([
+          new ClipboardItem({ "text/plain": blob }),
+        ]);
+        copied = true;
+      }
+    } catch {
+      /* Use the selectable link if clipboard access is denied. */
+    }
+    const url = await pending;
+    if (!url || checkedHandoff() !== url) return;
+    if (!copied) return $("copyFD").onclick();
+    $("copyStatus").textContent = "FanDuel link copied";
+    return;
+  }
   const text = pickText();
   try {
     await navigator.clipboard.writeText(text);
@@ -518,6 +544,25 @@ $("copyPicks").onclick = async () => {
     $("copyStatus").textContent = "Select and copy picks";
   }
 };
+function handoffHint() {
+  const issues = [];
+  legs.forEach((p, i) => {
+    const reason =
+      p.bookId !== "fanduel"
+        ? "Choose FanDuel"
+        : legStatus(p) ||
+          (pickDestination(p)?.kind !== "selection"
+            ? "No FanDuel selection link"
+            : "");
+    if (reason)
+      issues.push("Pick " + (i + 1) + " · " + p.name + " — " + reason);
+  });
+  return (
+    "FanDuel full-slip link unavailable · " +
+    (issues.join(" • ") ||
+      "Check for repeated picks or conflicting selection IDs.")
+  );
+}
 function currentHandoff() {
   return legs.length >= 2 ? fanDuelParlay(legs, liveBooks()) : null;
 }
@@ -538,17 +583,23 @@ function resetHandoff() {
     );
   }
   $("makeParlay").hidden = !ready;
+  $("copyPicks").dataset.mode = ready ? "link" : "text";
+  $("copyPicks").textContent = ready
+    ? "Copy FanDuel link"
+    : "Copy picks as text";
   $("parlayHint").textContent = ready
     ? "FanDuel · Check every pick before placing a bet."
     : legs.length < 2
       ? "Choose two or more FanDuel picks."
-      : "FanDuel full-slip link unavailable · Check each pick and sportsbook.";
+      : handoffHint();
 }
-$("makeParlay").onclick = async () => {
+$("makeParlay").onclick = () => prepareHandoff();
+async function prepareHandoff() {
   const before = currentHandoff();
   if (!before) return resetHandoff();
   const button = $("makeParlay");
   button.disabled = true;
+  $("copyPicks").disabled = true;
   button.textContent = "Checking lines…";
   try {
     await loadBooks(true);
@@ -566,12 +617,15 @@ $("makeParlay").onclick = async () => {
       "Experimental · Confirm all " +
       legs.length +
       " picks in FanDuel. Lines can change.";
+    $("copyPicks").hidden = true;
     $("openFD").focus({ preventScroll: true });
+    return url;
   } finally {
     button.disabled = false;
+    $("copyPicks").disabled = false;
     button.textContent = "Make Parlay";
   }
-};
+}
 function checkedHandoff() {
   const url = currentHandoff();
   if (url && url === $("openFD").getAttribute("href")) return url;

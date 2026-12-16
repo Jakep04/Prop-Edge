@@ -60,6 +60,9 @@ for (const same of [false, true])
       add(games[0], 0);
       add(games.at(-1), 1);
       await page.setViewportSize({ width: 320, height: 660 });
+      await page.route("**/data/nba-lines.html", (r) =>
+        r.fulfill({ body: "" }),
+      );
       await page.route("**/data/nfl-lines.html", (r) =>
         r.fulfill({
           contentType: "text/html",
@@ -96,6 +99,19 @@ for (const same of [false, true])
         await group.locator(".bookToggle").click();
       }
       await page.locator("#reviewPicks").click();
+      if (!same) {
+        await page.locator("#copyPicks").click();
+        await expect(page.locator("#copyStatus")).toHaveText(
+          "FanDuel link copied",
+        );
+        expect(await page.evaluate(() => window.copied)).toBe(
+          await page.locator("#openFD").getAttribute("href"),
+        );
+        await page.evaluate(() => {
+          window.copied = null;
+          renderLegs();
+        });
+      }
       await page.locator("#makeParlay").click();
       const expected =
         "https://sportsbook.fanduel.com/addToBetslip?marketId%5B0%5D=42.0&selectionId%5B0%5D=10&marketId%5B1%5D=42.1&selectionId%5B1%5D=11";
@@ -153,3 +169,121 @@ for (const same of [false, true])
       await expect(page.locator("#fdActions")).toBeHidden();
     },
   );
+
+test("NBA three-leg slip keeps the exact tapped ID when main and alternate overlap", async ({
+  page,
+}) => {
+  const { renderCard } = await import("../scripts/prop-pilot.mjs");
+  const now = Date.now(),
+    stamp = (ms) => new Date(now + ms).toISOString();
+  const date = new Date(now + 3600000).toLocaleDateString("sv-SE", {
+    timeZone: "America/New_York",
+  });
+  const event = {
+    id: "a".repeat(32),
+    league: "NBA",
+    date,
+    away: "Bucks",
+    home: "Rockets",
+    startsAt: stamp(3600000),
+    offers: [],
+  };
+  const players = [0, 1, 2].map((i) => ({
+    name: "Fixture " + i,
+    id: String(i + 10),
+    last_recorded_team: "Bucks",
+    records: 1,
+    last_date: "2026-12-10",
+  }));
+  const links = (i) => ({
+    marketId: "42." + i,
+    selectionId: String(i + 20),
+    selection:
+      "https://sportsbook.fanduel.com/addToBetslip?marketId=42." +
+      i +
+      "&selectionId=" +
+      (i + 20),
+  });
+  players.forEach((p, i) =>
+    event.offers.push({
+      player: p.id,
+      playerName: p.name,
+      team: "Bucks",
+      book: "FanDuel",
+      bookId: "fanduel",
+      market: "assists",
+      side: "Over",
+      line: 2.5,
+      price: -144,
+      alternate: i === 2,
+      updatedAt: stamp(-1000),
+      expiresAt: stamp(600000),
+      links: links(i),
+    }),
+  );
+  event.offers.push({ ...event.offers[1], alternate: true, links: links(4) });
+  await page.route("**/data/nba/index.json", (r) =>
+    r.fulfill({
+      json: {
+        players,
+        season: 2026,
+        asof: "2026-12-10",
+        fixtures: [[date, "Bucks", "Rockets"]],
+      },
+    }),
+  );
+  await page.route("**/data/nfl-lines.html", (r) => r.fulfill({ body: "" }));
+  await page.route("**/data/nba-lines.html", (r) =>
+    r.fulfill({ body: renderCard(event) }),
+  );
+  await page.goto("/");
+  await page.locator("#nbaLoad").click();
+  await page.locator(".slip").click();
+  await page.evaluate(async () => {
+    await loadBooks();
+    for (const q of liveBooks()) toggleBookPick(q);
+  });
+  await page.locator("#reviewPicks").click();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        write: async ([item]) => {
+          window.copied = await (await item.getType("text/plain")).text();
+        },
+      },
+    });
+  });
+  await page.locator("#copyPicks").click();
+  await expect(page.locator("#copyStatus")).toHaveText("FanDuel link copied");
+  const url = new URL(await page.locator("#openFD").getAttribute("href"));
+  expect(await page.evaluate(() => window.copied)).toEqual(url.href);
+  expect([...url.searchParams]).toEqual(
+    [0, 1, 2].flatMap((i) => [
+      ["marketId[" + i + "]", "42." + i],
+      ["selectionId[" + i + "]", String(i + 20)],
+    ]),
+  );
+  await page.evaluate(() => {
+    navigator.clipboard.write = async () => {
+      throw new Error("Denied");
+    };
+    renderLegs();
+  });
+  await page.locator("#copyPicks").click();
+  await expect(page.locator("#fdText")).toHaveValue(url.href);
+  await expect(page.locator("#fdText")).toBeVisible();
+  await page.evaluate(() => {
+    delete legs[1].selectionKey;
+    renderLegs();
+  });
+  await expect(page.locator("#parlayHint")).toContainText("Pick 2 · Fixture 1");
+  await expect(page.locator("#makeParlay")).toBeHidden();
+  await page.evaluate(() => {
+    legs[1] = bookedLeg(liveBooks()[1]);
+    renderLegs();
+  });
+  event.offers[1].links = links(7);
+  await page.locator("#makeParlay").click({ timeout: 5000 });
+  await expect(page.locator("#parlayHint")).toContainText("Selection changed");
+  await expect(page.locator("#openFD")).not.toHaveAttribute("href", /.+/);
+});

@@ -141,23 +141,23 @@ function readBookCard(card, roster, context, league) {
       expiresAt: q.expires,
     });
   }
-  // A single threshold can arrive through both main and alternate feeds.
-  // Suppress competing live IDs before currentOffers collapses duplicate rows.
-  const destinations = new Map();
+  // Main and alternate rows can share a threshold but carry distinct FanDuel IDs.
+  // Keep the exact selection the user taps, even if both prices also match.
+  const thresholds = new Map();
   for (const q of offers) {
     if (
       q.destination?.kind !== "selection" ||
-      !(Date.parse(q.expiresAt) > Date.now())
+      Date.parse(q.expiresAt) <= Date.now()
     )
       continue;
     const key = JSON.stringify([q.player, q.market, q.line, q.side, q.bookId]);
-    const rows = destinations.get(key) || [];
+    const rows = thresholds.get(key) || [];
     rows.push(q);
-    destinations.set(key, rows);
+    thresholds.set(key, rows);
   }
-  for (const rows of destinations.values()) {
+  for (const rows of thresholds.values()) {
     if (new Set(rows.map((q) => q.destination.url)).size > 1)
-      for (const q of rows) q.destination = null;
+      for (const q of rows) q.requiresSelection = true;
   }
   const event = { id, league, startsAt, date, away, home, offers };
   event.offers = [...new Set(offers.map((q) => q.player))].flatMap((id) =>
@@ -557,6 +557,7 @@ function samePick(p, q) {
     p.side === q.side &&
     p.book === q.book &&
     p.price === q.price &&
+    matchesSelection(p, q) &&
     (!p.bookId || p.bookId === q.bookId)
   );
 }
@@ -570,6 +571,7 @@ function bookedLeg(q) {
     mean: null,
     book: q.book,
     bookId: q.bookId,
+    selectionKey: selectionKey(q),
     event: q.event,
     matchup: eventLabel(quoteEvent(q)),
     price: q.price,
@@ -640,7 +642,20 @@ function legStatus(p) {
       (!p.bookId || p.bookId === q.bookId) &&
       q.side === p.side,
   );
+  const atLine = offers.filter((q) => q.line === p.line);
+  if (
+    p.bookId === "fanduel" &&
+    !p.selectionKey &&
+    (atLine.length > 1 || atLine.some((q) => q.requiresSelection))
+  )
+    return "Choose the exact FanDuel offer in Edit pick";
   if (offers.some((q) => samePick(p, q))) return "";
+  if (
+    p.selectionKey &&
+    atLine.length &&
+    !atLine.some((q) => matchesSelection(p, q))
+  )
+    return "Selection changed · review";
   if (offers.some((q) => q.line === p.line)) return "Price changed · review";
   return offers.length
     ? "Line unavailable · review alternatives"
