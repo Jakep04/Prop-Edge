@@ -156,14 +156,18 @@ function hitTable(d, key, line, out) {
       n - over - under + "/" + n,
     ]);
   }
-  out.prepend(
-    statTable("Historical hit rates", ["Games", "Over", "Under", "Push"], rows),
+  out.append(
+    disclosure(
+      "All windows · Last " + games.length,
+      statTable(
+        "Historical hit rates",
+        ["Games", "Over", "Under", "Push"],
+        rows,
+      ),
+    ),
   );
-  const note = document.createElement("small");
-  note.textContent =
-    "Historical only" +
-    (rows.some((r) => r[1] === "—") ? " · — incomplete metric coverage" : "");
-  out.append(note);
+  if (rows.some((r) => r[1] === "—"))
+    out.append(node("small", "— incomplete metric coverage"));
 }
 function gameRows(d, k, out) {
   const table = statTable(
@@ -189,6 +193,54 @@ function splitRows(d, k, out) {
     return [side, a.length, a.length ? average(a).toFixed(2) : "—"];
   });
   out.append(statTable("Venue splits", ["Venue", "Recorded", "Avg"], rows));
+  const games = d.games.filter((g) => g.season_type === "REG");
+  const summaries = (groups) =>
+    [...groups].map(([label, group]) => {
+      const vals = group.map((g) => g.stats[k]).filter(Number.isFinite);
+      return [
+        label,
+        vals.length + "/" + group.length,
+        vals.length ? average(vals).toFixed(2) : "—",
+      ];
+    });
+  const opponents = new Map();
+  for (const game of games) {
+    if (!opponents.has(game.opponent)) opponents.set(game.opponent, []);
+    opponents.get(game.opponent).push(game);
+  }
+  out.append(
+    disclosure(
+      "By opponent",
+      statTable(
+        "Opponent averages",
+        ["Opponent", "Recorded", "Avg"],
+        summaries(opponents),
+      ),
+    ),
+  );
+  if (d.credit) {
+    // Games between player appearances, independent of team scheduling or DNPs.
+    const rest = new Map([
+      ["Next day", []],
+      ["1 day off", []],
+      ["2+ days off", []],
+    ]);
+    for (let i = 0; i < games.length - 1; i++) {
+      const days =
+        (Date.parse(games[i].date) - Date.parse(games[i + 1].date)) / 86400000;
+      if (!Number.isInteger(days) || days < 1 || days > 30) continue;
+      rest
+        .get(days === 1 ? "Next day" : days === 2 ? "1 day off" : "2+ days off")
+        .push(games[i]);
+    }
+    out.append(
+      disclosure(
+        "Between appearances",
+        statTable("Player rest", ["Gap", "Recorded", "Avg"], summaries(rest)),
+        node("small", "Regular-season appearances up to 30 days apart."),
+      ),
+    );
+  }
 }
 function matchup(d, out) {
   const { fixtures, defense } = d.context;
@@ -273,29 +325,6 @@ function researchActions(d, key, out, add, line) {
           " repeating the previous game. Excludes matchup and lineup changes.",
       ),
     );
-  }
-  if (
-    line.value === "" ||
-    !Number.isFinite(line.valueAsNumber) ||
-    values.length < 5 ||
-    !values.slice(0, 5).every(Number.isFinite)
-  )
-    return;
-  for (const side of ["Over", "Under"]) {
-    const button = document.createElement("button");
-    button.className = "btn secondary";
-    button.textContent = "Add " + side + " " + line.value;
-    button.onclick = () => {
-      legs.push({
-        name: d.name + " · " + key.replaceAll("_", " ") + " · L5",
-        side,
-        line: line.valueAsNumber,
-        mean: average(values.slice(0, 5)),
-      });
-      renderLegs();
-      switchTab("parlay");
-    };
-    out.append(button);
   }
 }
 if (typeof module !== "undefined") module.exports = { backtest, summarize };

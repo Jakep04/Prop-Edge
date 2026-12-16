@@ -25,6 +25,7 @@ test('NFL historical props count pushes and refuse missing values',async({page})
  await page.locator('#profileTabs').getByRole('button',{name:'Props',exact:true}).click();
  await page.locator('#profileBody select').selectOption('rushing_yards');
  await page.getByLabel('Historical prop line').fill('20');
+ await page.getByText(/All windows/).click();
  await expect(page.getByRole('table',{name:'Historical hit rates'}).locator('tbody td')).toHaveText(['Last 5','1/5 (20.0%)','2/5','2/5']);
  await page.locator('#profileBody select').selectOption('receiving_yards');
  await expect(page.locator('#profileBody')).toContainText('incomplete metric coverage');

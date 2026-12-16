@@ -69,6 +69,7 @@ async function updatePulse() {
   const league = sport,
     version = ++pulseVersion;
   document.body.dataset.league = league;
+  drawBoard();
   const target = $("pulse");
   target.replaceChildren();
   const nfl = league === "NFL";
@@ -166,11 +167,13 @@ async function updatePulse() {
     });
   }
 }
-function plotHistory(d, k, out, line) {
-  const sample = d.games
-    .filter((g) => g.season_type === "REG")
-    .slice(0, 20)
-    .reverse();
+function plotHistory(d, k, out, line, games) {
+  const sample = games
+    ? games.slice().reverse()
+    : d.games
+        .filter((g) => g.season_type === "REG")
+        .slice(0, 20)
+        .reverse();
   const v = sample.map((g) => g.stats[k]);
   const valid = v.filter(Number.isFinite);
   if (!valid.length) return;
@@ -179,6 +182,10 @@ function plotHistory(d, k, out, line) {
     bars = document.createElement("div");
   chart.className = "history";
   bars.className = "bars";
+  if (v.length > 20) {
+    bars.classList.add("dense");
+    bars.style.minWidth = v.length * 10 + "px";
+  }
   const limit = line.valueAsNumber,
     has = Number.isFinite(limit);
   const lo = Math.min(0, ...valid, has ? limit : 0),
@@ -201,8 +208,16 @@ function plotHistory(d, k, out, line) {
     if (Number.isFinite(value)) {
       bar.style.height = Math.max(1, Math.abs(y(value) - y(0))) + "%";
       bar.style.bottom = Math.min(y(0), y(value)) + "%";
-      if (has && value <= limit)
-        bar.style.background = value === limit ? "white" : "#737987";
+      if (has) {
+        const status =
+          value === limit ? "Push" : value > limit ? "Over" : "Under";
+        bar.className = status;
+        b.setAttribute("aria-label", note + " · " + status);
+        b.onclick =
+          b.onfocus =
+          b.onmouseenter =
+            () => (label.textContent = note + " · " + status);
+      }
     }
     b.append(bar);
     bars.append(b);
@@ -212,13 +227,12 @@ function plotHistory(d, k, out, line) {
     ref.style.bottom = y(limit) + "%";
     bars.append(ref);
   }
-  chart.append(label, bars);
+  const scroll = node("div", null, "barScroll");
+  scroll.append(bars);
+  chart.append(label, scroll);
   out.append(chart);
+  scroll.scrollLeft = scroll.scrollWidth;
 }
-new MutationObserver(() => ($("slipSize").textContent = legs.length)).observe(
-  $("legCount"),
-  { childList: true },
-);
 document.querySelectorAll(".tab").forEach((t) =>
   t.addEventListener("click", () => {
     for (const tab of document.querySelectorAll(".tab"))
@@ -232,7 +246,6 @@ document.querySelectorAll(".tab").forEach((t) =>
     updatePulse();
   }),
 );
-updatePulse();
 
 // Both feeds store measurements in inches and pounds. Suppress source sentinels.
 function playerFacts(p, league) {

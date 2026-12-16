@@ -81,3 +81,11 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Default completed schedules to the last game. Handle missing defense and NBA inputs without treating missing values as zero. Clear old manual results on edits.
 - [x] Checked all five profile tabs in both sports at 320, 390, 768 and 1400 px. No horizontal overflow observed.
 - [x] Local Playwright runs passed 30 desktop and iPhone cases plus two additional missing-rebound checks. The latter block service workers to ensure the test intercepts the box score.
+
+## My board, prop explorer and parlay builder
+- [x] Star players and filtered teams, prioritize their scheduled games, and reopen recent profiles by league. Keep the two listings without source IDs distinct.
+- [x] Explore regular-season L5, L10, L20 and season windows. Lines are user inputs or rounded historical averages. Pushes remain in the denominator. Incomplete samples cannot be added.
+- [x] Compare opponents and NBA gaps between recorded appearances. The latter excludes gaps over 30 days and does not infer team rest, health or availability.
+- [x] Persist picks and saved parlays locally. Replace same-player, same-metric picks, flag related legs and allow manual result tracking. No combined probability or automatic settlement.
+- [x] Checked NFL and NBA dashboards, expanded splits, season charts and floating slips at 320, 390, 768 and 1400 px. The existing 32 desktop and iPhone test cases passed locally.
+- [x] Six new Playwright cases passed locally covering favorites, persistence, result editing, line adjustments, season charts and opponent splits.

@@ -17,6 +17,7 @@ async function localJSON(path) {
 async function openDirectory(league) {
   const token = ++request;
   directory = null;
+  $("starTeam").hidden = true;
   $("recentOnly").checked = false;
   $("recentFilter").hidden = true;
   $("morePlayers").hidden = true;
@@ -84,6 +85,7 @@ async function openDirectory(league) {
 function drawDirectory(more = false) {
   if (!directory) return;
   const { league, index, source } = directory;
+  syncTeamStar(league, teamFilter.value);
   const q = normalize($("playerSearch").value.trim());
   const matches = index.players.filter(
     (p) =>
@@ -118,7 +120,7 @@ function drawDirectory(more = false) {
     ]
       .filter(Boolean)
       .join(" · ");
-    b.dataset.id = p.id;
+    b.dataset.id = listingId(p);
     b.dataset.mark = p.name
       .split(" ")
       .map((x) => x[0])
@@ -230,6 +232,7 @@ function drawDirectory(more = false) {
           nflData: d,
         });
         attachBio(p, league, d);
+        rememberPlayer(p, league);
         decoratePlayer($("profileHero"), p.id, p.name);
       } catch {
         if (token === request) meta.textContent = "Unavailable · tap to retry";
@@ -248,6 +251,7 @@ const navigate = switchTab;
 switchTab = function (t) {
   const returning = $("profile").classList.contains("active");
   navigate(t);
+  collapseSlip();
   if (
     t === "research" &&
     !returning &&
@@ -284,6 +288,10 @@ async function renderBoard() {
         if (date !== days.value) continue;
         const row = document.createElement("article");
         row.className = "prop";
+        if ([away, home].some((team) => isFavorite(league, "team", team))) {
+          row.classList.add("pinnedGame");
+          row.style.order = "-1";
+        }
         const state = document.createElement("div");
         state.className = "matchState";
         state.textContent = a === null || h === null ? "Scheduled" : "Final";
@@ -364,4 +372,3 @@ async function renderBoard() {
 document
   .querySelectorAll(".tab")
   .forEach((b) => b.addEventListener("click", renderBoard));
-renderBoard();

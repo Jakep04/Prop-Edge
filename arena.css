@@ -921,3 +921,217 @@ body[data-league="NFL"] .arenaPhoto {
     white-space: nowrap;
   }
 }
+#starPlayer {
+  float: right;
+}
+.star,
+.ranges button,
+.lineStepper button,
+.watchCard,
+.pickButtons button {
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: #14161b;
+  border-radius: 12px;
+  min-width: 0;
+  min-height: 44px;
+  font-weight: 650;
+}
+.star {
+  min-width: 46px;
+  font-size: 23px;
+  color: var(--lime);
+}
+.star[aria-pressed="true"],
+.ranges [aria-pressed="true"] {
+  color: var(--lime);
+  background: #302719;
+  border-color: #ac8746;
+}
+.filterRow,
+.watchRail,
+.watchCard,
+.ranges,
+.lineStepper,
+.sampleSummary,
+.pickButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.filterRow .search {
+  min-width: 0;
+}
+.watchRail {
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: 6px;
+}
+.watchCard {
+  scroll-snap-align: start;
+  flex: none;
+  padding: 11px 16px;
+  text-align: left;
+}
+.watchCard small,
+.watchCard strong {
+  display: block;
+}
+.watchCard small {
+  color: var(--lime);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.watchCard .portrait {
+  width: 38px;
+  height: 38px;
+}
+.pinnedGame {
+  border-color: #a58349;
+}
+.ranges button,
+.pickButtons button {
+  flex: 1;
+  font-size: 14px;
+}
+.lineStepper input.search {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+  margin: 0;
+}
+.lineStepper {
+  margin: 10px 0;
+}
+.lineStepper button {
+  padding: 0 13px;
+  font-size: 20px;
+}
+.lineStepper button:last-child {
+  font-size: 12px;
+  color: var(--lime);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sampleSummary {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sampleSummary strong {
+  color: white;
+}
+.bars .Over {
+  background: linear-gradient(#73edba, #238366);
+}
+.bars .Under {
+  background: linear-gradient(#ff978e, #a2494e);
+}
+.bars .Push {
+  background: #eee;
+}
+.bars.dense {
+  gap: 1px;
+}
+.bars.dense button {
+  min-width: 5px;
+}
+.pickButtons button {
+  padding: 12px 3px;
+  overflow-wrap: anywhere;
+}
+.pickButtons span {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.pickButtons .Over {
+  background: #10281f;
+  color: #83efc2;
+  border-color: #286b51;
+}
+.pickButtons .Under {
+  background: #301c20;
+  color: #ffb1ad;
+  border-color: #884047;
+}
+.pickButtons {
+  margin-bottom: 6px;
+}
+body:has(#parlay.active) #floatingSlip {
+  display: none;
+}
+body:has(#floatingSlip:not([hidden])) .app {
+  padding-bottom: 105px;
+}
+#floatingSlip {
+  position: fixed;
+  z-index: 14;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  right: max(14px, calc(50% - 560px));
+  display: flex;
+  align-items: end;
+  flex-direction: column-reverse;
+  gap: 8px;
+  max-width: calc(100vw - 28px);
+}
+#toggleSlip {
+  padding: 14px 23px;
+  font-weight: 800;
+  border: 1px solid #ffe2a5;
+  background: linear-gradient(110deg, #ffe3a1, #e6aa46);
+  color: #160f05;
+  border-radius: 30px;
+  box-shadow: 0 5px 20px #0009;
+}
+#miniSlip {
+  padding: 16px;
+  background: #121419;
+  box-shadow: 0 8px 42px #000c;
+  border: 1px solid #926e37;
+  border-radius: 16px;
+  width: min(380px, 100%);
+  max-height: 60dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#miniSlip .btn {
+  width: 100%;
+  margin-top: 8px;
+}
+.leginfo {
+  overflow-wrap: anywhere;
+}
+.leginfo div {
+  color: #c3c5ce;
+  font-size: 14px;
+}
+.remove {
+  min-width: 44px;
+  min-height: 44px;
+  color: #ddd;
+}
+#savedSlips {
+  margin-top: 26px;
+  overflow-wrap: anywhere;
+}
+#savedSlips .btn {
+  margin: 4px;
+}
+#storageStatus:not(:empty) {
+  position: fixed;
+  left: 8px;
+  bottom: 70px;
+  background: #191919;
+  padding: 6px;
+  z-index: 16;
+}
+.barScroll {
+  overflow-x: auto;
+  padding-bottom: 3px;
+  scrollbar-width: thin;
+}
