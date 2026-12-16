@@ -31,6 +31,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Sample public quote coverage before scheduled updates
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: python3 scripts/check-coverage.py >> "$GITHUB_STEP_SUMMARY"
       - name: Render provider cards
         if: env.PREGAME_ONLY != 'true'
         id: cards

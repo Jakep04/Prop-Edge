@@ -788,11 +788,8 @@ function drawSchedule() {
       league: sport,
       score: Number.isFinite(a) && Number.isFinite(h) ? a + "–" + h : null,
     }));
-  const live = new Set(
-    liveBooks()
-      .map(quoteEvent)
-      .filter((e) => (e.league || "NFL") === sport),
-  );
+  const activeOffers = liveBooks().filter((q) => (q.league || "NFL") === sport);
+  const live = new Set(activeOffers.map(quoteEvent));
   for (const e of live) {
     if (!games.some((g) => matchGame(e, g)))
       games.push({ date: e.date, away: e.away, home: e.home, league: sport });
@@ -879,6 +876,49 @@ function drawSchedule() {
       slateDate,
     );
   list.before(choices);
+  const shown = activeOffers.filter((q) =>
+    chosenGame
+      ? matchGame(quoteEvent(q), chosenGame)
+      : quoteEvent(q).date === slateDate,
+  );
+  const status = node("div", null, "lineCoverage");
+  if (shown.length) {
+    const newest = shown.reduce(
+      (latest, q) => Math.max(latest, Date.parse(q.updatedAt)),
+      0,
+    );
+    status.append(
+      node(
+        "small",
+        "Latest quote " +
+          new Date(newest).toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short",
+          }) +
+          " · Prices expire within 15 min",
+      ),
+    );
+  } else {
+    status.append(
+      node(
+        "small",
+        chosenGame?.score
+          ? "Final · Player history available"
+          : "No current lines · Player history available",
+      ),
+    );
+    const available = games.find(priced);
+    if (available)
+      status.append(
+        action(
+          "See games with lines",
+          () => selectMatch(null, available.date),
+          "jump",
+        ),
+      );
+  }
+  list.before(status);
   const visible = chosenGame
     ? [chosenGame]
     : games

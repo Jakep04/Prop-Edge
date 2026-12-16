@@ -2124,3 +2124,10 @@ a:focus-visible,
   border-radius:10px;
   min-height:44px;
 }
+#betaInfo {margin-top:20px;border-top:1px solid #393a3f;padding:12px 0;color:#c1c2c8;line-height:1.55;font-size:14px;scroll-margin-top:100px}
+#betaInfo summary {color:#eee;cursor:pointer;padding:10px 0;font-weight:700}
+#betaInfo h3 {color:#fff;margin:16px 0 6px}
+#betaInfo a {color:#ffda88;text-decoration:underline}
+#parlay .betaJump {font-size:12px;color:#c1c2c8;padding:8px 0}
+.lineCoverage {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0;color:#c1c2c8}
+.lineCoverage small {font-size:12px;line-height:1.5}
