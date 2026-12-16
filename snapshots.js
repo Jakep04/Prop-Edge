@@ -1,0 +1,171 @@
+(() => {
+  const output = $("snapshotOutput"),
+    key = $("providerKey"),
+    provider = $("provider");
+  let requestId = 0;
+  function reset() {
+    requestId++;
+    key.value = "";
+    output.replaceChildren();
+    $("snapshotLoad").disabled = false;
+    $("snapshots").hidden = !["NFL", "NBA"].includes(sport);
+    $("providerLink").href =
+      provider.value === "odds"
+        ? "https://the-odds-api.com/"
+        : "https://www.balldontlie.io/";
+  }
+  provider.onchange = reset;
+  document
+    .querySelectorAll(".tab")
+    .forEach((t) => t.addEventListener("click", reset));
+  window.addEventListener("pagehide", reset);
+  $("snapshots").ontoggle = () => {
+    if (!$("snapshots").open) reset();
+  };
+  const line = (root, text) => {
+    const p = document.createElement("p");
+    p.className = "panel";
+    p.textContent = text;
+    root.append(p);
+  };
+  function scores(payload) {
+    if (!Array.isArray(payload.data)) throw Error();
+    return payload.data.map((g) => {
+      const a = g.visitor_team?.full_name,
+        h = g.home_team?.full_name;
+      if (!a || !h || !g.status_state) throw Error();
+      const values = [g.visitor_team_score, g.home_team_score];
+      const valid =
+        ["in_progress", "final"].includes(g.status_state) &&
+        values.every((v) => Number.isInteger(v) && v >= 0);
+      return [
+        a + " at " + h,
+        g.status_state.replaceAll("_", " "),
+        valid ? values.join(" – ") : "Score unavailable",
+        g.time,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    });
+  }
+  function prices(events) {
+    if (!Array.isArray(events)) throw Error();
+    const rows = [];
+    for (const e of events) {
+      if (!e.away_team || !e.home_team) continue;
+      for (const b of e.bookmakers || []) {
+        const market = b.markets?.find((m) => m.key === "h2h");
+        if (!market || !b.title) continue;
+        const timestamp = Date.parse(market.last_update || b.last_update);
+        if (!Number.isFinite(timestamp)) continue;
+        const offers = market.outcomes.filter(
+          (o) =>
+            o.name && Number.isInteger(o.price) && Math.abs(o.price) >= 100,
+        );
+        if (
+          ![e.away_team, e.home_team].every((t) =>
+            offers.some((o) => o.name === t),
+          )
+        )
+          continue;
+        rows.push(
+          [
+            b.title,
+            offers
+              .map((o) => o.name + " " + (o.price > 0 ? "+" : "") + o.price)
+              .join(" / "),
+            "Updated " + new Date(timestamp).toLocaleString(),
+          ].join(" · "),
+        );
+      }
+    }
+    return rows;
+  }
+  $("snapshotLoad").onclick = async () => {
+    const secret = key.value.trim();
+    key.value = "";
+    if (!secret) {
+      output.textContent = "Enter a free API key for this provider.";
+      return;
+    }
+    const id = ++requestId;
+    const nba = sport === "NBA",
+      odds = provider.value === "odds";
+    const day = new Date().toLocaleDateString("sv-SE", {
+      timeZone: "America/New_York",
+    });
+    const url = odds
+      ? "https://api.the-odds-api.com/v4/sports/" +
+        (nba ? "basketball_nba" : "americanfootball_nfl") +
+        "/odds/?regions=us&markets=h2h&oddsFormat=american&apiKey=" +
+        encodeURIComponent(secret)
+      : "https://api.balldontlie.io/" +
+        (nba ? "" : "nfl/") +
+        "v1/games?per_page=100&dates[]=" +
+        day;
+    output.textContent = "Fetching snapshot…";
+    $("snapshotLoad").disabled = true;
+    try {
+      const r = await fetch(url, {
+        headers: odds ? {} : { Authorization: secret },
+        signal: AbortSignal.timeout(15000),
+        redirect: "error",
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      });
+      if (!r.ok) throw Error();
+      const rows = (odds ? prices : scores)(await r.json());
+      if (id !== requestId) return;
+      output.textContent =
+        sport +
+        " · " +
+        (odds ? "The Odds API · moneyline" : "BALLDONTLIE · " + day + " ET") +
+        " · retrieved " +
+        new Date().toLocaleString();
+      if (!rows.length) line(output, "No supported records returned.");
+      for (const row of rows) line(output, row);
+    } catch {
+      if (id === requestId)
+        output.textContent =
+          "Unavailable. Check the provider, free key and quota.";
+    } finally {
+      if (id === requestId) $("snapshotLoad").disabled = false;
+    }
+  };
+  $("validation").ontoggle = async () => {
+    if (!$("validation").open) return;
+    const root = $("forwardResults");
+    try {
+      const { day, summary } = await localJSON("performance");
+      root.textContent =
+        "Through " +
+        day +
+        " UTC · frozen estimates for the next regular-season record. Same-day and late backfills excluded.";
+      for (const [name, r] of Object.entries(summary)) {
+        const label = name.includes("yards") ? "NFL" : "NBA";
+        line(
+          root,
+          label +
+            " · " +
+            name.replaceAll("_", " ") +
+            " · " +
+            r.pending +
+            " pending · " +
+            r.excluded +
+            " excluded · " +
+            (r.n
+              ? r.n +
+                " scored · mean absolute error " +
+                (r.error / r.n).toFixed(2) +
+                " vs " +
+                (r.benchmark / r.n).toFixed(2) +
+                " repeating last value"
+              : "Awaiting results"),
+        );
+      }
+    } catch {
+      root.textContent = "Forward results unavailable.";
+    }
+  };
+})();

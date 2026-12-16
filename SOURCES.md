@@ -1,0 +1,12 @@
+# Source and access review · 2026-12-16 UTC
+
+| Source | Evidence and scope |
+| --- | --- |
+| [nflverse-data](https://github.com/nflverse/nflverse-data/blob/main/LICENSE.md) | Repository declares [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PROP EDGE combines weekly statistics, roster and weekly roster files, and derives summaries, red-zone counts and ranks. Both roster files have the same publisher. ACT is a roster designation and does not guarantee game participation. |
+| [nflverse](https://nflverse.nflverse.com/) and [nfldata](https://github.com/nflverse/nfldata) | nflverse cautions that underlying data belong to respective owners. No standalone schedule license identified. [PFR-origin snaps](https://github.com/nflverse/nflreadr/blob/main/R/load_snap_counts.R) have separate upstream considerations. Sports Reference's data-use page denied access here. Upstream clearance remains unresolved. |
+| [Eoin A Moore NBA archive](https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores) | Publisher declares CC0. NBA imports verify the declaration and reconcile points. Last team box-score listings can include DNPs and omit injured players. No independent assurance of all upstream rights or active roster membership. |
+| [BALLDONTLIE terms](https://www.balldontlie.io/terms) and [NFL](https://nfl.balldontlie.io/) / [NBA](https://nba.balldontlie.io/) API tables | Section 6 allows app display and restricts substitute data feeds. Free Games access includes score snapshots. Active Players and player game stats are outside free coverage. No automatic requests. |
+| [The Odds API](https://the-odds-api.com/) and [terms](https://the-odds-api.com/terms-and-conditions.html) | Starter advertises 500 credits monthly. Only on-demand US moneyline comparison within the app. No standalone resale, exported odds file or shared API endpoint. Provider requires its key in the HTTPS query string, which may appear in network logs. |
+| ESPN | Unverified redistribution terms. Legacy experimental controls disabled. |
+
+Use only your own free-tier key in the matching provider field on the deployed site. Never commit keys, send them in chat or activate a paid plan. Requests go from the browser to that provider. PROP EDGE stores no keys. Free plans, limits, delays and coverage can change. Snapshot tests use mock responses. Browser cross-origin support and authentication requirements were checked without a real key. Authenticated responses still need to be verified.

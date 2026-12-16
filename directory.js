@@ -17,6 +17,8 @@ async function localJSON(path) {
 async function openDirectory(league) {
   const token = ++request;
   directory = null;
+  $("recentOnly").checked = false;
+  $("recentFilter").hidden = true;
   $("morePlayers").hidden = true;
   results.replaceChildren();
   teamFilter.replaceChildren(new Option("All teams", ""));
@@ -41,6 +43,7 @@ async function openDirectory(league) {
       try {
         const roster = await localJSON("nfl/roster");
         if (roster.retrieved_at !== index.retrieved_at) throw Error();
+        index.week = roster.week;
         const byId = new Map(index.players.map((p) => [p.id, p]));
         for (const p of roster.players) {
           if (p.id && byId.has(p.id)) Object.assign(byId.get(p.id), p);
@@ -56,6 +59,21 @@ async function openDirectory(league) {
     }
     if (token !== request) return;
     directory = { league, index, source };
+    if (nba) {
+      const dates = new Map();
+      for (const p of index.players) {
+        const team = p.last_recorded_team;
+        if (!dates.has(team) || dates.get(team) < p.last_date)
+          dates.set(team, p.last_date);
+      }
+      for (const p of index.players)
+        p.confirmed = p.last_date === dates.get(p.last_recorded_team);
+    }
+    $("recentFilter").hidden = !nba && !index.week;
+    $("recentLabel").textContent = nba
+      ? "Latest team box-score listings · includes DNP"
+      : "Active in both nflverse roster files · week " + index.week;
+
     for (const team of [
       ...new Set(index.players.map((p) => p.last_recorded_team)),
     ].sort())
@@ -74,6 +92,7 @@ function drawDirectory(more = false) {
   const q = normalize($("playerSearch").value.trim());
   const matches = index.players.filter(
     (p) =>
+      (!$("recentOnly").checked || p.confirmed) &&
       (!teamFilter.value || p.last_recorded_team === teamFilter.value) &&
       normalize(
         [p.name, p.last_recorded_team, p.position, p.status, league].join(" "),
@@ -204,6 +223,7 @@ function drawDirectory(more = false) {
 $("nflLoad").onclick = () => openDirectory("NFL");
 $("nbaLoad").onclick = () => openDirectory("NBA");
 $("morePlayers").onclick = () => drawDirectory(true);
+$("recentOnly").onchange = () => drawDirectory();
 teamFilter.onchange = () => drawDirectory();
 $("playerSearch").addEventListener("input", () => drawDirectory());
 const navigate = switchTab;

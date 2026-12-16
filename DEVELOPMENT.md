@@ -40,10 +40,17 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Both scheduled collection jobs completed in GitHub Actions on initial push
 - [x] Connect 335 prior-season-only NFL profiles and suppress forecasts for prior-only records
 - [ ] Verify physical iPhone performance, complete active roster coverage and upstream reuse rights
-- [ ] Find an authorized free live score and sportsbook odds source with public redistribution terms
+- [x] Identify free score and moneyline providers for direct in-app use. See SOURCES.md for display and redistribution limits.
 
 ## Release verification
 - [x] Both sports tested in desktop Chromium and iPhone 13 WebKit emulation. 14/14 local project cases passed after profile navigation changes.
 - [x] Verified live GitHub Pages player search, both sport directories, rolling errors and L20 markets at 390 CSS pixels after deployment f773859.
 - [x] Recomputed 205,253 stored NFL window means across 14,405 regular records and verified NBA scoring, rebound arithmetic, order and record counts across 35,041 rows on bb170ba. Reproduce from the project root with `python3 scripts/audit_profiles.py`. This checks internal consistency. Independent box-score coverage remains limited to the official gamebooks above.
 - [x] Repeated live browser checks after bb170ba and compared nine deployed files byte for byte including the HTML, research scripts, both boards, indexes, roster and NFL context. GitHub browser tests passed for 2c2eaf2.
+
+## Follow-up release
+- [x] Cross-check weekly and season ACT lists by team and GSIS ID. All 1,692 matched across 32 teams in week 15. Filter NBA to the latest team listings (399 entries in this archive, includes DNP). All historical profiles remain searchable.
+- [x] Add on-demand, user-key score and US moneyline snapshots. Disable the legacy ESPN controls. See [source review](SOURCES.md).
+- [x] Freeze 1,706 predictions across six markets. Daily 18:23 UTC workflow runs node scripts/forward.js. Score only the next published regular record strictly after issuance day and before the scoring day. Exclude late or same-day records. Unresolved forecasts stay pending. No inference about betting returns or availability. No forward outcomes yet.
+- [x] Run Chromium and WebKit including 320px roster navigation, snapshot fixtures, historical tests and forecast deduplication.
+- [ ] Verify authenticated provider responses with free keys, physical iPhone speed, future outcomes, remaining rights and actual league active lists. No iPhone device or free keys attached.

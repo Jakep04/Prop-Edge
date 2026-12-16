@@ -25,35 +25,43 @@ function evaluate(market, records, start) {
 }
 if (nfl.retrieved_at !== context.retrieved_at)
   throw Error("Mixed NFL versions");
-for (const p of nfl.players) {
-  const games = require("../data/nfl/profiles/" + p.id + ".json").games.filter(
-    (g) => g.season_type === "REG",
-  );
-  for (const k of ["passing_yards", "rushing_yards", "receiving_yards"]) {
-    const current = games.map((g) => [g.date, g.stats[k]]);
-    const prior = (context.history[p.id] || []).map((row) => [
-      row[0],
-      row[4 + context.markets.indexOf(k)],
-    ]);
-    evaluate(
-      k,
-      current.concat(prior.sort((a, b) => b[0].localeCompare(a[0]))),
-      nfl.season + "-09-01",
-    );
+function eachMarket(evaluate) {
+  for (const p of nfl.players) {
+    const games = require(
+      "../data/nfl/profiles/" + p.id + ".json",
+    ).games.filter((g) => g.season_type === "REG");
+    for (const k of ["passing_yards", "rushing_yards", "receiving_yards"]) {
+      const current = games.map((g) => [g.date, g.stats[k]]);
+      const prior = (context.history[p.id] || []).map((row) => [
+        row[0],
+        row[4 + context.markets.indexOf(k)],
+      ]);
+      evaluate(
+        p.id,
+        k,
+        current.concat(prior.sort((a, b) => b[0].localeCompare(a[0]))),
+        nfl.season + "-09-01",
+      );
+    }
+  }
+  for (const p of nba.players) {
+    const rows = require("../data/nba/" + p.id + ".json");
+    for (const k of ["points", "rebounds", "assists"]) {
+      evaluate(
+        p.id,
+        k,
+        rows.map((row) => [row[0], row[4 + nba.keys.indexOf(k)]]),
+        nba.season + "-10-01",
+      );
+    }
   }
 }
-for (const p of nba.players) {
-  const rows = require("../data/nba/" + p.id + ".json");
-  for (const k of ["points", "rebounds", "assists"]) {
-    evaluate(
-      k,
-      rows.map((row) => [row[0], row[4 + nba.keys.indexOf(k)]]),
-      nba.season + "-10-01",
-    );
+module.exports = { eachMarket };
+if (require.main === module) {
+  eachMarket((id, ...args) => evaluate(...args));
+  for (const [market, errors] of groups) {
+    const mae = (i) =>
+      (errors.reduce((s, row) => s + row[i], 0) / errors.length).toFixed(3);
+    console.log(market, errors.length, mae(0), mae(1));
   }
-}
-for (const [market, errors] of groups) {
-  const mae = (i) =>
-    (errors.reduce((s, row) => s + row[i], 0) / errors.length).toFixed(3);
-  console.log(market, errors.length, mae(0), mae(1));
 }
