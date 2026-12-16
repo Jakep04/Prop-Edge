@@ -41,9 +41,14 @@ body{background:var(--bg)}.app{padding:18px 20px 40px;max-width:960px}.top{displ
 </nav>
 <main>
 <section class="content active" id="home">
-<div class="findPlayer"><div class="trendsHead"><h2>Find a player</h2><button class="jump" onclick="allPlayers()">Explore players</button></div>
+<div class="findPlayer">
 <input type="search" class="search" id="homeSearch" autocomplete="off" aria-label="Search by player name" placeholder="Search by player name">
 <div id="homeMatches" aria-live="polite"></div></div>
+<div class="report"><div class="heroCopy">
+<div class="eyebrow"><i></i> The Edge Report</div>
+<h1><span class="hero-side"><span class="metric" id="intelSport">NFL</span></span> <em>Intel</em></h1>
+<p>Player trends, matchups &amp; projections</p>
+<button class="btn" onclick="allPlayers()">Explore players <span aria-hidden="true">⟶</span></button></div></div>
 <section id="myBoard" hidden></section><section id="boardHint"><h2>My board</h2><p class="muted">Star players or teams to pin them here.</p></section>
 <div class="trendsHead"><h2>Upcoming games</h2><button class="jump" onclick="switchTab('games')">All games →</button></div>
 <div id="gamePreview"></div>

@@ -61,6 +61,7 @@ async function updatePulse() {
   const league = sport,
     version = ++pulseVersion;
   document.body.dataset.league = league;
+  $("intelSport").textContent = league;
   drawBoard();
   const target = $("pulse");
   target.replaceChildren();

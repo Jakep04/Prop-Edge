@@ -8,6 +8,9 @@ test("Real photographs and pulse cards open the matching historical charts", asy
     ["NBA", "Luka Doncic", "points"],
   ]) {
     await page.locator('[data-sport="' + league + '"]').click();
+    await expect(page.locator("#home .arenaPhoto, #home .byline")).toHaveCount(0);
+    await expect(page.locator("#home h1")).toContainText(league);
+    await expect(page.locator("#home .report")).toBeInViewport();
     const card = page.locator(".pulseCard").filter({ hasText: name });
     await expect(card).toBeVisible();
     await expect
