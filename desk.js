@@ -374,6 +374,7 @@ function fillLegs(target, picks, editable) {
           "accent",
         ),
       );
+    if (editable && target.id === "legs" && p.book) reviewActions(info, p, i);
     row.append(info);
     if (editable) {
       const remove = action(
@@ -406,7 +407,15 @@ function renderLegs() {
   fillLegs($("miniLegs"), legs, true);
   persist("draft", legs);
   updateBookButtons();
-  $("copyPicks").hidden = !legs.length;
+  $("slipTools").hidden =
+    $("copyPicks").hidden =
+    $("reviewPicks").hidden =
+      !legs.length;
+  $("reviewPicks").textContent = "Review picks · " + legs.length;
+  $("slipSize").parentElement.setAttribute(
+    "aria-label",
+    "Open parlay builder" + (legs.length ? " · " + legs.length + " picks" : ""),
+  );
   $("copyText").hidden = true;
   $("copyStatus").textContent = "";
 }
@@ -472,8 +481,13 @@ $("saveSlip").onclick = () => {
   $("saveSlip").disabled = true;
 };
 for (const panel of document.querySelectorAll(".bookLab")) setupLab(panel);
-$("copyPicks").onclick = async () => {
-  const text = legs
+$("reviewPicks").onclick = () => {
+  $("builderLab").open = false;
+  $("selectionHead").scrollIntoView({ block: "center" });
+  $("copyPicks").focus({ preventScroll: true });
+};
+function pickText() {
+  return legs
     .map((p) =>
       [
         p.matchup || p.event,
@@ -487,6 +501,9 @@ $("copyPicks").onclick = async () => {
         .join(" · "),
     )
     .join("\n");
+}
+$("copyPicks").onclick = async () => {
+  const text = pickText();
   try {
     await navigator.clipboard.writeText(text);
     $("copyStatus").textContent = "Picks copied · check lines with each book";

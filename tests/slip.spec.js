@@ -1,0 +1,187 @@
+const { test, expect } = require("@playwright/test");
+const destination = require("../book-links");
+// Provider documentation example, parsed locally. No requests to any sportsbook.
+const selection =
+  "https://sportsbook.fanduel.com/addToBetslip?marketId=42.448600011&selectionId=29165";
+const ids = { selection, selectionId: "29165" };
+test("accept only supplied FanDuel destinations for the corresponding selection", () => {
+  expect(destination("fanduel", ids)).toEqual({
+    kind: "selection",
+    url: selection,
+  });
+  expect(destination("another", ids)).toBeNull();
+  for (const invalid of [
+    { ...ids, selectionId: "2" },
+    { ...ids, marketId: "4.2" },
+    { selection },
+    { ...ids, selection: selection + "&selectionId=29165" },
+    { ...ids, selection: selection.replace("https:", "http:") },
+    { ...ids, selection: selection.replace(".com/", ".com.invalid/") },
+    { ...ids, selection: selection + "#fragment" },
+  ])
+    expect(destination("fanduel", invalid)).toBeNull();
+});
+test("review two picks, edit an alternate and block stale or changed destinations", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 610 });
+  await page.goto("/");
+  await page.locator(".slip").click();
+  await page.evaluate(async (ids) => {
+    await loadBooks();
+    const event = "fixture",
+      date = new Date(Date.now() + 3600000).toISOString();
+    const quote = {
+      player: "fixture",
+      playerName: "Test player",
+      market: "passing_yards",
+      team: "BUF",
+      event,
+      book: "FanDuel",
+      bookId: "fanduel",
+      side: "Over",
+      line: 210,
+      price: -110,
+      expiresAt: new Date(Date.now() + 120000).toISOString(),
+      updatedAt: new Date().toISOString(),
+      destination: fanDuelDestination("fanduel", ids),
+    };
+    bookEvent = {
+      id: event,
+      away: "CHI",
+      home: "BUF",
+      date: date.slice(0, 10),
+      startsAt: date,
+      offers: [
+        quote,
+        { ...quote, line: 220, price: 130, alternate: true, destination: null },
+        { ...quote, market: "rushing_yards", line: 25, destination: null },
+      ],
+    };
+    refreshBooks();
+  }, ids);
+  const lab = page.locator("#builderLab");
+  await lab.getByText("Pass yds", { exact: true }).click();
+  await expect(lab.locator(".bookRows > details")).toHaveCount(1);
+  await lab.locator(".bookRows summary").first().click();
+  await lab.locator(".bookToggle").first().click();
+  await lab.getByText("Rush yds", { exact: true }).click();
+  await lab.locator(".bookRows summary").first().click();
+  await lab.locator(".bookToggle").first().click();
+  await page.locator("#reviewPicks").click();
+  const slip = page.locator("#legs");
+  await expect(slip).toContainText("Same game");
+  await expect(slip.locator(".leg")).toHaveCount(2);
+  await expect(slip.locator("a")).toHaveCount(1);
+  await expect(slip.locator("a")).toHaveAttribute("href", selection);
+  await expect(slip.locator("a")).toContainText("one pick");
+  await expect(page.locator("#slipTools")).toContainText(
+    "full-slip link unavailable",
+  );
+  expect(
+    await page.evaluate(() => localStorage.getItem("prop-edge.draft")),
+  ).not.toContain("https:");
+  await page.evaluate(() => {
+    bookEvent.offers[0].price = -120;
+    refreshBooks();
+  });
+  await expect(slip.locator("a")).toHaveCount(0);
+  await expect(slip).toContainText("Line or price changed");
+  const edit = slip.locator(".editPick").first();
+  await edit.locator("summary").click();
+  await edit.locator("select").selectOption("1");
+  await expect(slip.locator(".leg").first()).toContainText("Over 210");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await edit.getByText("Replace pick").click();
+  await expect(slip.locator(".leg").first()).toContainText("Over 220");
+  await expect(slip.locator(".leg").last()).toContainText("Over 25");
+  await page.evaluate(() => {
+    legs[0].expiresAt = new Date(0).toISOString();
+    legs.push({ ...legs[1] });
+    renderLegs();
+  });
+  await expect(slip).toContainText("Duplicate picks");
+  await expect(slip).toContainText("Stale");
+  await page.evaluate(() => {
+    legs[2].event = "another";
+    legs[2].matchup = "Other game";
+    legs.splice(0, 1);
+    renderLegs();
+  });
+  await expect(slip).not.toContainText("Duplicate picks");
+  await expect(slip).not.toContainText("Same game");
+  await expect(slip).toContainText("Offer unavailable");
+  expect((await page.evaluate(() => pickText())).split("\n")).toHaveLength(2);
+});
+
+test("one destination cannot represent two lines in the rendered NFL card", async ({
+  page,
+}) => {
+  const { normalizeEvent, renderCard } =
+    await import("../scripts/prop-pilot.mjs");
+  const now = Date.now();
+  const stamp = (ms) => new Date(now + ms).toISOString();
+  const date = new Date(now + 3600000).toLocaleDateString("sv-SE", {
+    timeZone: "America/New_York",
+  });
+  const event = {
+    id: "f".repeat(32),
+    sport_key: "americanfootball_nfl",
+    commence_time: stamp(3600000),
+    away_team: "Chicago Bears",
+    home_team: "Buffalo Bills",
+  };
+  const p = {
+    id: "fixture",
+    name: "Test player",
+    week: 1,
+    confirmed: true,
+    last_recorded_team: "BUF",
+  };
+  const roster = { week: 1, players: [p] },
+    fixtures = [[date, "CHI", "BUF"]];
+  const outcome = {
+    name: "Over",
+    point: 225.5,
+    price: -110,
+    description: p.name,
+    link: selection,
+    sid: ids.selectionId,
+  };
+  const market = {
+    key: "player_pass_yds",
+    last_update: stamp(-1000),
+    outcomes: [outcome],
+  };
+  const payload = {
+    ...event,
+    bookmakers: [{ title: "FanDuel", key: "fanduel", markets: [market] }],
+  };
+  const render = () =>
+    renderCard(normalizeEvent(event, payload, fixtures, roster, now));
+  const html = render();
+  expect(html).toContain("data-links");
+  market.outcomes.push({ ...outcome, point: 230.5 });
+  expect(render()).not.toContain("data-links");
+  await page.goto("/");
+  const result = await page.evaluate(
+    async ({ html, roster, fixtures }) => {
+      const original = window.fetch;
+      window.fetch = async (url) => {
+        if (url.endsWith("/nfl-lines.html")) return new Response(html);
+        if (url.endsWith("/roster.json")) return Response.json(roster);
+        if (url.endsWith("/context.json")) return Response.json({ fixtures });
+        return original(url);
+      };
+      try {
+        return (await readBooks()).offers[0].destination;
+      } finally {
+        window.fetch = original;
+      }
+    },
+    { html, roster, fixtures },
+  );
+  expect(result).toEqual({ kind: "selection", url: selection });
+});

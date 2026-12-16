@@ -68,7 +68,16 @@ async function readBooks() {
       !(Date.parse(q.expires) <= Date.parse(q.updated) + 900000)
     )
       continue;
+    let destination = null;
+    if (q.links) {
+      try {
+        destination = fanDuelDestination(q.provider, JSON.parse(q.links));
+      } catch {
+        /* A malformed optional link never removes a valid quote. */
+      }
+    }
     offers.push({
+      destination,
       event: id,
       player: q.player,
       playerName: p.name,
@@ -133,7 +142,10 @@ function setupLab(panel) {
     select.setAttribute("aria-label", label);
     filters.append(select);
   }
-  panel.append(intro, filters, rows);
+  const quick = node("div", null, "commonProps");
+  quick.setAttribute("role", "group");
+  quick.setAttribute("aria-label", "Common props shortcuts");
+  panel.append(intro, filters, quick, rows);
   filters.oninput = () => drawBooks(panel, liveBooks());
   panel.ontoggle = () => {
     if (panel.open) loadBooks();
@@ -146,6 +158,8 @@ function drawBooks(panel, offers) {
   const [input, game, team, book, market] = filters.children;
   const list = panel.querySelector(".bookRows");
   list.replaceChildren();
+  const quick = panel.querySelector(".commonProps");
+  quick.replaceChildren();
   filters.hidden = !offers.length;
   panel.querySelector("small").textContent = offers.length
     ? "NFL · The Odds API · Check prices before use"
@@ -170,8 +184,23 @@ function drawBooks(panel, offers) {
   options(
     market,
     offers.map((q) => q.market),
-    "Common props",
+    "All props",
   );
+  if (panel.id === "builderLab") {
+    for (const [key, label] of [
+      ["passing_yards", "Pass yds"],
+      ["rushing_yards", "Rush yds"],
+      ["receiving_yards", "Rec yds"],
+    ]) {
+      if (!offers.some((q) => q.market === key)) continue;
+      const b = action(label, () => {
+        market.value = market.value === key ? "" : key;
+        drawBooks(panel, liveBooks());
+      });
+      b.setAttribute("aria-pressed", String(market.value === key));
+      quick.append(b);
+    }
+  }
   const groups = new Map();
   for (const q of offers) {
     if (
@@ -286,6 +315,22 @@ function samePick(p, q) {
     (!p.bookId || p.bookId === q.bookId)
   );
 }
+function bookedLeg(q) {
+  return {
+    name: q.playerName + " · " + marketLabel(q.market),
+    playerId: "NFL-" + q.player,
+    market: q.market,
+    side: q.side,
+    line: q.line,
+    mean: null,
+    book: q.book,
+    bookId: q.bookId,
+    event: q.event,
+    matchup: eventLabel(bookEvent),
+    price: q.price,
+    expiresAt: q.expiresAt,
+  };
+}
 function toggleBookPick(q) {
   if (!liveBooks().includes(q)) {
     refreshBooks();
@@ -294,20 +339,7 @@ function toggleBookPick(q) {
   const i = legs.findIndex((p) => legMatch(p, q));
   if (i >= 0 && samePick(legs[i], q)) legs.splice(i, 1);
   else {
-    const pick = {
-      name: q.playerName + " · " + marketLabel(q.market),
-      playerId: "NFL-" + q.player,
-      market: q.market,
-      side: q.side,
-      line: q.line,
-      mean: null,
-      book: q.book,
-      bookId: q.bookId,
-      event: q.event,
-      matchup: eventLabel(bookEvent),
-      price: q.price,
-      expiresAt: q.expiresAt,
-    };
+    const pick = bookedLeg(q);
     if (i >= 0) legs[i] = pick;
     else legs.push(pick);
   }
@@ -351,7 +383,7 @@ function priceText(price) {
 }
 function legStatus(p) {
   if (!p.book) return "No verified sportsbook offer";
-  if (Date.parse(p.expiresAt) <= Date.now()) return "Stale · check book";
+  if (!(Date.parse(p.expiresAt) > Date.now())) return "Stale · check book";
   const offers = liveBooks().filter(
     (q) => legMatch(p, q) && q.book === p.book && q.side === p.side,
   );
@@ -359,4 +391,76 @@ function legStatus(p) {
   return offers.length
     ? "Line or price changed · review"
     : "Offer unavailable · check book";
+}
+
+// Resolve the exact live record on every render and again at activation.
+function pickDestination(p) {
+  if (p.bookId !== "fanduel" || legStatus(p)) return null;
+  return liveBooks().find((q) => samePick(p, q))?.destination;
+}
+function reviewActions(info, p, index) {
+  const destination = pickDestination(p);
+  if (destination) {
+    const link = node(
+      "a",
+      destination.kind === "selection"
+        ? "FanDuel · one pick ↗"
+        : "FanDuel · event only ↗",
+      "pickLink",
+    );
+    link.href = destination.url;
+    link.rel = "noopener noreferrer";
+    link.target = "_blank";
+    link.onclick = (e) => {
+      if (pickDestination(p)?.url !== destination.url || legs[index] !== p) {
+        e.preventDefault();
+        renderLegs();
+      }
+    };
+    info.append(link);
+  }
+  const alternatives = liveBooks().filter(
+    (q) => legMatch(p, q) && (!samePick(p, q) || legStatus(p)),
+  );
+  if (!alternatives.length) return;
+  const edit = disclosure("Edit pick");
+  edit.className = "editPick";
+  const select = node("select", null, "search");
+  select.setAttribute("aria-label", "New offer for " + p.name);
+  select.add(new Option("Choose posted line", ""));
+  for (const alternate of [false, true]) {
+    const group = node("optgroup");
+    group.label = alternate ? "Alternate lines" : "Main lines";
+    alternatives.forEach((q, i) => {
+      if (!!q.alternate === alternate)
+        group.append(new Option(quoteLabel(q), String(i)));
+    });
+    if (group.children.length) select.append(group);
+  }
+  const preview = node("small", null, "muted");
+  const apply = action(
+    "Replace pick",
+    () => {
+      const q = alternatives[select.value];
+      if (!q || !liveBooks().includes(q) || legs[index] !== p) {
+        refreshBooks();
+        return;
+      }
+      // A replacement has a different threshold or side. Do not carry over historical counts.
+      legs[index] = bookedLeg(q);
+      renderLegs();
+      $("copyStatus").textContent = "Updated · " + quoteLabel(q);
+    },
+    "btn",
+  );
+  apply.disabled = true;
+  select.onchange = () => {
+    const q = alternatives[select.value];
+    apply.disabled = !q;
+    preview.textContent = q
+      ? quoteLabel(q) + " · " + new Date(q.updatedAt).toLocaleTimeString()
+      : "";
+  };
+  edit.append(select, preview, apply);
+  info.append(edit);
 }

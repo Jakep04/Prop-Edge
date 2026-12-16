@@ -2037,3 +2037,76 @@ a:focus-visible,
 .bookPick[hidden] {
   display: none;
 }
+.commonProps:not(:empty),
+#slipTools:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.commonProps button {
+  flex: 1;
+  background: #141417;
+  color: #d6d6dc;
+  border: 1px solid #38383c;
+  border-radius: 10px;
+  min-height: 42px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.commonProps [aria-pressed="true"] {
+  background: #ffcc66;
+  color: #121212;
+}
+#reviewPicks:not([hidden]) {
+  position: sticky;
+  top: 70px;
+  z-index: 8;
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  box-shadow: 0 5px 12px #0008;
+}
+#builderLab {
+  scroll-margin-top: 126px;
+}
+#slipTools button {
+  flex: 1;
+  padding: 9px 6px;
+  font-size: 13px;
+}
+#slipTools small {
+  width: 100%;
+  font-size: 12px;
+}
+#parlay .layout details.editPick {
+  padding: 0;
+  margin: 0;
+}
+.editPick summary,
+.pickLink {
+  display: block;
+  padding: 12px 0;
+  cursor: pointer;
+  color: var(--lime);
+  font-size: 13px;
+  font-weight: 650;
+}
+.editPick summary {
+  display: list-item;
+}
+.editPick .search {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.editPick .btn {
+  margin-top: 8px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.leginfo {
+  min-width: 0;
+  flex: 1;
+}
