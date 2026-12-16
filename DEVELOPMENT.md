@@ -140,3 +140,5 @@ Each quote expires 15 minutes after the market timestamp or at kickoff, whicheve
 - [ ] Blocked — on a physical iPhone in a supported location with FanDuel installed, compare every leg of a multi-game slip against the opened slip. Separately verify same-game eligibility, stale quotes, missing markets, changed prices and thresholds, and duplicate rejection. No wagers. Only expose Make Parlay after the exact end-to-end flow passes. Native FanDuel share URL issuance is unverified.
 
 Local Chromium and iPhone 13 WebKit results with retries disabled were 62/62 in the full run, 6/6 focused slip checks including the additional ambiguous-link round trip, and 4/4 offline parlay serialization checks across the two projects. The tests use isolated fixtures and never open FanDuel.
+
+Follow-up verification passed 16/16 targeted cases with retries off across desktop Chromium and mobile WebKit. Price-only changes and unavailable thresholds now show distinct warnings. A withdrawn line hides the individual link, preserves the original leg and never silently switches to an alternate. Withdrawal after a link has been shared can still invalidate that link at the operator.

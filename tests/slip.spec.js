@@ -86,7 +86,14 @@ test("review two picks, edit an alternate and block stale or changed destination
     refreshBooks();
   });
   await expect(slip.locator("a")).toHaveCount(0);
-  await expect(slip).toContainText("Line or price changed");
+  await expect(slip).toContainText("Price changed · review");
+  await page.evaluate(() => {
+    bookEvent.offers[0].line = 215;
+    refreshBooks();
+  });
+  await expect(slip).toContainText("Line unavailable · review alternatives");
+  await expect(slip.locator("a")).toHaveCount(0);
+  await expect(slip.locator(".leg")).toHaveCount(2);
   const edit = slip.locator(".editPick").first();
   await edit.locator("summary").click();
   await edit.locator("select").selectOption("1");

@@ -156,7 +156,7 @@ test("research to three lines, exact prices and reviewable slip", async ({
     bookEvent.offers.find((q) => q.book === "Fixture E").price = 190;
     refreshBooks();
   });
-  await expect(page.locator("#legs")).toContainText("Line or price changed");
+  await expect(page.locator("#legs")).toContainText("Price changed · review");
   await expect(page.locator("#legs")).toContainText("+170");
   await page.evaluate(() => {
     bookEvent.offers = bookEvent.offers.filter((q) => q.book !== "Fixture E");

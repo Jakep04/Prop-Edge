@@ -385,11 +385,16 @@ function legStatus(p) {
   if (!p.book) return "No verified sportsbook offer";
   if (!(Date.parse(p.expiresAt) > Date.now())) return "Stale · check book";
   const offers = liveBooks().filter(
-    (q) => legMatch(p, q) && q.book === p.book && q.side === p.side,
+    (q) =>
+      legMatch(p, q) &&
+      q.book === p.book &&
+      (!p.bookId || p.bookId === q.bookId) &&
+      q.side === p.side,
   );
   if (offers.some((q) => samePick(p, q))) return "";
+  if (offers.some((q) => q.line === p.line)) return "Price changed · review";
   return offers.length
-    ? "Line or price changed · review"
+    ? "Line unavailable · review alternatives"
     : "Offer unavailable · check book";
 }
 
