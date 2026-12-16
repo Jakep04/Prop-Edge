@@ -12,7 +12,17 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Install browser dependencies and browsers
+        run: |
+          # The Microsoft package feed is unrelated to Playwright's Ubuntu dependencies.
+          # Disable only that feed on this ephemeral runner if present.
+          for file in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            [ -f "$file" ] || continue
+            if grep -q 'packages.microsoft.com/ubuntu/24.04/prod' "$file" && ! grep -E 'https?://' "$file" | grep -qv 'packages.microsoft.com/ubuntu/24.04/prod'; then
+              sudo mv "$file" "$file.disabled"
+            fi
+          done
+          npx playwright install --with-deps chromium webkit
       - run: npx playwright test
       - uses: actions/upload-artifact@v4
         if: failure()
