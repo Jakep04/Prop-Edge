@@ -73,11 +73,6 @@ async function updatePulse() {
   const target = $("pulse");
   target.replaceChildren();
   const nfl = league === "NFL";
-  $("subject").textContent = nfl ? "Jalen Hurts" : "Stephen Curry";
-  $("author").textContent = nfl
-    ? "Charles Casner · 2025"
-    : "Clément Bardot · 2024";
-
   const index = await localJSON(nfl ? "nfl/profiles/index" : "nba/index").catch(
     () => null,
   );
