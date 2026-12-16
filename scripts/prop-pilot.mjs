@@ -180,7 +180,12 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
     offers,
   };
 }
-export async function pilot(key, request = fetch, checkLinks = false) {
+export async function pilot(
+  key,
+  request = fetch,
+  checkLinks = false,
+  secondGame = false,
+) {
   if (!key) throw Error("Missing key");
   const read = (k) => JSON.parse(readFileSync("data/nfl/" + k + ".json"));
   const { fixtures } = read("context"),
@@ -224,14 +229,13 @@ export async function pilot(key, request = fetch, checkLinks = false) {
     console.log("Quota reserve reached or unknown");
     return;
   }
-  const event = body
+  const upcoming = body
     .filter(
       (e) =>
         matchup(e, fixtures, now) && Date.parse(e.commence_time) > now + 900000,
     )
-    .sort(
-      (a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time),
-    )[0];
+    .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time));
+  const [event, next] = upcoming;
   if (!event) {
     console.log("No matching upcoming game");
     return;
@@ -285,6 +289,34 @@ export async function pilot(key, request = fetch, checkLinks = false) {
     "event fallbacks",
     fd.filter((q) => q.links?.game).length,
   );
+  // Keep the existing moneyline reserve. Only the optional second game
+  // requests two additional FanDuel markets, once per published snapshot.
+  if (
+    secondGame &&
+    next &&
+    next.id !== event.id &&
+    result.remaining >= days * 12 + 2
+  ) {
+    try {
+      const extra = await get("/" + next.id + "/odds", {
+        bookmakers: "fanduel",
+        markets: "player_pass_yds,player_pass_yds_alternate",
+        includeLinks: "true",
+        includeSids: "true",
+        oddsFormat: "american",
+      });
+      const other = normalizeEvent(
+        next,
+        extra.body,
+        fixtures,
+        roster,
+        Date.now(),
+      );
+      if (other.offers.length) normalized.additional = [other];
+    } catch {
+      console.log("Second matchup unavailable");
+    }
+  }
   return normalized;
 }
 // Render a single app-specific control. Never persist provider JSON or request URLs.
@@ -367,10 +399,12 @@ if (
       if (e.code !== "ENOENT") throw e;
     }
   }
-  pilot(key, fetch, process.argv.includes("--check-links"))
+  pilot(key, fetch, process.argv.includes("--check-links"), publish)
     .then((event) => {
       if (!event) return;
-      const html = renderCard(event);
+      const html = [event, ...(event.additional || [])]
+        .map(renderCard)
+        .join("\n");
       if (html.includes(key)) throw Error();
       if (publish)
         writeFileSync(

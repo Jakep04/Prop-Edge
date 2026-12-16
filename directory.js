@@ -547,12 +547,13 @@ function drawDirectory(more = false) {
         }
         d.lastTeam = p.last_recorded_team;
         if (league === "NFL") {
-          const event = await loadBooks();
-          if (
-            event &&
-            event.offers.some((q) => q.player === p.id && q.team === d.lastTeam)
-          )
-            d.propEvent = event;
+          const events = bookEvents(await loadBooks());
+          const event = events.find(
+            (e) =>
+              (!origin?.quote || origin.quote.event === e.id) &&
+              e.offers.some((q) => q.player === p.id && q.team === d.lastTeam),
+          );
+          if (event) d.propEvent = event;
         }
         d.priorOnly = !d.games.some((g) => g.date >= index.season + "-08-01");
         if (token !== request) return;

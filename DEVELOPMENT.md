@@ -146,3 +146,11 @@ Follow-up verification passed 16/16 targeted cases with retries off across deskt
 ### Section 3 · builder to chart
 - [x] Open the selected book, side, price and main or alternate threshold directly from a builder row or current slip. Preserve the pick until the user explicitly replaces it. Restore the originating list and offer filters on Back.
 - [x] Eight focused cases passed in Chromium and iPhone WebKit emulation, including the 320 px round trip. Added refresh restoration coverage to the subsequent 70-case run. Full checks pending at handoff. No live requests or physical device test.
+
+## Section 3 · experimental Make Parlay
+
+- [x] Tester reported both two-leg prototype links worked. Keep the integration experimental pending end-to-end confirmation from the builder.
+- [x] Build one ordered FanDuel URL only after refreshing the published snapshot. Check every leg again on open, copy or share. Keep generated URLs out of saved slips.
+- [x] Support an optional second NFL event for FanDuel main and alternate passing yards. Publication costs up to two extra free credits per eligible refresh while preserving the existing moneyline reserve. No extra schedule. The 15-minute freshness limit means long periods without eligible lines.
+- [ ] From the integrated builder on a physical iPhone, start with an empty FanDuel slip. Test same-game, multi-game, larger slips, copy and share. Compare every event, player, market, side and line exactly once. Check changed and removed lines. Stop before wagering. Any partial transfer fails acceptance.
+- [x] Local Chromium and iPhone 13 WebKit emulation with retries off. Existing suite passed 69/70 initially. The timed-out 1280px WebKit prop case passed alone. The new 320px handoff suite passed 4/4 in a single-worker rerun after reducing fixture downloads. Earlier concurrent runs hit two WebKit timeouts. Clipboard and share are mocked. No wager or external sportsbook request in these tests.
