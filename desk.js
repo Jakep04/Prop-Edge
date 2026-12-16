@@ -102,7 +102,7 @@ async function openRef(ref) {
       drawDirectory();
       const link = [...results.children].find((b) => b.dataset.id === ref.id);
       if (link) {
-        if (ref.market) link.dataset.compare = ref.market;
+        if (ref.origin) link.chartOrigin = ref.origin;
         link.click();
         return;
       }

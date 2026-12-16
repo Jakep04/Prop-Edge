@@ -473,6 +473,8 @@ function drawDirectory(more = false) {
     decoratePlayer(b, p.id, p.name);
     b.onclick = async () => {
       const token = ++request;
+      const origin = b.chartOrigin;
+      delete b.chartOrigin;
       b.disabled = true;
       try {
         let d = {
@@ -554,7 +556,7 @@ function drawDirectory(more = false) {
         }
         d.priorOnly = !d.games.some((g) => g.date >= index.season + "-08-01");
         if (token !== request) return;
-        lastPlayer = { button: b, scroll: window.scrollY };
+        lastPlayer = origin || { button: b, scroll: window.scrollY };
         showProfile({
           name: p.name,
           team: teamNames[p.last_recorded_team] || p.last_recorded_team,
@@ -574,15 +576,40 @@ function drawDirectory(more = false) {
         $("profileBack").textContent =
           "← " + (teamNames[team] || team || "Players");
         emptyListing(p, league, d);
-        if (b.dataset.compare) {
+        if (origin) {
+          $("profileBack").textContent =
+            origin.page === "parlay" ? "← Parlay" : "← Compare lines";
+          const q = origin.quote;
+          const match = currentOffers(d).find((candidate) =>
+            samePick(origin.pick, candidate),
+          );
           const row = [
             ...document.querySelectorAll("#profile .marketRow"),
-          ].find((r) => r.dataset.market === b.dataset.compare);
-          delete b.dataset.compare;
-          if (row) {
+          ].find((r) => r.dataset.market === q.market);
+          if (row && match) {
+            row.referenceOffer = match;
             row.click();
+            if (origin.page === "parlay") {
+              const back = action(
+                "← Back to parlay",
+                () => $("profileBack").click(),
+                "jump returnToBuilder",
+              );
+              document.querySelector(".marketDetail")?.prepend(back);
+            }
             const books = document.querySelector(".marketDetail details");
-            if (books && books.querySelector("select")) books.open = true;
+            if (origin.compare && books?.querySelector("select"))
+              books.open = true;
+          } else {
+            const warning = node(
+              "p",
+              match
+                ? "No recorded history for this pick."
+                : "Selected offer changed or expired. Return to choose another.",
+              "accent",
+            );
+            warning.setAttribute("role", "status");
+            $("profileBody").prepend(warning);
           }
         }
         rememberPlayer(p, league);
@@ -611,6 +638,25 @@ $("playerSearch").addEventListener("input", () => {
   drawDirectory();
 });
 $("profileBack").onclick = () => {
+  if (lastPlayer?.quote) {
+    const origin = lastPlayer;
+    lastPlayer = null;
+    switchTab(origin.page);
+    if (origin.page === "parlay") $("builderLab").open = origin.builderOpen;
+    const target = origin.button.isConnected
+      ? origin.button
+      : [...$(origin.page).querySelectorAll(".legChart,.bookChart")].find(
+          (b) =>
+            b.pick
+              ? b.pick === origin.button.pick
+              : b.offer && samePick(origin.pick, b.offer),
+        );
+    if (target) {
+      window.scrollBy(0, target.getBoundingClientRect().top - origin.top);
+      target.focus({ preventScroll: true });
+    } else window.scrollTo(0, origin.scroll);
+    return;
+  }
   switchTab("research");
   if (lastPlayer?.button.isConnected) {
     window.scrollTo(0, lastPlayer.scroll);

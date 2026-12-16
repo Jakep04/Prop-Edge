@@ -109,7 +109,7 @@ function refreshBooks() {
   clearTimeout(expiryWatch);
   const offers = liveBooks();
   for (const panel of document.querySelectorAll(".bookLab"))
-    drawBooks(panel, offers);
+    drawBooks(panel, offers, true);
   if (offers.length)
     expiryWatch = setTimeout(
       refreshBooks,
@@ -152,11 +152,17 @@ function setupLab(panel) {
   };
   drawBooks(panel, liveBooks());
 }
-function drawBooks(panel, offers) {
+function drawBooks(panel, offers, restoring = false) {
   const filters = panel.querySelector(".bookFilters");
   if (!filters) return;
   const [input, game, team, book, market] = filters.children;
   const list = panel.querySelector(".bookRows");
+  const expanded = new Map();
+  if (restoring) {
+    for (const group of list.children) {
+      if (group.open && group.view) expanded.set(group.offerKey, group.view());
+    }
+  }
   list.replaceChildren();
   const quick = panel.querySelector(".commonProps");
   quick.replaceChildren();
@@ -223,9 +229,12 @@ function drawBooks(panel, offers) {
         first.team +
         " · " +
         marketLabel(first.market);
+    const count = new Set(qs.map((q) => q.book)).size;
     const group = disclosure(
-      title + " · " + new Set(qs.map((q) => q.book)).size + " books",
+      title + " · " + count + (count === 1 ? " book" : " books"),
     );
+    group.offerKey = JSON.stringify([first.event, first.player, first.market]);
+    const previous = expanded.get(group.offerKey);
     group.ontoggle = () => {
       if (!group.open || group.children.length > 1) return;
       const distinct = new Set(qs.map((q) => q.line));
@@ -238,17 +247,66 @@ function drawBooks(panel, offers) {
         );
       const link = action(
         "Chart & compare",
-        () =>
-          openRef({
-            league: "NFL",
-            kind: "player",
-            id: first.player,
-            market: first.market,
-          }),
+        () => {
+          const reference = qs.find(
+            (q) =>
+              (!side || q.side === side) &&
+              (alt.hidden ||
+                !alt.open ||
+                !threshold ||
+                (q.alternate && q.line === Number(threshold))),
+          );
+          if (reference) openOfferChart(reference, link, true);
+        },
         "jump",
       );
       group.append(link);
       const alt = disclosure("Alternate lines");
+      const sideFilter = node("div", null, "commonProps offerSides");
+      const sides = new Set(qs.map((q) => q.side));
+      let side =
+          sides.size > 1 && sides.has(previous?.side) ? previous.side : "",
+        threshold = "";
+      group.view = () => ({ side, threshold, alternates: alt.open });
+      function filterRows() {
+        for (const row of group.querySelectorAll(".bookPick")) {
+          const quote = row.querySelector(".bookToggle").quote;
+          row.hidden = !!(
+            (side && side !== quote.side) ||
+            (quote.alternate && threshold && quote.line !== Number(threshold))
+          );
+        }
+        for (const b of sideFilter.children)
+          b.setAttribute("aria-pressed", String(b.value === side));
+        alt.hidden = !qs.some((q) => q.alternate && (!side || q.side === side));
+        if (
+          alt.open &&
+          !alt.hidden &&
+          !alt.querySelector(".bookPick:not([hidden])")
+        ) {
+          alt.append(noLine);
+          link.disabled = true;
+        } else {
+          noLine.remove();
+          link.disabled = false;
+        }
+      }
+      alt.ontoggle = filterRows;
+      const noLine = node(
+        "small",
+        "No matching alternate. Choose another threshold.",
+      );
+      if (panel.id === "builderLab" && sides.size > 1) {
+        for (const value of ["", "Over", "Under"]) {
+          const b = action(value || "Both", () => {
+            side = value;
+            filterRows();
+          });
+          b.value = value;
+          sideFilter.append(b);
+        }
+        group.append(sideFilter);
+      }
       const thresholds = [
         ...new Set(qs.filter((q) => q.alternate).map((q) => q.line)),
       ].sort((a, b) => a - b);
@@ -259,11 +317,15 @@ function drawBooks(panel, offers) {
           new Option("All alternate lines", ""),
           ...thresholds.map((n) => new Option(String(n), String(n))),
         );
+        if (
+          previous?.threshold &&
+          thresholds.includes(Number(previous.threshold))
+        ) {
+          choose.value = threshold = previous.threshold;
+        }
         choose.onchange = () => {
-          for (const row of alt.querySelectorAll(".bookPick"))
-            row.hidden =
-              !!choose.value &&
-              row.querySelector("button").quote.line !== Number(choose.value);
+          threshold = choose.value;
+          filterRows();
         };
         alt.append(choose);
       }
@@ -284,16 +346,56 @@ function drawBooks(panel, offers) {
           (bestPrice(q, qs) ? "Best price · " : "") +
             new Date(q.updatedAt).toLocaleTimeString(),
         );
-        const info = node("div");
-        info.append(name, time);
+        const info = action(
+          "",
+          () => openOfferChart(q, info, false),
+          "bookChart",
+        );
+        info.offer = q;
+        info.setAttribute(
+          "aria-label",
+          "Chart " +
+            q.playerName +
+            " " +
+            marketLabel(q.market) +
+            " " +
+            quoteLabel(q),
+        );
+        info.append(name, time, node("span", "Chart ›"));
         row.append(info, add);
         (q.alternate ? alt : group).append(row);
       }
-      if (alt.children.length > 1) group.append(alt);
+      if (alt.children.length > 1) {
+        group.append(alt);
+        alt.open = !!previous?.alternates;
+      }
+      filterRows();
       updateBookButtons();
     };
     list.append(group);
+    if (previous) {
+      group.open = true;
+      group.ontoggle();
+    }
   }
+}
+function openOfferChart(quote, button, compare) {
+  if (!liveBooks().includes(quote)) {
+    refreshBooks();
+    return;
+  }
+  const page = button.closest("#parlay") ? "parlay" : "research";
+  const origin = {
+    page,
+    button,
+    scroll: window.scrollY,
+    top: button.getBoundingClientRect().top,
+    quote,
+    pick: bookedLeg(quote),
+    compare,
+    builderOpen: $("builderLab").open,
+  };
+  openRef({ league: "NFL", kind: "player", id: quote.player, origin });
 }
 function eventLabel(event) {
   return event.away + " @ " + event.home + " · " + event.date;
@@ -423,6 +525,17 @@ function reviewActions(info, p, index) {
       }
     };
     info.append(link);
+  }
+  const exact = liveBooks().find((q) => samePick(p, q));
+  if (exact && !legStatus(p)) {
+    const chart = action(
+      "View chart",
+      () => openOfferChart(exact, chart, false),
+      "jump legChart",
+    );
+    chart.setAttribute("aria-label", "View chart for " + p.name);
+    chart.pick = p;
+    info.append(chart);
   }
   const alternatives = liveBooks().filter(
     (q) => legMatch(p, q) && (!samePick(p, q) || legStatus(p)),

@@ -300,7 +300,8 @@ function renderMarkets(profile, root) {
     row.setAttribute("aria-expanded", "true");
     const detail = node("div", null, "marketDetail");
     row.after(detail);
-    marketDetail(d, key, logs, offers, detail, paint);
+    marketDetail(d, key, logs, offers, detail, paint, row.referenceOffer);
+    delete row.referenceOffer;
     row.scrollIntoView({ block: "start" });
   }
   for (const key of featuredKeys)
@@ -319,7 +320,7 @@ function quoteLabel(q) {
     ")"
   );
 }
-function marketDetail(d, key, logs, offers, detail, paint) {
+function marketDetail(d, key, logs, offers, detail, paint, reference) {
   const controls = node("div", null, "ranges");
   const metrics = node("div");
   const cutoff = d.context?.fixtures?.[0]?.[0] || d.season + "-08-01";
@@ -360,6 +361,7 @@ function marketDetail(d, key, logs, offers, detail, paint) {
     }
     if (d.propEvent.away)
       books.append(node("small", eventLabel(d.propEvent) + " · The Odds API"));
+    if (reference) selectors[0].value = String(offers.indexOf(reference));
     detail.append(books);
   }
   windows.forEach(([label], i) => {
@@ -439,6 +441,24 @@ function marketDetail(d, key, logs, offers, detail, paint) {
         ),
         node("small", "Updated " + new Date(q.updatedAt).toLocaleString()),
       );
+      if (q !== ref) {
+        const use = action(
+          "Use this line",
+          () => {
+            const source = selectors.find((s) => offers[s.value] === q);
+            const prior = selectors[0].value;
+            selectors[0].value = source.value;
+            source.value = prior;
+            draw();
+          },
+          "jump useOffer",
+        );
+        use.setAttribute(
+          "aria-label",
+          "Use " + quoteLabel(q) + " as reference",
+        );
+        label.append(use);
+      }
       metrics.append(label);
     }
     for (const other of others) {

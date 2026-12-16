@@ -142,3 +142,7 @@ Each quote expires 15 minutes after the market timestamp or at kickoff, whicheve
 Local Chromium and iPhone 13 WebKit results with retries disabled were 62/62 in the full run, 6/6 focused slip checks including the additional ambiguous-link round trip, and 4/4 offline parlay serialization checks across the two projects. The tests use isolated fixtures and never open FanDuel.
 
 Follow-up verification passed 16/16 targeted cases with retries off across desktop Chromium and mobile WebKit. Price-only changes and unavailable thresholds now show distinct warnings. A withdrawn line hides the individual link, preserves the original leg and never silently switches to an alternate. Withdrawal after a link has been shared can still invalidate that link at the operator.
+
+### Section 3 · builder to chart
+- [x] Open the selected book, side, price and main or alternate threshold directly from a builder row or current slip. Preserve the pick until the user explicitly replaces it. Restore the originating list and offer filters on Back.
+- [x] Eight focused cases passed in Chromium and iPhone WebKit emulation, including the 320 px round trip. Added refresh restoration coverage to the subsequent 70-case run. Full checks pending at handoff. No live requests or physical device test.

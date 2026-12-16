@@ -86,9 +86,7 @@ test("quota reserve stops before the credit-consuming request", async () => {
   });
   expect(count).toBe(1);
 });
-test("research to three lines, exact prices and reviewable slip", async ({
-  page,
-}) => {
+async function mockCard(page) {
   const { normalizeEvent, renderCard } =
     await import("../scripts/prop-pilot.mjs");
   const { event, data, fixtures, roster, now } = fixture();
@@ -110,6 +108,11 @@ test("research to three lines, exact prices and reviewable slip", async ({
     );
     await r.fulfill({ json: c });
   });
+}
+test("research to three lines, exact prices and reviewable slip", async ({
+  page,
+}) => {
+  await mockCard(page);
   await page.setViewportSize({ width: 320, height: 600 });
   await page.goto("/");
   await page.getByRole("button", { name: "Explore players" }).click();
@@ -165,4 +168,63 @@ test("research to three lines, exact prices and reviewable slip", async ({
   await expect(page.locator("#legs")).toContainText("unavailable");
   await page.locator("#legs .remove").click();
   await expect(page.locator("#slipSize")).toHaveText("0");
+});
+test("builder preserves alternate, filters and exact slip when visiting a chart", async ({
+  page,
+}) => {
+  await mockCard(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await page.locator(".slip").click();
+  const lab = page.locator("#builderLab");
+  await lab.locator("input").fill("Allen");
+  await lab.getByLabel("Team", { exact: true }).selectOption("BUF");
+  await lab.locator(".bookRows summary").first().click();
+  await lab.getByRole("button", { name: "Under", exact: true }).click();
+  await expect(lab.locator(".bookChart:visible")).toHaveCount(1);
+  await expect(lab.locator(".bookChart:visible")).toContainText("Fixture C");
+  await lab.getByRole("button", { name: "Over", exact: true }).click();
+  await lab.getByText("Alternate lines", { exact: true }).click();
+  const price = lab.locator(".bookChart").filter({ hasText: "Fixture E" });
+  await price.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const top = await price.evaluate((el) => el.getBoundingClientRect().top);
+  await price.click();
+  const detail = page.locator(".marketDetail");
+  await expect(detail.locator(".gradeLine").first()).toContainText(
+    "Fixture E · Over 230 (+170)",
+  );
+  await detail.locator(".pickButtons button").click();
+  await page.evaluate(() => refreshBooks());
+  await detail.locator(".returnToBuilder").click();
+  await expect(page.locator("#parlay.active")).toBeVisible();
+  await expect(price).toBeFocused();
+  await expect(price).toBeVisible();
+  expect(
+    Math.abs(
+      (await price.evaluate((el) => el.getBoundingClientRect().top)) - top,
+    ),
+  ).toBeLessThan(4);
+  await expect(lab.locator("input")).toHaveValue("Allen");
+  await expect(lab.getByLabel("Team", { exact: true })).toHaveValue("BUF");
+  await expect(
+    lab.locator(".bookChart:visible").filter({ hasText: "Fixture C" }),
+  ).toHaveCount(0);
+  await page.locator("#reviewPicks").click();
+  await page.locator("#legs .legChart").click();
+  await expect(detail.locator(".gradeLine").first()).toContainText("Fixture E");
+  await detail.locator("summary").first().click();
+  await page.getByLabel("Compare with").selectOption("0");
+  await detail.locator(".useOffer").click();
+  await expect(detail.locator(".gradeLine").first()).toContainText("Fixture A");
+  await expect(detail.locator(".gradeLine").last()).toContainText("Fixture E");
+  await expect(detail.locator(".pickButtons button")).toContainText(
+    "Replace Over 210",
+  );
+  await page.locator("#profileBack").click();
+  await expect(lab).not.toHaveAttribute("open", "");
+  await expect(page.locator("#legs")).toContainText("Fixture E");
+  await expect(page.locator("#legs")).toContainText("Over 230");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
 });
