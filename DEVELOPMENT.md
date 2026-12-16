@@ -74,3 +74,10 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Review 30 face crops and their attribution, display years on profiles and keep unfeatured profiles photo-free.
 - [x] Check the phone layout and test switching from a dated portrait to a profile without photography.
 - [ ] Replace helmet views of Josh Allen and Christian McCaffrey and the 2022 Giannis Antetokounmpo portrait when clearer recent photos with verified reuse rights become available.
+
+## Compact research and bug checks
+- [x] Use one league selector. Clear the previous league’s search and keep the directory open when switching sports.
+- [x] Lead with averages and hit-rate tables. Expand bios, distributions, attribution and model details on demand.
+- [x] Default completed schedules to the last game. Handle missing defense and NBA inputs without treating missing values as zero. Clear old manual results on edits.
+- [x] Checked all five profile tabs in both sports at 320, 390, 768 and 1400 px. No horizontal overflow observed.
+- [x] Local Playwright runs passed 30 desktop and iPhone cases plus two additional missing-rebound checks. The latter block service workers to ensure the test intercepts the box score.

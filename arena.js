@@ -188,9 +188,8 @@ function plotHistory(d, k, out, line) {
   label.textContent =
     "Last " +
     v.length +
-    " records · oldest first · " +
-    valid.length +
-    " available";
+    " · oldest first" +
+    (valid.length < v.length ? " · " + valid.length + " recorded" : "");
   for (const [i, g] of sample.entries()) {
     const b = document.createElement("button"),
       value = v[i];
@@ -222,7 +221,14 @@ new MutationObserver(() => ($("slipSize").textContent = legs.length)).observe(
 );
 document.querySelectorAll(".tab").forEach((t) =>
   t.addEventListener("click", () => {
-    switchTab("home");
+    for (const tab of document.querySelectorAll(".tab"))
+      tab.setAttribute("aria-pressed", String(tab === t));
+    if (directory?.league !== sport) {
+      $("playerSearch").value = "";
+      research();
+    }
+    if ($("research").classList.contains("active")) openDirectory(sport);
+    else switchTab("home");
     updatePulse();
   }),
 );
@@ -263,12 +269,13 @@ function attachBio(p, league, d) {
     list.append(box);
   }
   const panel = $("bioPanel");
-  panel.replaceChildren(list);
+  panel.replaceChildren(
+    d.games.length && facts.length ? disclosure("Player bio", list) : list,
+  );
   if (!d.games.length) {
     $("profileTabs").replaceChildren();
     const msg = document.createElement("p");
-    msg.textContent =
-      "No verified regular-season game records available for this player.";
+    msg.textContent = "No verified regular-season games.";
     msg.className = "panel";
     const credit = document.createElement("small");
     credit.textContent =

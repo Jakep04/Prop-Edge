@@ -13,8 +13,12 @@ test('navigation, player profile and manual projection',async({page})=>{
  await page.locator('#line').fill('15');
  await page.locator('#calculate').click();
  await expect(page.locator('#result')).toContainText('20.00');
+ await page.locator('#line').fill('17');
+ await expect(page.locator('#result')).toBeEmpty();
+ await expect(page.locator('#save')).toBeDisabled();
+ await page.locator('#calculate').click();
  await page.locator('#save').click();
- await expect(page.locator('#legCount')).toHaveText('1 LEGS');
+ await expect(page.locator('#legCount')).toHaveText('1 LEG');
  await page.locator('[data-remove="0"]').click();
  await expect(page.locator('#legCount')).toHaveText('0 LEGS');
  expect(errors).toEqual([]);

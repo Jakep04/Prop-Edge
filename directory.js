@@ -35,9 +35,7 @@ async function openDirectory(league) {
     )
       throw Error();
     let source = nba
-      ? "Box score listings through " +
-        index.asof +
-        " · last team, not current roster"
+      ? "Through " + index.asof + " · last listed team"
       : "Recorded games only";
     if (!nba) {
       try {
@@ -49,10 +47,7 @@ async function openDirectory(league) {
           if (p.id && byId.has(p.id)) Object.assign(byId.get(p.id), p);
           else index.players.push({ ...p, records: 0 });
         }
-        source =
-          "NFL " +
-          index.season +
-          " · last roster status by week · ACT active, DEV practice, RES reserve, CUT released";
+        source = "NFL " + index.season + " · last listed team";
       } catch {
         source += " · roster unavailable";
       }
@@ -71,8 +66,8 @@ async function openDirectory(league) {
     }
     $("recentFilter").hidden = !nba && !index.week;
     $("recentLabel").textContent = nba
-      ? "Latest team box-score listings · includes DNP"
-      : "Active in both nflverse roster files · week " + index.week;
+      ? "Latest listing (incl. DNP)"
+      : "Active · week " + index.week;
 
     for (const team of [
       ...new Set(index.players.map((p) => p.last_recorded_team)),
@@ -103,15 +98,16 @@ function drawDirectory(more = false) {
   if (!more) results.replaceChildren();
   $("morePlayers").hidden = matches.length <= limit;
   $("nflStatus").textContent =
-    league +
-    " · " +
     matches.length +
-    " matches · showing " +
-    Math.min(matches.length, limit) +
-    " of " +
-    index.players.length +
-    " profiles · " +
+    (matches.length === 1 ? " match" : " matches") +
+    " · " +
     source;
+  $("morePlayers").textContent =
+    "Show more (" +
+    Math.min(limit, matches.length) +
+    "/" +
+    matches.length +
+    ")";
   for (const p of matches.slice(start, limit)) {
     const b = document.createElement("button");
     b.className = "playerLink";
@@ -128,19 +124,19 @@ function drawDirectory(more = false) {
       .map((x) => x[0])
       .slice(0, 2)
       .join("");
-    b.textContent =
-      [
-        p.name,
-        p.last_recorded_team,
-        details,
-        p.records === 0
-          ? p.previous
-            ? "Prior season only"
-            : "Listing only"
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" · ") + " ›";
+    const label = document.createElement("span"),
+      name = document.createElement("strong"),
+      meta = document.createElement("small");
+    name.textContent = p.name;
+    meta.textContent = [
+      p.last_recorded_team,
+      p.position,
+      p.records === 0 ? (p.previous ? "Prior season" : "Listing only") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    label.append(name, meta);
+    b.append(label);
     decoratePlayer(b, p.id, p.name);
     b.onclick = async () => {
       const token = ++request;
@@ -168,14 +164,21 @@ function drawDirectory(more = false) {
                 field_goal_attempts: fga,
                 free_throw_attempts: fta,
               } = stats;
-              stats.points_rebounds_assists = points + rebounds + assists;
-              stats.points_assists = points + assists;
-              stats.points_rebounds = points + rebounds;
-              stats.steals_blocks = stats.steals + stats.blocks;
-              if (fga)
+              const sum = (...parts) =>
+                parts.every(Number.isFinite)
+                  ? parts.reduce((a, b) => a + b, 0)
+                  : null;
+              stats.points_rebounds_assists = sum(points, rebounds, assists);
+              stats.points_assists = sum(points, assists);
+              stats.points_rebounds = sum(points, rebounds);
+              stats.steals_blocks = sum(stats.steals, stats.blocks);
+              if (
+                fga > 0 &&
+                [fga, stats.field_goals, stats.threes].every(Number.isFinite)
+              )
                 stats.effective_fg_pct =
                   (100 * (stats.field_goals + 0.5 * stats.threes)) / fga;
-              if (fga || fta)
+              if ((fga || fta) && [points, fga, fta].every(Number.isFinite))
                 stats.true_shooting_pct =
                   (100 * points) / (2 * (fga + 0.44 * fta));
               return {
@@ -229,8 +232,7 @@ function drawDirectory(more = false) {
         attachBio(p, league, d);
         decoratePlayer($("profileHero"), p.id, p.name);
       } catch {
-        if (token === request)
-          b.textContent = p.name + " · Profile unavailable. Reload directory.";
+        if (token === request) meta.textContent = "Unavailable · tap to retry";
       } finally {
         b.disabled = false;
       }
@@ -238,8 +240,6 @@ function drawDirectory(more = false) {
     results.append(b);
   }
 }
-$("nflLoad").onclick = () => openDirectory("NFL");
-$("nbaLoad").onclick = () => openDirectory("NBA");
 $("morePlayers").onclick = () => drawDirectory(true);
 $("recentOnly").onchange = () => drawDirectory();
 teamFilter.onchange = () => drawDirectory();

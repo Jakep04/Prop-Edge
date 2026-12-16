@@ -755,21 +755,6 @@ body[data-league="NBA"] .arenaPhoto {
   font: 600 38px/1 Teko;
   margin: 12px 0 4px;
 }
-.windows span {
-  font-size: 12px;
-  color: #c3c5ce;
-}
-.rates {
-  margin-top: 12px;
-  height: 7px;
-  border-radius: 9px;
-  background: linear-gradient(
-    90deg,
-    var(--lime) var(--over),
-    #8791a6 var(--over) var(--under),
-    white var(--under)
-  );
-}
 .bioFacts {
   display: flex;
   flex-wrap: wrap;
@@ -840,8 +825,8 @@ body[data-league="NFL"] .arenaPhoto {
 }
 @media (max-width: 680px) {
   .profileHero:has(.portrait) {
-    min-height: 200px;
-    padding: 14px;
+    min-height: 180px;
+    padding: 12px;
   }
   .profileHero:has(.portrait) .profileBio h1 {
     font-size: clamp(28px, 8.5vw, 44px);
@@ -852,5 +837,87 @@ body[data-league="NFL"] .arenaPhoto {
   .profileHero .portrait {
     width: 39%;
     max-width: 165px;
+  }
+}
+#nflResults button small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+#nflResults button strong {
+  font-size: 15px;
+}
+#nflResults button:after {
+  content: "›";
+  margin-left: auto;
+  color: var(--lime);
+}
+.moreStats {
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+  padding-bottom: 6px;
+}
+.moreStats summary {
+  cursor: pointer;
+  color: var(--lime);
+  padding: 12px 0;
+  font-weight: 600;
+}
+#profileBody {
+  padding-top: 8px;
+}
+#profileBody .panel {
+  padding: 12px;
+  font-size: 14px;
+  margin: 8px 0;
+}
+#profileBody small {
+  color: var(--muted);
+}
+.statTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(12px, 3.3vw, 15px);
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.statTable :is(td, th) {
+  text-align: right;
+  padding: 10px 3px;
+  border-bottom: 1px solid var(--line);
+}
+.statTable :is(td, th):first-child {
+  text-align: left;
+}
+.statTable th {
+  color: var(--lime);
+  font-size: 12px;
+}
+#profileBody .windows {
+  grid-template-columns: repeat(auto-fit, minmax(20%, 1fr));
+  gap: 5px;
+}
+#profileBody .windows article {
+  padding: 10px 2px;
+  text-align: center;
+  border-radius: 10px;
+}
+#profileBody .windows strong {
+  font-size: clamp(21px, 6vw, 34px);
+  margin: 5px 0 0;
+}
+#profileBody .windows small {
+  color: var(--lime);
+  font-size: 10px;
+}
+@media (max-width: 560px) {
+  #research > .panel {
+    padding: 12px;
+  }
+  .profileTabs button {
+    font-size: 12px;
+    white-space: nowrap;
   }
 }
