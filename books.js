@@ -3,16 +3,18 @@ let bookEvent,
   pendingBooks,
   nextFetch = 0,
   expiryWatch;
-async function loadBooks() {
-  if (!pendingBooks || Date.now() >= nextFetch) {
+async function loadBooks(force = false) {
+  if (force || !pendingBooks || Date.now() >= nextFetch) {
     nextFetch = Date.now() + 60000;
-    pendingBooks = readBooks()
+    const request = readBooks()
       .catch(() => null)
       .then((event) => {
+        if (pendingBooks !== request) return pendingBooks;
         bookEvent = event;
         refreshBooks();
         return event;
       });
+    pendingBooks = request;
   }
   return pendingBooks;
 }
@@ -22,10 +24,29 @@ async function readBooks() {
     signal: AbortSignal.timeout(4000),
   });
   if (!response.ok) return null;
-  const card = new DOMParser()
+  const cards = new DOMParser()
     .parseFromString(await response.text(), "text/html")
-    .querySelector("section[data-id]");
-  if (!card) return null;
+    .querySelectorAll("section[data-id]");
+  if (!cards.length) return null;
+  const [roster, context] = await Promise.all([
+    localJSON("nfl/roster"),
+    localJSON("nfl/context"),
+  ]);
+  const events = Array.from(cards, (card) =>
+    readBookCard(card, roster, context),
+  ).filter(Boolean);
+  if (!events.length || new Set(events.map((e) => e.id)).size !== events.length)
+    return null;
+  const [first, ...additional] = events;
+  return { ...first, additional };
+}
+function bookEvents(first = bookEvent) {
+  return first ? [first, ...(first.additional || [])] : [];
+}
+function quoteEvent(q) {
+  return bookEvents().find((e) => e.id === q.event);
+}
+function readBookCard(card, roster, context) {
   const { id, start: startsAt, away, home, date } = card.dataset;
   if (
     !/^[0-9a-f]{32}$/.test(id) ||
@@ -35,10 +56,6 @@ async function readBooks() {
     }) !== date
   )
     return null;
-  const [roster, context] = await Promise.all([
-    localJSON("nfl/roster"),
-    localJSON("nfl/context"),
-  ]);
   if (
     !context.fixtures.some(
       ([day, a, h]) => day === date && a === away && h === home,
@@ -93,6 +110,24 @@ async function readBooks() {
       expiresAt: q.expires,
     });
   }
+  // A single threshold can arrive through both main and alternate feeds.
+  // Suppress competing live IDs before currentOffers collapses duplicate rows.
+  const destinations = new Map();
+  for (const q of offers) {
+    if (
+      q.destination?.kind !== "selection" ||
+      !(Date.parse(q.expiresAt) > Date.now())
+    )
+      continue;
+    const key = JSON.stringify([q.player, q.market, q.line, q.side, q.bookId]);
+    const rows = destinations.get(key) || [];
+    rows.push(q);
+    destinations.set(key, rows);
+  }
+  for (const rows of destinations.values()) {
+    if (new Set(rows.map((q) => q.destination.url)).size > 1)
+      for (const q of rows) q.destination = null;
+  }
   const event = { id, startsAt, date, away, home, offers };
   event.offers = [...new Set(offers.map((q) => q.player))].flatMap((id) =>
     currentOffers({ id, propEvent: event }),
@@ -101,9 +136,13 @@ async function readBooks() {
 }
 function liveBooks() {
   const now = Date.now();
-  return Date.parse(bookEvent?.startsAt) > now
-    ? bookEvent.offers.filter((q) => Date.parse(q.expiresAt) > now)
-    : [];
+  return bookEvents().flatMap((e) =>
+    Date.parse(e.startsAt) > now
+      ? e.offers.filter(
+          (q) => q.event === e.id && Date.parse(q.expiresAt) > now,
+        )
+      : [],
+  );
 }
 function refreshBooks() {
   clearTimeout(expiryWatch);
@@ -116,7 +155,7 @@ function refreshBooks() {
       Math.max(
         1,
         Math.min(
-          Date.parse(bookEvent.startsAt),
+          ...offers.map((q) => Date.parse(quoteEvent(q).startsAt)),
           ...offers.map((q) => Date.parse(q.expiresAt)),
         ) -
           Date.now() +
@@ -180,8 +219,19 @@ function drawBooks(panel, offers, restoring = false) {
     el.replaceChildren(...choices);
     if ([...el.options].some((o) => o.value === before)) el.value = before;
   }
-  options(game, [eventLabel(bookEvent)]);
-  options(team, [bookEvent.away, bookEvent.home], "All teams");
+  const events = [...new Set(offers.map(quoteEvent))];
+  options(
+    game,
+    events.map(eventLabel),
+    events.length > 1 ? "All games" : undefined,
+  );
+  if (game.value)
+    offers = offers.filter((q) => eventLabel(quoteEvent(q)) === game.value);
+  options(
+    team,
+    offers.flatMap((q) => [quoteEvent(q).away, quoteEvent(q).home]),
+    "All teams",
+  );
   options(
     book,
     offers.map((q) => q.book),
@@ -216,7 +266,7 @@ function drawBooks(panel, offers, restoring = false) {
       !normalize(q.playerName).includes(normalize(input.value.trim()))
     )
       continue;
-    const key = q.player + ":" + q.market;
+    const key = q.event + ":" + q.player + ":" + q.market;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(q);
   }
@@ -226,7 +276,7 @@ function drawBooks(panel, offers, restoring = false) {
       title =
         first.playerName +
         " · " +
-        first.team +
+        (events.length > 1 ? eventLabel(quoteEvent(first)) : first.team) +
         " · " +
         marketLabel(first.market);
     const count = new Set(qs.map((q) => q.book)).size;
@@ -428,7 +478,7 @@ function bookedLeg(q) {
     book: q.book,
     bookId: q.bookId,
     event: q.event,
-    matchup: eventLabel(bookEvent),
+    matchup: eventLabel(quoteEvent(q)),
     price: q.price,
     expiresAt: q.expiresAt,
   };

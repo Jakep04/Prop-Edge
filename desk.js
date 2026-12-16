@@ -406,6 +406,7 @@ function renderLegs() {
   fillLegs($("legs"), legs, true);
   fillLegs($("miniLegs"), legs, true);
   persist("draft", legs);
+  resetHandoff();
   updateBookButtons();
   $("slipTools").hidden =
     $("copyPicks").hidden =
@@ -484,7 +485,9 @@ for (const panel of document.querySelectorAll(".bookLab")) setupLab(panel);
 $("reviewPicks").onclick = () => {
   $("builderLab").open = false;
   $("selectionHead").scrollIntoView({ block: "center" });
-  $("copyPicks").focus({ preventScroll: true });
+  ($("makeParlay").hidden ? $("copyPicks") : $("makeParlay")).focus({
+    preventScroll: true,
+  });
 };
 function pickText() {
   return legs
@@ -513,6 +516,96 @@ $("copyPicks").onclick = async () => {
     area.hidden = false;
     area.select();
     $("copyStatus").textContent = "Select and copy picks";
+  }
+};
+function currentHandoff() {
+  return legs.length >= 2 ? fanDuelParlay(legs, liveBooks()) : null;
+}
+let handoffExpiry;
+function resetHandoff() {
+  clearTimeout(handoffExpiry);
+  $("fdActions").hidden = true;
+  $("openFD").removeAttribute("href");
+  $("fdText").hidden = true;
+  $("fdText").value = "";
+  $("copyStatus").textContent = "";
+  const ready = currentHandoff();
+  if (ready) {
+    const expiry = Math.min(...legs.map((p) => Date.parse(p.expiresAt)));
+    handoffExpiry = setTimeout(
+      renderLegs,
+      Math.max(1, expiry - Date.now() + 1),
+    );
+  }
+  $("makeParlay").hidden = !ready;
+  $("parlayHint").textContent = ready
+    ? "FanDuel · Check every pick before placing a bet."
+    : legs.length < 2
+      ? "Choose two or more FanDuel picks."
+      : "FanDuel full-slip link unavailable · Check each pick and sportsbook.";
+}
+$("makeParlay").onclick = async () => {
+  const before = currentHandoff();
+  if (!before) return resetHandoff();
+  const button = $("makeParlay");
+  button.disabled = true;
+  button.textContent = "Checking lines…";
+  try {
+    await loadBooks(true);
+    const url = currentHandoff();
+    if (!url || before !== url) {
+      resetHandoff();
+      $("copyStatus").textContent = "Slip or lines changed. Review your picks.";
+      return;
+    }
+    button.hidden = true;
+    $("openFD").href = url;
+    $("shareFD").hidden = typeof navigator.share !== "function";
+    $("fdActions").hidden = false;
+    $("parlayHint").textContent =
+      "Experimental · Confirm all " +
+      legs.length +
+      " picks in FanDuel. Lines can change.";
+    $("openFD").focus({ preventScroll: true });
+  } finally {
+    button.disabled = false;
+    button.textContent = "Make Parlay";
+  }
+};
+function checkedHandoff() {
+  const url = currentHandoff();
+  if (url && url === $("openFD").getAttribute("href")) return url;
+  renderLegs();
+  $("copyStatus").textContent = "Link expired or changed. Review picks.";
+  return null;
+}
+$("openFD").onclick = (event) => {
+  if (!checkedHandoff()) event.preventDefault();
+};
+$("copyFD").onclick = async () => {
+  const url = checkedHandoff();
+  if (!url) return;
+  try {
+    await navigator.clipboard.writeText(url);
+    if ($("openFD").href === url)
+      $("copyStatus").textContent = "FanDuel link copied";
+  } catch {
+    if ($("openFD").href !== url || !checkedHandoff()) return;
+    const field = $("fdText");
+    field.hidden = false;
+    field.value = url;
+    field.select();
+    $("copyStatus").textContent = "Select and copy the link";
+  }
+};
+$("shareFD").onclick = async () => {
+  const url = checkedHandoff();
+  if (!url) return;
+  try {
+    await navigator.share({ url });
+  } catch (error) {
+    if (error.name !== "AbortError")
+      $("copyStatus").textContent = "Sharing unavailable. Use Copy link.";
   }
 };
 renderLegs();

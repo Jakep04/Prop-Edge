@@ -2157,3 +2157,17 @@ a:focus-visible,
   min-height: 38px;
   margin-bottom: 4px;
 }
+#makeParlay { order: -1; }
+#fdActions:not([hidden]) {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#openFD {
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+}
+#slipTools .btn { min-height: 44px; }
+#slipTools [hidden] { display: none; }

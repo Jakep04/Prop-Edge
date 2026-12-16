@@ -1,5 +1,5 @@
 // Only pass through links supplied on this exact provider outcome or event.
-// Never combine selections, infer a destination, or read links from saved slips.
+// Saved slips never supply URLs. Multi-leg links are assembled separately below.
 function fanDuelDestination(bookId, links) {
   if (bookId !== "fanduel" || !links) return null;
   function accepted(raw) {
@@ -45,3 +45,64 @@ function fanDuelDestination(bookId, links) {
   return null;
 }
 if (typeof module !== "undefined") module.exports = fanDuelDestination;
+
+// Observed on two iPhone slips. This indexed format is undocumented.
+// Resolve every leg from current provider records, never from stored URLs.
+function fanDuelParlay(picks, offers, now = Date.now()) {
+  if (picks.length < 2) return null;
+  const url = new URL("https://sportsbook.fanduel.com/addToBetslip");
+  const seen = new Set(),
+    markets = new Set();
+  function pair(q) {
+    if (q.bookId !== "fanduel" || q.destination?.kind !== "selection")
+      return null;
+    const selection = q.destination.url;
+    try {
+      const params = new URL(selection).searchParams;
+      const marketId = params.get("marketId"),
+        selectionId = params.get("selectionId");
+      if (
+        fanDuelDestination(q.bookId, { selection, marketId, selectionId })
+          ?.kind === "selection"
+      )
+        return [marketId, selectionId];
+    } catch {
+      /* Ignore malformed links. */
+    }
+    return null;
+  }
+  const counts = new Map();
+  for (const q of offers) {
+    const ids = pair(q);
+    if (ids) counts.set(ids.join(":"), (counts.get(ids.join(":")) || 0) + 1);
+  }
+  for (const [i, p] of picks.entries()) {
+    if (p.bookId !== "fanduel" || !(Date.parse(p.expiresAt) > now)) return null;
+    const matches = offers.filter(
+      (q) =>
+        legMatch(p, q) &&
+        q.bookId === p.bookId &&
+        q.side === p.side &&
+        q.line === p.line,
+    );
+    if (matches.length !== 1) return null;
+    const q = matches[0],
+      ids = pair(q),
+      key = JSON.stringify([q.event, q.player, q.market]);
+    if (
+      !ids ||
+      !samePick(p, q) ||
+      p.matchup !== eventLabel(quoteEvent(q)) ||
+      !(Date.parse(q.updatedAt) <= now && now < Date.parse(q.expiresAt)) ||
+      seen.has(key) ||
+      markets.has(ids[0]) ||
+      counts.get(ids.join(":")) !== 1
+    )
+      return null;
+    seen.add(key);
+    markets.add(ids[0]);
+    url.searchParams.set("marketId[" + i + "]", ids[0]);
+    url.searchParams.set("selectionId[" + i + "]", ids[1]);
+  }
+  return url.href;
+}
