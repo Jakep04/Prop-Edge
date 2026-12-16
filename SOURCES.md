@@ -16,3 +16,5 @@ The optional repository-secret workflow adds scheduled requests to the personal 
 
 ## Photography and typography
 See Photography & licenses in index.html for individual Wikimedia Commons file links, photographers and image-specific licenses. The local WebP copies are resized, compressed and cropped in the layout. CC BY-SA adaptations retain the indicated license. No endorsement implied. Teko from Google Fonts uses the bundled SIL Open Font License in assets/OFL.txt.
+
+Player bios use the nflverse season roster and Eoin A Moore Players.csv. Measurements and jerseys are as listed, not guarantees of current measurements or assignment. The additional 24 archive photos are individually attributed in the footer. Selection reflects prominent NFL and NBA players, not measured betting activity.

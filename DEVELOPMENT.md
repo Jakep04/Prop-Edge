@@ -64,3 +64,8 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Sport-specific dashboards, five-game trends, team matchup cards, interactive game histories and prop bars. Navigation focuses on the two supported leagues.
 - [x] Six real archive photographs matched by player ID. Credits and license links are in the page footer. Initials remain for other players. No generated player images. Archive shots can show an earlier team or a non-game setting.
 - [x] Local 320, 390, 768 and 1400 CSS pixel layout checks. Playwright verifies image loading and navigation from real trend cards to NFL and NBA charts.
+
+## Directory-wide profiles
+- [x] Joined bio fields for 3,100 NFL and 677 NBA listings using nflverse roster rows and NBA person IDs. Source placeholders are omitted. Listing-only players get a bio and source note without empty stat tabs.
+- [x] Expanded licensed archival photography from six to 30 featured players. Selection is editorial because the feeds have no player betting volume rankings. Other players use text profiles and initials. Historical photos may show prior uniforms.
+- [x] Test all published bio records and check photo and listing-only profile navigation.

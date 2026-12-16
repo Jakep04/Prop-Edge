@@ -1,13 +1,41 @@
 function portrait(id, name) {
   const pic = document.createElement("img");
   pic.src = "assets/" + id + ".webp";
-  pic.alt = "";
+  pic.alt =
+    id === "00-0036963" ? "Amon-Ra St. Brown, USC number 8 on the left" : "";
   pic.className = "portrait photo" + id;
   pic.loading = "lazy";
   return pic;
 }
+const extraPhotos = new Set([
+  "00-0033873",
+  "00-0034796",
+  "00-0036389",
+  "00-0036442",
+  "00-0035700",
+  "00-0032764",
+  "00-0033280",
+  "00-0036900",
+  "00-0030506",
+  "00-0036358",
+  "00-0036963",
+  "00-0038542",
+  "2544",
+  "203999",
+  "203507",
+  "1628369",
+  "201142",
+  "1630162",
+  "1641705",
+  "1628973",
+  "1628378",
+  "1626164",
+  "203076",
+  "1630178",
+]);
 function decoratePlayer(element, id, name) {
   if (
+    !extraPhotos.has(id) &&
     !Object.values(featured)
       .flat()
       .some(([key]) => key === id)
@@ -189,3 +217,54 @@ document.querySelectorAll(".tab").forEach((t) =>
   }),
 );
 updatePulse();
+
+// Both feeds store measurements in inches and pounds. Suppress source sentinels.
+function playerFacts(p, league) {
+  const [height, weight, school, number, year, pick, country] = p.bio || [];
+  const numeric = (x, min, max) => /^\d+$/.test(x) && +x >= min && +x <= max;
+  const text = (s) =>
+    s && !/^(NA|N\/A|unknown|none|null|-1|0)$/i.test(s.trim());
+  const fields = [];
+  if (numeric(number, 0, 99)) fields.push(["Listed jersey", "#" + number]);
+  if (numeric(height, 55, 100))
+    fields.push([
+      "Height",
+      Math.floor(height / 12) + "′ " + (height % 12) + "″",
+    ]);
+  if (numeric(weight, 100, 500)) fields.push(["Weight", weight + " lb"]);
+  if (text(school)) fields.push(["School", school]);
+  if (text(country)) fields.push(["Country", country]);
+  if (numeric(year, 1950, new Date().getFullYear()))
+    fields.push([league === "NFL" ? "Entry year" : "Draft year", year]);
+  if (numeric(pick, 1, 400)) fields.push(["Draft pick", "#" + pick]);
+  return fields;
+}
+function attachBio(p, league, d) {
+  const list = document.createElement("dl");
+  list.className = "bioFacts";
+  const facts = playerFacts(p, league);
+  for (const [label, value] of facts) {
+    const box = document.createElement("div"),
+      dt = document.createElement("dt"),
+      dd = document.createElement("dd");
+    dt.textContent = label;
+    dd.textContent = value;
+    box.append(dt, dd);
+    list.append(box);
+  }
+  const panel = $("bioPanel");
+  panel.replaceChildren(list);
+  if (!d.games.length) {
+    $("profileTabs").replaceChildren();
+    const msg = document.createElement("p");
+    msg.textContent =
+      "No verified regular-season game records available for this player.";
+    msg.className = "panel";
+    const credit = document.createElement("small");
+    credit.textContent =
+      league === "NFL"
+        ? "nflverse roster · " + d.season + " · week " + p.week
+        : "Eoin A Moore / Kaggle · last listed " + p.last_date;
+    $("profileBody").replaceChildren(msg, credit);
+  }
+}

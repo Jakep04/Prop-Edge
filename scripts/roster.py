@@ -16,6 +16,7 @@ for r in csv_source(url):
             name=r["full_name"],
             last_recorded_team=r["team"],
             position=r["position"],
+            bio=[r["height"],r["weight"],r["college"],r["jersey_number"],r["entry_year"],r["draft_number"]],
             status=r["status"],
             week=int(r["week"]),
         )

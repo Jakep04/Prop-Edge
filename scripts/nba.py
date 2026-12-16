@@ -53,7 +53,7 @@ for r in rows("PlayerStatistics"):
     team=g[side+"teamName"]
     bio=bios.get(pid,{})
     roles=[k for k in ("guard","forward","center") if bio.get(k)=="1"]
-    p=players.setdefault(pid,dict(id=pid,name=(r["firstName"]+" "+r["lastName"]).strip(),position=" / ".join(roles),last_date="",games=[]))
+    p=players.setdefault(pid,dict(id=pid,name=(r["firstName"]+" "+r["lastName"]).strip(),position=" / ".join(roles),bio=[bio.get(k,"") for k in ("heightInches","bodyWeightLbs","school","jersey","draftYear","draftNumber","country")],last_date="",games=[]))
     if date>p["last_date"]: p.update(last_date=date,last_recorded_team=team)
     vals=[int(r[k]) if r[k] else None for k in keys]
     if not any(vals) and float(r["numMinutes"] or 0)<=0:continue

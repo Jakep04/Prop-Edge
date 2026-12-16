@@ -810,3 +810,55 @@ body[data-league="NBA"] .arenaPhoto {
     white var(--under)
   );
 }
+.bioFacts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  gap: 8px;
+}
+.bioFacts > div {
+  flex: 1 0 auto;
+  max-width: 100%;
+  padding: 12px 16px;
+  background: #141519;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.bioFacts dt {
+  font: 600 10px system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--lime);
+}
+.bioFacts dd {
+  margin: 5px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.profileHero .portrait {
+  object-position: 50% 9%;
+}
+.profileHero .photo201939,
+.profileHero .photo00-0036963 {
+  object-position: 50% 35%;
+}
+@media (max-width: 560px) {
+  .bioFacts > div {
+    padding: 9px 12px;
+  }
+  .bioFacts dd {
+    font-size: 14px;
+  }
+}
+.profileHero:has(.photo00-0036963)::after {
+  content: "USC #8 · left";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: #08090cdb;
+  border-radius: 5px;
+  padding: 4px 7px;
+  color: white;
+  font-size: 11px;
+}

@@ -215,8 +215,18 @@ function drawDirectory(more = false) {
           team: p.last_recorded_team,
           position: details,
           league,
+          market:
+            league === "NBA"
+              ? "points"
+              : {
+                  QB: "passing_yards",
+                  RB: "rushing_yards",
+                  WR: "receiving_yards",
+                  TE: "receiving_yards",
+                }[p.position] || "def_tackles_solo",
           nflData: d,
         });
+        attachBio(p, league, d);
         decoratePlayer($("profileHero"), p.id, p.name);
       } catch {
         if (token === request)
