@@ -3,7 +3,7 @@
 - [x] Cross-check Week 14 against official gamebook
 - [x] NFL multi-season records, defensive context, red zone and validation
 - [x] NBA historical research and source verification
-- [ ] Both sports on desktop and mobile, Pages verification
+- [x] Both sports on desktop and mobile, Pages verification
 
 ## NFL milestone
 12/12 Playwright project cases passed in Chromium and iPhone 13 WebKit emulation. Independently read the [official BUF–GB gamebook](https://static.clubs.nfl.com/image/upload/packers/hnib49vz2vwmbfdwir4l) and matched all 14 named test fields for Allen, Cook and Jacobs. Limited spot check. Current snapshot includes 208 regular games, 32 defenses, 272 scheduled games and 2,019 prior-season IDs. Only players in the newer index are searchable. Weekly records can omit appearances with no stats.
@@ -41,3 +41,9 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Connect 335 prior-season-only NFL profiles and suppress forecasts for prior-only records
 - [ ] Verify physical iPhone performance, complete active roster coverage and upstream reuse rights
 - [ ] Find an authorized free live score and sportsbook odds source with public redistribution terms
+
+## Release verification
+- [x] Both sports tested in desktop Chromium and iPhone 13 WebKit emulation. 14/14 local project cases passed after profile navigation changes.
+- [x] Verified live GitHub Pages player search, both sport directories, rolling errors and L20 markets at 390 CSS pixels after deployment f773859.
+- [x] Recomputed 205,253 stored NFL window means across 14,405 regular records and verified NBA scoring, rebound arithmetic, order and record counts across 35,041 rows on bb170ba. Reproduce from the project root with `python3 scripts/audit_profiles.py`. This checks internal consistency. Independent box-score coverage remains limited to the official gamebooks above.
+- [x] Repeated live browser checks after bb170ba and compared nine deployed files byte for byte including the HTML, research scripts, both boards, indexes, roster and NFL context. GitHub browser tests passed for 2c2eaf2.
