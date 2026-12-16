@@ -15,6 +15,7 @@ test("scheduled snapshots display only fresh text", async ({ page }) => {
     }),
   );
   await page.goto("/");
+  await page.locator('[data-page="games"]').click();
   await page.locator("#snapshots summary").click();
   await expect(page.locator("#scheduledCards")).toContainText("Test result");
   await expect(page.locator("#scheduledCards")).toContainText(

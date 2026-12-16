@@ -92,7 +92,7 @@ async function openRef(ref) {
   if (ref.kind === "team") {
     teamFilter.value = ref.id;
     if (teamFilter.value) {
-      drawDirectory();
+      chooseTeam();
       return;
     }
   } else {
@@ -249,8 +249,7 @@ function drawExplorer(d, key, out, add, line) {
         () => {
           const playerId = selectedProfile.league + "-" + d.id;
           const leg = {
-            name:
-              d.name + " · " + key.replaceAll("_", " ") + " · " + windowName,
+            name: d.name + " · " + marketLabel(key) + " · " + windowName,
             side,
             line: threshold,
             mean: average(values),
@@ -352,7 +351,15 @@ document.addEventListener("click", (event) => {
 function fillLegs(target, picks, editable) {
   target.replaceChildren();
   if (!picks.length) {
-    target.append(node("p", "No selections", "muted"));
+    if (target.id === "legs") {
+      const empty = node("div", null, "emptyParlay");
+      empty.append(
+        node("h3", "Build your first pick"),
+        node("p", "Choose a player, open Props and set a line.", "muted"),
+        action("Find a player", allPlayers, "btn"),
+      );
+      target.append(empty);
+    }
     return;
   }
   const ids = picks.map((x) => x.playerId).filter(Boolean);
@@ -408,7 +415,9 @@ function renderLegs() {
     legs.length + (legs.length === 1 ? " LEG" : " LEGS");
   $("slipSize").textContent = legs.length;
   $("floatingSlip").hidden = !legs.length;
-  $("saveSlip").disabled = !legs.length;
+  $("clearSlip").hidden = $("selectionHead").hidden = !legs.length;
+  $("savedSlips").hidden = !legs.length && !saved.length;
+  $("saveSlip").hidden = $("saveSlip").disabled = !legs.length;
   if (!legs.length) collapseSlip();
   $("toggleSlip").textContent = "Parlay · " + legs.length + "  ↕";
   fillLegs($("legs"), legs, true);
@@ -416,6 +425,7 @@ function renderLegs() {
   persist("draft", legs);
 }
 function renderSaved() {
+  $("savedSlips").hidden = !legs.length && !saved.length;
   const list = $("savedList");
   list.replaceChildren();
   saved.forEach((s, i) => {

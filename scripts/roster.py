@@ -44,9 +44,17 @@ for player in players:
         and (player["id"], player["last_recorded_team"]) in active
     )
     player["previous"] = player["id"] in context["history"]
+from lineups import nfl_depth
+roster = dict(week=week, retrieved_at=index["retrieved_at"], players=players)
+try:
+    nfl_depth(roster, index["season"])
+except Exception as err:
+    print("Optional depth chart unavailable:", type(err).__name__)
+    for p in players:
+        p.pop("depth", None)
 (path / "roster.json").write_text(
     json.dumps(
-        dict(week=week, retrieved_at=index["retrieved_at"], players=players),
+        roster,
         separators=(",", ":"),
     )
 )

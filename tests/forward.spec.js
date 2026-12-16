@@ -81,6 +81,7 @@ test("manual snapshots isolate keys, show missing scores and clear stale results
     }),
   );
   await page.goto("/");
+  await page.locator('[data-page="games"]').click();
   await page.locator("#snapshots summary").click();
   await page.locator("#providerKey").fill("fixture-only");
   await page.locator("#snapshotLoad").click();
@@ -94,6 +95,7 @@ test("manual snapshots isolate keys, show missing scores and clear stale results
   await expect(page.locator("#snapshotOutput")).toContainText("Away +130");
   await page.locator('[data-sport="NBA"]').click();
   await expect(page.locator("#snapshotOutput")).toBeEmpty();
+  await page.locator('[data-page="projections"]').click();
   await page.locator("#validation summary").click();
   await expect(page.locator("#forwardResults")).toContainText("pending");
 });
@@ -101,6 +103,7 @@ test("compact mobile directory and roster filter", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   await page.getByRole("button", { name: "Explore players" }).click();
+  await page.locator("#browsePlayers").click();
   await page.locator("#recentOnly").check();
   await expect(page.locator("#nflStatus")).toContainText("matches");
   expect(

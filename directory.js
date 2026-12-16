@@ -1,3 +1,39 @@
+const teamNames = {
+  NE: "Patriots",
+  SF: "49ers",
+  ARI: "Cardinals",
+  ATL: "Falcons",
+  BAL: "Ravens",
+  BUF: "Bills",
+  CHI: "Bears",
+  CLE: "Browns",
+  DAL: "Cowboys",
+  GB: "Packers",
+  MIA: "Dolphins",
+  NO: "Saints",
+  NYJ: "Jets",
+  TB: "Buccaneers",
+  WAS: "Commanders",
+  DEN: "Broncos",
+  DET: "Lions",
+  CAR: "Panthers",
+  CIN: "Bengals",
+  IND: "Colts",
+  JAX: "Jaguars",
+  LV: "Raiders",
+  MIN: "Vikings",
+  PHI: "Eagles",
+  PIT: "Steelers",
+  SEA: "Seahawks",
+  NYG: "Giants",
+  HOU: "Texans",
+  KC: "Chiefs",
+  LA: "Rams",
+  LAC: "Chargers",
+  TEN: "Titans",
+};
+
+let browseAll = false;
 let directory,
   request = 0,
   limit = 60;
@@ -17,6 +53,18 @@ async function localJSON(path) {
 async function openDirectory(league) {
   const token = ++request;
   directory = null;
+  browseAll = false;
+  $("teamBrowse").hidden = true;
+  $("directoryTools").hidden = false;
+  group = "all";
+  unit = "All";
+  positionFilter.value = "";
+  $("rosterControls").hidden =
+    $("noPlayers").hidden =
+    $("resetRoster").hidden =
+      true;
+  $("playerTitle").textContent = "Players";
+  $("teamBack").hidden = true;
   $("starTeam").hidden = true;
   $("recentOnly").checked = false;
   $("recentFilter").hidden = true;
@@ -43,6 +91,7 @@ async function openDirectory(league) {
         const roster = await localJSON("nfl/roster");
         if (roster.retrieved_at !== index.retrieved_at) throw Error();
         index.week = roster.week;
+        index.depthDate = roster.depthDate;
         const byId = new Map(index.players.map((p) => [p.id, p]));
         for (const p of roster.players) {
           if (p.id && byId.has(p.id)) Object.assign(byId.get(p.id), p);
@@ -73,7 +122,12 @@ async function openDirectory(league) {
     for (const team of [
       ...new Set(index.players.map((p) => p.last_recorded_team)),
     ].sort())
-      teamFilter.add(new Option(team, team));
+      teamFilter.add(
+        new Option(
+          teamNames[team] ? team + " · " + teamNames[team] : team,
+          team,
+        ),
+      );
     index.players.sort((a, b) => a.name.localeCompare(b.name));
     drawDirectory();
   } catch {
@@ -82,28 +136,274 @@ async function openDirectory(league) {
   }
 }
 
+const positionFilter = $("positionFilter"),
+  sortBy = $("rosterSort");
+let group = "all",
+  unit = "All",
+  lastPlayer;
+function roles(p) {
+  return p.depth || [];
+}
+const firstTeam = (p) => p.started || roles(p).some((r) => r[2] === 1);
+const unitFor = (p) =>
+  ["QB", "RB", "WR", "TE", "OL"].includes(p.position)
+    ? "Offense"
+    : ["LB", "DL", "DB"].includes(p.position)
+      ? "Defense"
+      : "Special";
+function inGroup(p) {
+  return group === "all" || (group === "first" ? firstTeam(p) : p.confirmed);
+}
+function inUnit(p) {
+  if (unit === "All") return true;
+  if (group === "first")
+    return roles(p).some((r) => r[0] === unit && r[2] === 1);
+  return unitFor(p) === unit || roles(p).some((r) => r[0] === unit);
+}
+function primary(p) {
+  if (group === "first" && unit === "All")
+    return roles(p).find((r) => r[2] === 1);
+  return roles(p)
+    .filter((r) => (unit === "All" ? r[0] === unitFor(p) : r[0] === unit))
+    .sort((a, b) => a[2] - b[2])[0];
+}
+function makeTabs(id, items, current, onchange) {
+  const box = $(id);
+  box.replaceChildren();
+  for (const [key, title] of items) {
+    const btn = document.createElement("button");
+    btn.textContent = title;
+    btn.setAttribute("aria-pressed", String(key === current));
+    btn.onclick = () => {
+      onchange(key);
+      drawDirectory();
+    };
+    box.append(btn);
+  }
+  box.hidden = items.length < 2;
+}
+function rosterOptions(players, nba) {
+  const team = teamFilter.value;
+  $("rosterControls").hidden = !team;
+  $("recentFilter").hidden = !!team || (!nba && !directory.index.week);
+  $("playerTitle").textContent = team ? teamNames[team] || team : "Players";
+  $("teamBack").hidden = !team;
+  $("playerSearch").placeholder = team ? "Search team" : "Find a player";
+  $("manualTools").hidden = !!team;
+  if (!team) return;
+  const tabs = [];
+  if (players.some(firstTeam))
+    tabs.push(["first", nba ? "Starters" : "First team"]);
+  if (players.some((p) => p.confirmed))
+    tabs.push(["active", nba ? "Last game" : "Active"]);
+  tabs.push(["all", "All listings"]);
+  makeTabs("roleTabs", tabs, group, (key) => {
+    group = key;
+    unit = key === "first" && !nba ? "Offense" : "All";
+    positionFilter.value = "";
+  });
+  const units = nba
+    ? []
+    : ["All", "Offense", "Defense", "Special"].map((x) => [x, x]);
+  makeTabs("unitTabs", units, unit, (x) => {
+    unit = x;
+    positionFilter.value = "";
+  });
+  const positions = [
+    ...new Set(
+      players
+        .filter((p) => inGroup(p) && inUnit(p))
+        .flatMap((p) => p.position?.split(" / ") || []),
+    ),
+  ].sort();
+  const existing = positionFilter.value;
+  positionFilter.replaceChildren(new Option("All positions", ""));
+  for (const pos of positions)
+    positionFilter.add(new Option(pos[0].toUpperCase() + pos.slice(1), pos));
+  if (positions.includes(existing)) positionFilter.value = existing;
+}
+function chooseTeam() {
+  browseAll = false;
+  const team = teamFilter.value;
+  const squad =
+    directory?.index.players.filter((p) => p.last_recorded_team === team) || [];
+  const first = squad.some(firstTeam);
+  group = !team
+    ? "all"
+    : first
+      ? "first"
+      : squad.some((p) => p.confirmed)
+        ? "active"
+        : "all";
+  unit =
+    first &&
+    directory.league === "NFL" &&
+    squad.some((p) => roles(p).some((r) => r[0] === "Offense" && r[2] === 1))
+      ? "Offense"
+      : "All";
+  sortBy.value = "depth";
+  positionFilter.value = "";
+  $("recentOnly").checked = false;
+  $("playerSearch").value = "";
+  research();
+  drawDirectory();
+}
+$("browsePlayers").onclick = () => {
+  browseAll = true;
+  drawDirectory();
+};
+function displayTeams(league) {
+  const grid = $("teamGrid");
+  grid.replaceChildren();
+  const teams = [...teamFilter.options].map((o) => o.value).filter(Boolean);
+  const star = (t) => isFavorite(league, "team", t);
+  teams.sort(
+    (a, b) =>
+      Number(star(b)) - Number(star(a)) ||
+      (teamNames[a] || a).localeCompare(teamNames[b] || b),
+  );
+  for (const t of teams) {
+    const button = action("", () => {
+      teamFilter.value = t;
+      chooseTeam();
+      window.scrollTo(0, 0);
+    });
+    button.append(
+      node("strong", teamNames[t] || t),
+      node("span", star(t) ? "★" : "›"),
+    );
+    grid.append(button);
+  }
+}
+function resetRoster() {
+  browseAll = false;
+  group = "all";
+  unit = "All";
+  sortBy.value = "depth";
+  positionFilter.value = "";
+  $("recentOnly").checked = false;
+  $("playerSearch").value = "";
+  research();
+  drawDirectory();
+}
+$("teamBack").onclick = () => {
+  teamFilter.value = "";
+  chooseTeam();
+};
+$("resetRoster").onclick = chooseTeam;
+$("widen").onclick = resetRoster;
+positionFilter.onchange = sortBy.onchange = () => drawDirectory();
+function rankOrder(p) {
+  const order = [
+    "QB",
+    "RB",
+    "WR",
+    "TE",
+    "OL",
+    "DL",
+    "LB",
+    "DB",
+    "K",
+    "P",
+    "LS",
+    "guard",
+    "forward",
+    "center",
+  ];
+  const i = order.indexOf(p.position?.split(" / ")[0]);
+  return (i < 0 ? 99 : i) * 100 + (primary(p)?.[2] || 99);
+}
+function jersey(p) {
+  return /^\d+$/.test(p.bio?.[3]) ? Number(p.bio[3]) : Infinity;
+}
 function drawDirectory(more = false) {
   if (!directory) return;
   const { league, index, source } = directory;
-  syncTeamStar(league, teamFilter.value);
+  const team = teamFilter.value,
+    nba = league === "NBA";
+  const players = index.players.filter(
+    (p) => !team || p.last_recorded_team === team,
+  );
+  rosterOptions(players, nba);
+  syncTeamStar(league, team);
   const q = normalize($("playerSearch").value.trim());
-  const matches = index.players.filter(
+  const showTeams =
+    !team &&
+    !q &&
+    !browseAll &&
+    !$("recentOnly").checked &&
+    teamFilter.options.length > 2;
+  $("teamBrowse").hidden = !showTeams;
+  $("directoryTools").hidden = showTeams;
+  $("resetRoster").hidden = showTeams;
+  $("manualTools").hidden = !!team;
+  if (showTeams) {
+    results.replaceChildren();
+    $("noPlayers").hidden = $("morePlayers").hidden = true;
+    displayTeams(league);
+    return;
+  }
+  const matches = players.filter(
     (p) =>
-      (!$("recentOnly").checked || p.confirmed) &&
-      (!teamFilter.value || p.last_recorded_team === teamFilter.value) &&
+      (team
+        ? inGroup(p) &&
+          inUnit(p) &&
+          (!positionFilter.value ||
+            p.position?.split(" / ").includes(positionFilter.value))
+        : !$("recentOnly").checked || p.confirmed) &&
       normalize(
-        [p.name, p.last_recorded_team, p.position, p.status, league].join(" "),
+        [
+          p.name,
+          p.last_recorded_team,
+          teamNames[p.last_recorded_team],
+          p.position,
+          p.status,
+          league,
+          p.started,
+          primary(p)?.[1],
+        ].join(" "),
       ).includes(q),
   );
+  if (team && sortBy.value !== "name")
+    matches.sort((a, b) =>
+      sortBy.value === "number"
+        ? jersey(a) - jersey(b)
+        : rankOrder(a) - rankOrder(b),
+    );
   const start = more ? limit : 0;
   limit = start + 60;
   if (!more) results.replaceChildren();
+  results.classList.toggle("teamRows", !!team);
   $("morePlayers").hidden = matches.length <= limit;
+  $("resetRoster").hidden = !(
+    team ||
+    q ||
+    browseAll ||
+    $("recentOnly").checked
+  );
+  $("noPlayers").hidden = !!matches.length;
+  let context = source;
+  if (team) {
+    if (nba)
+      context =
+        group === "all"
+          ? "Last listed team"
+          : (group === "first" ? "Started" : "Listed") +
+            " · " +
+            players.find((p) => p.confirmed)?.last_date;
+    else
+      context =
+        group === "first"
+          ? "Depth chart · " + index.depthDate
+          : group === "active"
+            ? "Week " + index.week
+            : "Last listed team";
+  }
   $("nflStatus").textContent =
     matches.length +
     (matches.length === 1 ? " match" : " matches") +
     " · " +
-    source;
+    context;
   $("morePlayers").textContent =
     "Show more (" +
     Math.min(limit, matches.length) +
@@ -115,7 +415,7 @@ function drawDirectory(more = false) {
     b.className = "playerLink";
     const details = [
       p.position,
-      p.status && p.status + " W" + p.week,
+      p.status && (p.status === "ACT" ? "Active" : p.status) + " · W" + p.week,
       p.last_date,
     ]
       .filter(Boolean)
@@ -130,15 +430,44 @@ function drawDirectory(more = false) {
       name = document.createElement("strong"),
       meta = document.createElement("small");
     name.textContent = p.name;
-    meta.textContent = [
-      p.last_recorded_team,
-      p.position,
-      p.records === 0 ? (p.previous ? "Prior season" : "Listing only") : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const role = primary(p);
+    const pos = p.started || role?.[1] || p.position || "";
+    const status = {
+      DEV: "Practice",
+      RES: "Reserve",
+      CUT: "Released",
+      RET: "Retired",
+      TRD: "Traded",
+      INA: "Inactive",
+    };
+    meta.textContent = team
+      ? Number.isFinite(jersey(p))
+        ? "#" + p.bio[3]
+        : ""
+      : [p.last_recorded_team, p.position].filter(Boolean).join(" · ");
     label.append(name, meta);
     b.append(label);
+    if (team) {
+      const flag = document.createElement("span");
+      flag.className = "rosterRole";
+      const badge = document.createElement("strong");
+      badge.textContent = pos;
+      const note = document.createElement("small");
+      note.textContent = nba
+        ? p.started
+          ? "Starter"
+          : p.records === 0
+            ? "Listing only"
+            : ""
+        : role
+          ? "Depth " + role[2]
+          : p.confirmed
+            ? "Active"
+            : status[p.status] || p.status || "";
+      flag.append(badge);
+      if (group !== "first") flag.append(note);
+      b.append(flag);
+    }
     decoratePlayer(b, p.id, p.name);
     b.onclick = async () => {
       const token = ++request;
@@ -215,9 +544,10 @@ function drawDirectory(more = false) {
         d.lastTeam = p.last_recorded_team;
         d.priorOnly = !d.games.some((g) => g.date >= index.season + "-08-01");
         if (token !== request) return;
+        lastPlayer = { button: b, scroll: window.scrollY };
         showProfile({
           name: p.name,
-          team: p.last_recorded_team,
+          team: teamNames[p.last_recorded_team] || p.last_recorded_team,
           position: details,
           league,
           market:
@@ -231,6 +561,8 @@ function drawDirectory(more = false) {
                 }[p.position] || "def_tackles_solo",
           nflData: d,
         });
+        $("profileBack").textContent =
+          "← " + (teamNames[team] || team || "Players");
         attachBio(p, league, d);
         rememberPlayer(p, league);
         decoratePlayer($("profileHero"), p.id, p.name);
@@ -245,8 +577,26 @@ function drawDirectory(more = false) {
 }
 $("morePlayers").onclick = () => drawDirectory(true);
 $("recentOnly").onchange = () => drawDirectory();
-teamFilter.onchange = () => drawDirectory();
-$("playerSearch").addEventListener("input", () => drawDirectory());
+teamFilter.onchange = chooseTeam;
+$("playerSearch").addEventListener("input", () => {
+  if (
+    teamFilter.value &&
+    $("playerSearch").value.trim() &&
+    !positionFilter.value &&
+    group === "first"
+  ) {
+    group = "all";
+    unit = "All";
+  }
+  drawDirectory();
+});
+$("profileBack").onclick = () => {
+  switchTab("research");
+  if (lastPlayer?.button.isConnected) {
+    window.scrollTo(0, lastPlayer.scroll);
+    lastPlayer.button.focus({ preventScroll: true });
+  }
+};
 const navigate = switchTab;
 switchTab = function (t) {
   const returning = $("profile").classList.contains("active");
@@ -262,11 +612,13 @@ switchTab = function (t) {
   if (t !== "research") request++;
 };
 
+const gameDays = {};
 async function renderBoard() {
   const league = sport,
     board = $("seasonBoard");
   board.hidden = !["NBA", "NFL"].includes(league);
   if (board.hidden) return;
+  $("gamePreview").replaceChildren();
   board.textContent = "Loading schedule…";
   try {
     const games = await localJSON(league.toLowerCase() + "/board");
@@ -279,11 +631,30 @@ async function renderBoard() {
     const today = new Date().toLocaleDateString("sv-SE", {
       timeZone: "America/New_York",
     });
-    days.value = dates.find((d) => d >= today) || dates.at(-1);
+    days.value = dates.includes(gameDays[league])
+      ? gameDays[league]
+      : dates.find((d) => d >= today) || dates.at(-1);
+    const controls = node("div", null, "dayControl");
+    const prev = action("‹", () => {
+      days.selectedIndex--;
+      days.onchange();
+    });
+    const next = action("›", () => {
+      days.selectedIndex++;
+      days.onchange();
+    });
+    prev.setAttribute("aria-label", "Previous game day");
+    next.setAttribute("aria-label", "Next game day");
+    controls.append(prev, days, next);
     const list = document.createElement("div");
     list.className = "grid";
     days.onchange = () => {
+      gameDays[league] = days.value;
       list.replaceChildren();
+      prev.disabled = days.selectedIndex <= 0;
+      next.disabled = days.selectedIndex >= dates.length - 1;
+      const preview = $("gamePreview");
+      preview.replaceChildren();
       for (const [date, away, home, a, h] of games) {
         if (date !== days.value) continue;
         const row = document.createElement("article");
@@ -294,7 +665,12 @@ async function renderBoard() {
         }
         const state = document.createElement("div");
         state.className = "matchState";
-        state.textContent = a === null || h === null ? "Scheduled" : "Final";
+        const final = a !== null && h !== null;
+        state.textContent = final
+          ? "Final"
+          : date < today
+            ? "Score unavailable"
+            : "Scheduled";
         row.append(state);
         for (const team of [away, home]) {
           const b = document.createElement("button");
@@ -309,53 +685,39 @@ async function renderBoard() {
           const result = document.createElement("strong");
           result.textContent =
             (team === home ? h : a) ?? (team === home ? "HOME" : "AWAY");
-          const names = {
-            NE: "Patriots",
-            SF: "49ers",
-            ARI: "Cardinals",
-            ATL: "Falcons",
-            BAL: "Ravens",
-            BUF: "Bills",
-            CHI: "Bears",
-            CLE: "Browns",
-            DAL: "Cowboys",
-            GB: "Packers",
-            MIA: "Dolphins",
-            NO: "Saints",
-            NYJ: "Jets",
-            TB: "Buccaneers",
-            WAS: "Commanders",
-            DEN: "Broncos",
-            DET: "Lions",
-            CAR: "Panthers",
-            CIN: "Bengals",
-            IND: "Colts",
-            JAX: "Jaguars",
-            LV: "Raiders",
-            MIN: "Vikings",
-            PHI: "Eagles",
-            PIT: "Steelers",
-            SEA: "Seahawks",
-            NYG: "Giants",
-            HOU: "Texans",
-            KC: "Chiefs",
-            LA: "Rams",
-            LAC: "Chargers",
-            TEN: "Titans",
-          };
-          b.append(mark, names[team] || team, result, "›");
+          b.append(mark, teamNames[team] || team, result, "›");
           b.onclick = async () => {
             $("playerSearch").value = "";
             navigate("research");
             await openDirectory(league);
             if (directory?.league === league) {
               teamFilter.value = team;
-              drawDirectory();
+              chooseTeam();
             }
           };
           row.append(b);
         }
         list.append(row);
+        const tile = action(
+          "",
+          () => {
+            switchTab("games");
+            row.scrollIntoView({ block: "center" });
+            row.querySelector("button").focus({ preventScroll: true });
+          },
+          "previewGame",
+        );
+        tile.append(
+          node("small", date + " · " + state.textContent),
+          node(
+            "strong",
+            (teamNames[away] || away) +
+              (final ? " " + a + " – " + h + " " : " @ ") +
+              (teamNames[home] || home),
+          ),
+        );
+        if (row.classList.contains("pinnedGame")) tile.style.order = "-1";
+        preview.append(tile);
       }
     };
     const source = document.createElement("small");
@@ -363,12 +725,42 @@ async function renderBoard() {
       "Regular season · " +
       (league === "NBA" ? "Eoin A Moore / Kaggle" : "nflverse") +
       " · historical scores";
-    board.replaceChildren(days, list, source);
+    board.replaceChildren(controls, list, source);
     days.onchange();
   } catch {
-    if (league === sport) board.textContent = "Schedule unavailable.";
+    if (league === sport)
+      board.textContent = $("gamePreview").textContent =
+        "Schedule unavailable.";
   }
 }
 document
   .querySelectorAll(".tab")
   .forEach((b) => b.addEventListener("click", renderBoard));
+
+function setPage(page) {
+  const active = page === "profile" ? "research" : page;
+  for (const button of document.querySelectorAll("[data-page]")) {
+    if (button.dataset.page === active)
+      button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  if (page !== "games") {
+    $("snapshots").open = false;
+    $("providerKey").value = "";
+  }
+  if (page !== "profile") $("profileBack").textContent = "← Players";
+  if (page !== "research") $("manualTools").open = false;
+  const titles = {
+    home: "Home",
+    research: "Players",
+    profile: selectedProfile?.name,
+    games: "Games",
+    projections: "Projection lab",
+    parlay: "Parlay",
+  };
+  document.title = titles[page] + " · PROP EDGE";
+}
+document
+  .querySelectorAll("[data-page]")
+  .forEach((button) => (button.onclick = () => switchTab(button.dataset.page)));
+setPage("home");

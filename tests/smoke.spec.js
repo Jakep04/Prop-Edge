@@ -4,6 +4,7 @@ test('navigation, player profile and manual projection',async({page})=>{
  await page.goto('/');
  await page.getByRole('button',{name:'Explore players'}).click();
  await expect(page.locator('#research')).toBeVisible();
+ await page.locator('#manualTools summary').click();
  await page.locator('#profileExamples button').first().click();
  await expect(page.locator('#profile')).toBeVisible();
  for(const tab of ['Game Log','Splits','Overview','Props']) await page.locator('#profileTabs').getByRole('button',{name:tab,exact:true}).click();

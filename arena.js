@@ -201,7 +201,11 @@ function plotHistory(d, k, out, line, games) {
     const b = document.createElement("button"),
       value = v[i];
     const note =
-      g.date + " · vs " + g.opponent + " · " + (value ?? "Unavailable");
+      g.date +
+      " · vs " +
+      g.opponent +
+      " · " +
+      (Number.isFinite(value) ? compactStat(value) : "Unavailable");
     b.setAttribute("aria-label", note);
     b.onclick = b.onfocus = b.onmouseenter = () => (label.textContent = note);
     const bar = document.createElement("i");
@@ -242,7 +246,7 @@ document.querySelectorAll(".tab").forEach((t) =>
       research();
     }
     if ($("research").classList.contains("active")) openDirectory(sport);
-    else switchTab("home");
+    else if ($("profile").classList.contains("active")) switchTab("home");
     updatePulse();
   }),
 );

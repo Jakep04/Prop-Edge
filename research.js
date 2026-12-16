@@ -107,6 +107,13 @@ function statTable(title, headers, rows) {
   }
   return table;
 }
+// Round only the displayed value. All thresholds use the original record.
+function compactStat(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (Number.isInteger(value)) return String(value);
+  const rounded = Number(value.toFixed(3));
+  return rounded === value ? String(value) : "≈" + rounded;
+}
 function showAverages(windows, out, tab) {
   const items = Object.entries(windows);
   if (!items.length) return;
@@ -129,7 +136,7 @@ function showAverages(windows, out, tab) {
       "L" + n,
       s.median.toFixed(2),
       s.sd.toFixed(2),
-      s.min + " – " + s.max,
+      compactStat(s.min) + " – " + compactStat(s.max),
     ]),
   );
   out.prepend(strip);
@@ -179,9 +186,26 @@ function gameRows(d, k, out) {
         (g.venue_side === "away" ? " @ " : " vs ") +
         g.opponent +
         (g.season_type === "REG" ? "" : " · " + g.season_type),
-      g.stats[k] ?? "—",
+      compactStat(g.stats[k]),
     ]),
   );
+  for (const [i, row] of [...table.tBodies[0].rows].entries()) {
+    const cell = row.cells[2],
+      value = d.games[i].stats[k];
+    if (cell.textContent.startsWith("≈")) {
+      const toggle = node("button", cell.textContent, "exactStat");
+      toggle.setAttribute(
+        "aria-label",
+        "Toggle exact value for " + d.games[i].date,
+      );
+      toggle.onclick = () => {
+        toggle.textContent = toggle.textContent.startsWith("≈")
+          ? String(value)
+          : compactStat(value);
+      };
+      cell.replaceChildren(toggle);
+    }
+  }
   out.append(table);
 }
 function splitRows(d, k, out) {
@@ -328,3 +352,50 @@ function researchActions(d, key, out, add, line) {
   }
 }
 if (typeof module !== "undefined") module.exports = { backtest, summarize };
+
+function marketLabel(key) {
+  const names = {
+    passing_tds: "Pass TDs",
+    rushing_tds: "Rush TDs",
+    receiving_tds: "Receiving TDs",
+    points_rebounds_assists: "Points + rebounds + assists",
+    points_assists: "Points + assists",
+    points_rebounds: "Points + rebounds",
+    steals_blocks: "Steals + blocks",
+    def_tackles_solo: "Solo tackles",
+    true_shooting_pct: "True shooting %",
+    effective_fg_pct: "Effective FG %",
+    passing_cpoe: "Passing CPOE",
+  };
+  if (names[key]) return names[key];
+  const label = key
+    .replace(/^def_/, "")
+    .replaceAll("_", " ")
+    .replace(/\b(epa|wopr|racr|pacr|tds|fg)\b/g, (s) => s.toUpperCase())
+    .replace(/ pct$/, " %");
+  return label[0].toUpperCase() + label.slice(1);
+}
+function fillMarkets(select, keys) {
+  const groups = new Map();
+  for (const k of keys) {
+    let label = "Box score";
+    if (/^(passing|attempts|completions|sacks_suffered)/.test(k))
+      label = "Passing";
+    else if (/^(rushing|carries|red_zone_carries)/.test(k)) label = "Rushing";
+    else if (/^(receiving|receptions|targets|red_zone_targets)/.test(k))
+      label = "Receiving";
+    else if (k.startsWith("def_")) label = "Defense";
+    else if (/snaps|^(offense|defense|st)_pct/.test(k)) label = "Snaps";
+    else if (/share|wopr|racr|pacr/.test(k)) label = "Usage";
+    else if (/points_|steals_blocks/.test(k)) label = "Combos";
+    else if (/field_goal|shooting|free_throw|three_attempt|fg_pct/.test(k))
+      label = "Shooting";
+    if (!groups.has(label)) {
+      const section = document.createElement("optgroup");
+      section.label = label;
+      groups.set(label, section);
+      select.append(section);
+    }
+    groups.get(label).append(new Option(marketLabel(k), k));
+  }
+}

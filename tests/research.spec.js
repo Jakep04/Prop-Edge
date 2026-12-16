@@ -63,6 +63,7 @@ test("NBA directory, schedule, full windows and official gamebook", async ({
   await page.locator('[data-sport="NBA"]').click();
   await expect(page.locator("#seasonBoard")).toContainText("Kaggle");
   await page.getByRole("button", { name: "Explore players" }).click();
+  await page.locator("#browsePlayers").click();
   await page.locator("#morePlayers").click();
   await expect(page.locator("#nflResults button")).toHaveCount(120);
   await page.locator("#historyTeam").selectOption("Lakers");

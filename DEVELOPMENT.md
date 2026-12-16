@@ -89,3 +89,10 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Persist picks and saved parlays locally. Replace same-player, same-metric picks, flag related legs and allow manual result tracking. No combined probability or automatic settlement.
 - [x] Checked NFL and NBA dashboards, expanded splits, season charts and floating slips at 320, 390, 768 and 1400 px. The existing 32 desktop and iPhone test cases passed locally.
 - [x] Six new Playwright cases passed locally covering favorites, persistence, result editing, line adjustments, season charts and opponent splits.
+
+## Site navigation and roster organization
+- [x] Separate the dashboard, games, players, projection lab and parlay. Keep the mobile bar accessible and place odds and validation beside their tools.
+- [x] Default to team browsing and position filters. Retain team, filters and scroll position when returning from a profile.
+- [x] Add date-stamped depth chart roles to the NFL import and five-player last-game starting groups to the NBA import. Preserve access to all historical listings.
+- [x] Inspect both sports at 320, 390, 768, 1024 and 1440 px. Review data joins for 32 NFL teams and 30 NBA teams. The local profile audit checked 205,253 NFL summaries and 35,041 NBA rows.
+- [x] Local Playwright suite passed 42 tests including both league views, filters, position sorting controls, roster return and empty state. Existing NBA and NFL index fields were compared to the previous commit and matched.

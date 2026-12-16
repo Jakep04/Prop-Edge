@@ -36,6 +36,7 @@ bios={r["personId"]:r for r in rows("Players")}
 keys="points reboundsTotal assists threePointersMade steals blocks turnovers reboundsOffensive reboundsDefensive fieldGoalsMade fieldGoalsAttempted threePointersAttempted freeThrowsMade freeThrowsAttempted foulsPersonal plusMinusPoints".split()
 labels="points rebounds assists threes steals blocks turnovers offensive_rebounds defensive_rebounds field_goals field_goal_attempts three_attempts free_throws free_throw_attempts fouls plus_minus".split()
 players={}
+starts={}
 scores=defaultdict(int)
 seen=set()
 for r in rows("PlayerStatistics"):
@@ -51,6 +52,8 @@ for r in rows("PlayerStatistics"):
     assert pid.isdigit() and (gid,pid) not in seen
     seen.add((gid,pid))
     team=g[side+"teamName"]
+    if gid.startswith(prefix) and r.get("startingPosition"):
+        starts[team,date,pid]=r["startingPosition"]
     bio=bios.get(pid,{})
     roles=[k for k in ("guard","forward","center") if bio.get(k)=="1"]
     p=players.setdefault(pid,dict(id=pid,name=(r["firstName"]+" "+r["lastName"]).strip(),position=" / ".join(roles),bio=[bio.get(k,"") for k in ("heightInches","bodyWeightLbs","school","jersey","draftYear","draftNumber","country")],last_date="",games=[]))
@@ -72,6 +75,8 @@ for p in players.values():
     index.append({**p,"records":len(logs)})
     (dest/(p["id"]+".json")).write_text(json.dumps(logs,separators=(",",":")))
 data=dict(season=year,asof=max(p["last_date"] for p in index),keys=labels,players=sorted(index,key=lambda p:p["name"]),fixtures=sorted(fixtures.values()),defense=defense)
+from lineups import nba_starts
+nba_starts(data,starts)
 (dest/"index.json").write_text(json.dumps(data,separators=(",",":")))
 print(len(players),len(games),sum(p["records"] for p in index),data["asof"])
 board=[]
