@@ -1,3 +1,4 @@
+import { bookmakers, selectedBooks } from "./books-catalog.mjs";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -86,7 +87,9 @@ async function refresh(kind, key) {
     const url = odds
       ? "https://api.the-odds-api.com/v4/sports/" +
         (nba ? "basketball_nba" : "americanfootball_nfl") +
-        "/odds/?regions=us&markets=h2h&oddsFormat=american&apiKey=" +
+        "/odds/?bookmakers=" +
+        bookmakers +
+        "&markets=h2h&oddsFormat=american&apiKey=" +
         encodeURIComponent(key)
       : "https://api.balldontlie.io/" +
         (nba ? "" : "nfl/") +
@@ -100,7 +103,9 @@ async function refresh(kind, key) {
       });
       if (!r.ok) throw Error();
       const data = await r.json();
-      const rows = odds ? comparisons(data, now.getTime()) : scores(data);
+      const rows = odds
+        ? comparisons(data.map(selectedBooks), now.getTime())
+        : scores(data);
       const html =
         "<section><time>" +
         now.toISOString() +
@@ -129,5 +134,9 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   await refresh("score", process.env.BALLDONTLIE_API_KEY);
-  await refresh("odds", process.env.ODDS_API_KEY);
+  if (
+    process.env.GITHUB_EVENT_NAME !== "schedule" ||
+    [0, 16, 20].includes(now.getUTCHours())
+  )
+    await refresh("odds", process.env.ODDS_API_KEY);
 }

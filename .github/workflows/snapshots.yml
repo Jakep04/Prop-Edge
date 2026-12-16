@@ -106,7 +106,7 @@ jobs:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/prop-pilot.mjs --check-links
 
-  nba-check:
+  check-three-books:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/tap-lines'
     permissions:
       contents: read
@@ -119,6 +119,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/nba-props.mjs
+      - run: |
+          node scripts/prop-pilot.mjs
+          node scripts/nba-props.mjs
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}

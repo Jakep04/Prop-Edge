@@ -1,3 +1,8 @@
+import {
+  bookmakers,
+  selectedBooks,
+  dailyMoneylines,
+} from "./books-catalog.mjs";
 import fanDuelDestination from "../book-links.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -57,7 +62,7 @@ const markets = ["pass", "rush", "reception"].flatMap((k) => [
   "player_" + k + "_yds",
   "player_" + k + "_yds_alternate",
 ]);
-const regions = ["us", "us2"];
+
 const name = (s) =>
   typeof s === "string"
     ? s.trim().toLowerCase().replace(/[.']/g, "").replace(/\s+/g, " ")
@@ -239,7 +244,7 @@ export async function pilot(
   const { body, remaining } = await get("");
   const now = Date.now(),
     day = new Date(now);
-  // Reserve both existing moneyline requests at each of six daily refreshes.
+  // Reserve both existing moneyline requests at each of three daily refreshes.
   const days =
     new Date(
       Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0),
@@ -248,7 +253,7 @@ export async function pilot(
     1;
   if (!(
     Number.isInteger(remaining) &&
-    remaining >= days * 12 + markets.length * regions.length
+    remaining >= days * dailyMoneylines + (checkLinks ? 2 : markets.length)
   )) {
     console.log("Quota reserve reached or unknown");
     return;
@@ -270,19 +275,20 @@ export async function pilot(
           bookmakers: "fanduel",
           markets: "player_pass_yds,player_pass_yds_alternate",
         }
-      : { regions: regions.join(","), markets: markets.join(",") }),
+      : { bookmakers, markets: markets.join(",") }),
     includeLinks: "true",
     includeSids: "true",
     oddsFormat: "american",
   });
   const normalized = normalizeEvent(
     event,
-    result.body,
+    selectedBooks(result.body),
     fixtures,
     roster,
     Date.now(),
   );
   const { date, away, home, offers } = normalized;
+  console.log("Books", [...new Set(offers.map((q) => q.book))]);
   console.log(
     date,
     away,
@@ -314,16 +320,16 @@ export async function pilot(
     fd.filter((q) => q.links?.game).length,
   );
   // Keep the existing moneyline reserve. Only the optional second game
-  // requests two additional FanDuel markets, once per published snapshot.
+  // requests two additional passing markets, once per published snapshot.
   if (
     secondGame &&
     next &&
     next.id !== event.id &&
-    result.remaining >= days * 12 + 2
+    result.remaining >= days * dailyMoneylines + 2
   ) {
     try {
       const extra = await get("/" + next.id + "/odds", {
-        bookmakers: "fanduel",
+        bookmakers,
         markets: "player_pass_yds,player_pass_yds_alternate",
         includeLinks: "true",
         includeSids: "true",
@@ -331,7 +337,7 @@ export async function pilot(
       });
       const other = normalizeEvent(
         next,
-        extra.body,
+        selectedBooks(extra.body),
         fixtures,
         roster,
         Date.now(),

@@ -1,3 +1,8 @@
+import {
+  bookmakers,
+  selectedBooks,
+  dailyMoneylines,
+} from "./books-catalog.mjs";
 // One upcoming game per refresh. No provider JSON or key is published.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -14,8 +19,8 @@ export function reserve(now) {
     day.getUTCMonth() === month;
     day.setUTCDate(day.getUTCDate() + 1)
   ) {
-    credits += 12;
-    if ([0, 4].includes(day.getUTCDay())) credits += 14;
+    credits += dailyMoneylines;
+    if ([0, 4].includes(day.getUTCDay())) credits += 8;
   }
   return credits;
 }
@@ -54,7 +59,7 @@ export async function nbaProps(key, index, request = fetch, now = Date.now()) {
     return;
   }
   const result = await get("/" + game.id + "/odds", {
-    bookmakers: "fanduel",
+    bookmakers,
     markets: markets.join(","),
     includeLinks: "true",
     includeSids: "true",
@@ -62,12 +67,13 @@ export async function nbaProps(key, index, request = fetch, now = Date.now()) {
   });
   const event = normalizeEvent(
     game,
-    result.body,
+    selectedBooks(result.body),
     index.fixtures,
     index,
     now,
     "NBA",
   );
+  console.log("Books", [...new Set(event.offers.map((q) => q.book))]);
   console.log(
     event.away,
     event.home,
