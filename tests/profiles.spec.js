@@ -22,15 +22,18 @@ test("featured photograph and listing-only profile stay separate", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Explore players" }).click();
   await page.locator("#playerSearch").fill("Patrick Mahomes");
-  await page.locator("#nflResults button").first().click();
-  await expect(page.locator("#profileHero img")).toHaveAttribute(
+  await expect(page.locator("#nflResults button img").first()).toHaveAttribute(
     "src",
     "assets/00-0033873.webp",
   );
-  await expect(page.locator("#profileHero .photoDate")).toHaveText(
-    "Photo · 2023",
+  await page.locator("#nflResults button").first().click();
+  await expect(
+    page.locator("#profileHero img,#bioPanel,.photoDate"),
+  ).toHaveCount(0);
+  await expect(page.locator("#profile")).not.toContainText("Texas Tech");
+  await expect(page.locator("#credits")).toContainText(
+    "Patrick Mahomes (2023)",
   );
-  await expect(page.locator("#bioPanel")).toContainText("Texas Tech");
   await page.locator("#profile button").first().click();
   await page.locator("#nbaLoad").click();
   const p = require("../data/nba/index.json").players.find((p) => !p.records);
@@ -39,7 +42,9 @@ test("featured photograph and listing-only profile stay separate", async ({
   await page.locator('#nflResults button[data-id="' + p.id + '"]').click();
   await expect(page.locator("#profileHero img")).toHaveCount(0);
   await expect(page.locator("#profileHero .photoDate")).toHaveCount(0);
-  await expect(page.locator("#bioPanel dd").first()).toBeVisible();
+  await expect(page.locator("#profileHero h1")).toHaveText(
+    p.name.toUpperCase(),
+  );
   await expect(page.locator("#profileBody")).toContainText("No verified");
   await expect(page.locator("#profileTabs button")).toHaveCount(0);
 });
@@ -70,10 +75,11 @@ test("compact research handles completed schedules and missing stats", async ({
   );
   await page.locator("#playerSearch").fill("Luka");
   await page.locator('#nflResults button[data-id="1629029"]').click();
-  await expect(page.locator("#bioPanel dl")).toBeHidden();
+  await expect(page.locator("#bioPanel")).toHaveCount(0);
+  await page.locator("#profileTabs").getByText("More").click();
+  await page.locator("#profileTabs").getByText("Overview").click();
   await expect(page.locator(".windows")).toBeVisible();
-  await page.getByText("Player bio", { exact: true }).click();
-  await expect(page.locator("#bioPanel dl")).toBeVisible();
+  await expect(page.locator("#profile")).not.toContainText("Player bio");
 });
 
 test.describe("Intercepted box scores", () => {
@@ -92,6 +98,8 @@ test.describe("Intercepted box scores", () => {
     await page.goto("/");
     await page.locator("#nbaLoad").click();
     await page.locator(".pulseCard").filter({ hasText: "Luka" }).click();
+    await page.locator("#profileTabs").getByText("More").click();
+    await page.locator("#profileTabs").getByText("Overview").click();
     await page
       .getByLabel("Player metric")
       .selectOption("points_rebounds_assists");

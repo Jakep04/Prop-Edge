@@ -25,3 +25,31 @@ The 30 square portraits use player IDs as filenames. The football and basketball
 - NFL first team uses the [nflverse depth chart release](https://github.com/nflverse/nflverse-data/releases/tag/depth_charts) under the repository's CC BY 4.0 declaration. We match the latest snapshot by team and GSIS ID to players marked active in both roster sources. First team means rank one for a listed position within the selected unit. Published formations can have more or fewer than eleven names, including return and specialist roles. This is a dated depth chart, not confirmation of who will start a particular game. If the chart cannot be retrieved or is more than a week behind the roster, active listings remain available.
 - NBA starters use the CC0 PlayerStatistics startingPosition field from the team's latest recorded regular-season box score, matched on team, date and person ID. We show the starter filter only when five recognized positions are present. Last game includes listed players who did not play. All listings can include former players.
 - Game logs display an approximation sign on rounded values. Tap to see the source precision. Hit rates and summaries use unrounded records.
+
+## NFL player lines · 2026-12-16 UTC
+
+[Provider terms](https://the-odds-api.com/terms-and-conditions.html) allow display in user-facing analytical tools and prohibit standalone data redistribution. The integration renders a game-specific HTML selection control for the app. No provider response archive, public odds API or download feature. The existing Actions secret is scoped to the provider step. The request uses HTTPS, refuses redirects and logs aggregate counts and credit headers. Verify final availability and settlement with the operator.
+
+[Event API](https://the-odds-api.com/liveapi/guides/v4/) and [market catalog](https://the-odds-api.com/sports-odds-data/betting-markets.html) document event-specific props and alternates. [Read-only pilot](https://github.com/Jakep04/Prop-Edge/actions/runs/49824644197) matched the December 17 SF at LAC fixture by home team, away team and Eastern date. Checked the response event ID, sport, teams and kickoff. Required an unambiguous player name on those teams with a confirmed weekly roster entry. Names are not stable provider IDs. Roster status does not guarantee participation.
+
+| Market | Main outcomes | Alternate outcomes |
+| --- | ---: | ---: |
+| Passing yards | 46 | 274 |
+| Rushing yards | 115 | 463 |
+| Receiving yards | 203 | 775 |
+
+Counts include sides across 12 returned books and 12 matched players. These are provider observations, not independent validation of prices with each book. Regions us and us2 cover a subset of books. The app accepts additional returned over/under markets and only grades mapped statistics. The pilot requests six market keys. Distinct sportsbook rules, market suspensions and local availability require operator confirmation.
+
+[Bookmaker deep links](https://the-odds-api.com/releases/deep-links.html) document individual outcomes and events. No verified third-party FanDuel full-slip prefill mechanism was established. Homepages and Copy picks do not prefill selections.
+
+## Section 3 · full-slip and single-pick evidence
+
+[SharpSports coverage](https://docs.sharpsports.io/docs/book-compatability) lists FanDuel. Its [straight-to-sportsbook guide](https://docs.sharpsports.io/docs/straight-to-sportsbook) documents a single provider-hosted parlay URL with ordered MarketSelection IDs and corresponding explicit lines. This is a provider redirect. It does not establish access to FanDuel’s native Share link generator. The [marketSelection list](https://docs.sharpsports.io/reference/marketselection-list) requires a private key and directs developers to a betPlace subscription. No existing entitlement or zero-cost production access was verified. The [routing guide](https://docs.sharpsports.io/docs/creating-links-for-markets) distinguishes mobile webviews from mobile web and flags the latter as unsupported. Safari-to-app handoff needs separate verification. Direct FanDuel partner pages returned HTTP 403 here.
+
+[The Odds API](https://the-odds-api.com/releases/deep-links.html) supplies individual links with includeLinks and identifier metadata with includeSids. The [branch check](https://github.com/Jakep04/Prop-Edge/actions/runs/49827300658) used two credits for FanDuel passing yards and alternates in SF at LAC. The provider returned 24 matched outcomes across two players. All 24 selection URLs passed domain, parameter and supplied identifier checks. No destination was opened. This does not establish app behavior or multi-leg support. Never concatenate URLs or treat those identifiers as SharpSports IDs.
+
+## Direct FanDuel link experiment
+
+The [second test run](https://github.com/PropEdgeCo/Prop-Edge/actions/runs/49876825042) produced two indexed links from current individual selections. The tester reported both worked. Each contained two passing-yard selections including one alternate. One spanned two games and the other used one game. This is limited user feedback. FanDuel's [iOS association file](https://sportsbook.fanduel.com/.well-known/apple-app-site-association) covers the sportsbook domain but does not document the indexed query format or guarantee app behavior.
+
+The integrated flow is experimental. Review every leg in FanDuel, especially same-game combinations and alternate thresholds. The link carries market and selection identifiers. It cannot lock prices, guarantee availability, verify the resulting slip or submit a wager. Copy picks remains available separately. No SharpSports subscription or new API key is required.

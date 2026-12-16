@@ -102,6 +102,7 @@ async function openRef(ref) {
       drawDirectory();
       const link = [...results.children].find((b) => b.dataset.id === ref.id);
       if (link) {
+        if (ref.origin) link.chartOrigin = ref.origin;
         link.click();
         return;
       }
@@ -117,6 +118,7 @@ function drawBoard() {
   );
   board.replaceChildren();
   board.hidden = !pinned.length && !history.length;
+  $("boardHint").hidden = !board.hidden;
   if (board.hidden) return;
   const head = node("div", null, "trendsHead"),
     rail = node("div", null, "watchRail");
@@ -135,7 +137,7 @@ function drawBoard() {
     );
   for (const ref of [...pinned, ...history]) {
     const card = action("", () => openRef(ref), "watchCard");
-    if (ref.kind === "player") decoratePlayer(card, ref.id, ref.name);
+
     const label = node("span");
     label.append(
       node(
@@ -161,92 +163,25 @@ function allPlayers() {
   research();
 }
 let slipTimer;
-function setupExplorer(d, root, line, out, draw) {
-  const controls = node("div", null, "exploreControls");
-  const range = node("div", null, "ranges");
-  const games = d.games.filter((g) => g.season_type === "REG");
-  const cutoff = d.context?.fixtures?.[0]?.[0] || d.season + "-08-01";
-  const season = games.filter((g) => g.date >= cutoff);
-  const windows = [5, 10, 20]
-    .filter((n) => n <= games.length)
-    .map((n) => ["L" + n, games.slice(0, n)]);
-  if (season.length) windows.push(["Season", season]);
-  if (!windows.length) windows.push(["All", games]);
-  function activate(button, sample) {
-    line.sample = sample;
-    line.windowLabel = button.textContent;
-    for (const b of range.children)
-      b.setAttribute("aria-pressed", String(b === button));
-  }
-  for (const [title, sample] of windows) {
-    const b = action(title, () => {
-      activate(b, sample);
-      draw();
-    });
-    range.append(b);
-  }
-  activate(range.firstChild, windows[0][1]);
-  const stepper = node("div", null, "lineStepper");
-  function adjust(delta) {
-    if (!Number.isFinite(line.valueAsNumber)) {
-      line.focus();
-      return;
-    }
-    line.value = String(Number((line.valueAsNumber + delta).toFixed(6)));
-    draw();
-  }
-  const minus = action("−", () => adjust(-0.5)),
-    plus = action("+", () => adjust(0.5));
-  minus.setAttribute("aria-label", "Decrease line by 0.5");
-  plus.setAttribute("aria-label", "Increase line by 0.5");
-  line.placeholder = "Your line";
-  line.oninput = draw;
-  const reset = action("Use avg", () => {
-    const values = line.sample.map(
-      (g) => g.stats[root.querySelector("select").value],
-    );
-    if (values.length && values.every(Number.isFinite)) {
-      line.value = average(values).toFixed(2);
-      draw();
-    }
-  });
-  reset.id = "useAverage";
-  stepper.append(minus, line, plus, reset);
-  controls.append(range, stepper);
-  root.insertBefore(controls, out);
-}
-function drawExplorer(d, key, out, add, line) {
-  const games = line.sample;
+function offerActions(d, key, out, quote, games, windowName) {
   const values = games.map((g) => g.stats[key]);
-  const complete = values.length > 0 && values.every(Number.isFinite);
-  $("useAverage").disabled = !complete;
-  const threshold = line.valueAsNumber;
-  const has = Number.isFinite(threshold);
-  const caption = node("div", null, "sampleSummary");
-  const n = games.length;
-  const windowLabel = line.windowLabel;
-  const windowName =
-    windowLabel === "Season" ? d.season + " season" : windowLabel;
-  caption.append(
-    node("span", windowName + " · " + n + (n === 1 ? " game" : " games")),
-    node(
-      "strong",
-      complete ? "Avg " + average(values).toFixed(2) : "Incomplete data",
-    ),
-  );
-  out.append(caption);
-  plotHistory(d, key, out, line, games);
-  if (has && complete) {
+  const threshold = quote.line,
+    n = values.length;
+  if (n && values.every(Number.isFinite)) {
     const actions = node("div", null, "pickButtons");
     const pushes = values.filter((v) => v === threshold).length;
-    for (const side of ["Over", "Under"]) {
+    for (const side of [quote.side]) {
       const hits = values.filter((v) =>
         side === "Over" ? v > threshold : v < threshold,
       ).length;
-      const title = "Add " + side + " " + line.value;
+      const title = side + " " + threshold;
       const b = action(
         "",
         () => {
+          if (!currentOffers(d).includes(quote)) {
+            renderProfile("Props");
+            return;
+          }
           const playerId = selectedProfile.league + "-" + d.id;
           const leg = {
             name: d.name + " · " + marketLabel(key) + " · " + windowName,
@@ -259,10 +194,19 @@ function drawExplorer(d, key, out, add, line) {
             pushes,
             playerId,
             market: key,
+            book: quote.book,
+            event: quote.event,
+            price: quote.price,
+            bookId: quote.bookId,
+            expiresAt: quote.expiresAt,
+            matchup: d.propEvent.away ? eventLabel(d.propEvent) : undefined,
           };
-          const prior = legs.findIndex(
-            (x) => x.playerId === playerId && x.market === key,
-          );
+          const prior = legs.findIndex((x) => legMatch(x, quote));
+          if (prior >= 0 && samePick(legs[prior], quote)) {
+            legs.splice(prior, 1);
+            renderLegs();
+            return;
+          }
           if (prior >= 0) legs[prior] = leg;
           else legs.push(leg);
           renderLegs();
@@ -277,7 +221,8 @@ function drawExplorer(d, key, out, add, line) {
         },
         side,
       );
-      b.setAttribute("aria-label", title);
+      b.quote = quote;
+      b.pickLabel = title;
       b.append(
         node("strong", title),
         node(
@@ -285,6 +230,7 @@ function drawExplorer(d, key, out, add, line) {
           hits + "/" + n + " · " + ((100 * hits) / n).toFixed(1) + "%",
         ),
       );
+      setProfileAction(b);
       actions.append(b);
     }
     out.append(
@@ -299,16 +245,14 @@ function drawExplorer(d, key, out, add, line) {
       ),
     );
   }
-  if (has) hitTable(d, key, threshold, out);
-  researchActions(d, key, out, add, line);
 }
-
 function validLeg(p) {
   return (
     p &&
     typeof p.name === "string" &&
     Number.isFinite(p.line) &&
-    Number.isFinite(p.mean) &&
+    (Number.isFinite(p.mean) ||
+      (p.mean === null && p.event && p.book && Number.isFinite(p.price))) &&
     (!p.side || ["Over", "Under"].includes(p.side)) &&
     (p.n === undefined ||
       ([p.n, p.hits, p.pushes].every(Number.isInteger) &&
@@ -355,7 +299,7 @@ function fillLegs(target, picks, editable) {
       const empty = node("div", null, "emptyParlay");
       empty.append(
         node("h3", "Build your first pick"),
-        node("p", "Choose a player, open Props and set a line.", "muted"),
+        node("p", "Choose a posted line in Find NFL props.", "muted"),
         action("Find a player", allPlayers, "btn"),
       );
       target.append(empty);
@@ -367,6 +311,29 @@ function fillLegs(target, picks, editable) {
     target.append(
       node("small", "Same player · outcomes may be related", "accent"),
     );
+  const games = picks.map((p) => p.event).filter(Boolean);
+  if (new Set(games).size < games.length)
+    target.append(
+      node("small", "Same game · combination unverified", "accent"),
+    );
+  if (new Set(picks.map((p) => p.book).filter(Boolean)).size > 1)
+    target.append(
+      node("small", "Multiple books · review separately", "accent"),
+    );
+  if (
+    new Set(
+      picks.map((p) =>
+        JSON.stringify([
+          p.event,
+          p.playerId || p.name,
+          p.market,
+          p.line,
+          p.side,
+        ]),
+      ),
+    ).size < picks.length
+  )
+    target.append(node("small", "Duplicate picks · check slip", "accent"));
   picks.forEach((p, i) => {
     const row = node("div", null, "leg"),
       info = node("div", null, "leginfo");
@@ -374,9 +341,24 @@ function fillLegs(target, picks, editable) {
       node("strong", p.name),
       node(
         "div",
-        (p.side || "Over") + " " + p.line + " · Avg " + p.mean.toFixed(2),
+        (p.side || "Over") +
+          " " +
+          p.line +
+          (Number.isFinite(p.mean) ? " · Avg " + p.mean.toFixed(2) : ""),
       ),
     );
+    if (p.book)
+      info.append(
+        node(
+          "small",
+          [p.matchup || p.event, p.book, priceText(p.price)]
+            .filter(Boolean)
+            .join(" · "),
+          "muted",
+        ),
+      );
+    const status = legStatus(p);
+    if (status) info.append(node("small", status, "accent"));
     if (p.n)
       info.append(
         node(
@@ -392,6 +374,7 @@ function fillLegs(target, picks, editable) {
           "accent",
         ),
       );
+    if (editable && target.id === "legs" && p.book) reviewActions(info, p, i);
     row.append(info);
     if (editable) {
       const remove = action(
@@ -423,6 +406,19 @@ function renderLegs() {
   fillLegs($("legs"), legs, true);
   fillLegs($("miniLegs"), legs, true);
   persist("draft", legs);
+  resetHandoff();
+  updateBookButtons();
+  $("slipTools").hidden =
+    $("copyPicks").hidden =
+    $("reviewPicks").hidden =
+      !legs.length;
+  $("reviewPicks").textContent = "Review picks · " + legs.length;
+  $("slipSize").parentElement.setAttribute(
+    "aria-label",
+    "Open parlay builder" + (legs.length ? " · " + legs.length + " picks" : ""),
+  );
+  $("copyText").hidden = true;
+  $("copyStatus").textContent = "";
 }
 function renderSaved() {
   $("savedSlips").hidden = !legs.length && !saved.length;
@@ -484,6 +480,133 @@ $("saveSlip").onclick = () => {
   persist("saved", saved);
   renderSaved();
   $("saveSlip").disabled = true;
+};
+for (const panel of document.querySelectorAll(".bookLab")) setupLab(panel);
+$("reviewPicks").onclick = () => {
+  $("builderLab").open = false;
+  $("selectionHead").scrollIntoView({ block: "center" });
+  ($("makeParlay").hidden ? $("copyPicks") : $("makeParlay")).focus({
+    preventScroll: true,
+  });
+};
+function pickText() {
+  return legs
+    .map((p) =>
+      [
+        p.matchup || p.event,
+        p.name,
+        (p.side || "Over") + " " + p.line,
+        p.book,
+        priceText(p.price),
+        legStatus(p),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    )
+    .join("\n");
+}
+$("copyPicks").onclick = async () => {
+  const text = pickText();
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copyStatus").textContent = "Picks copied · check lines with each book";
+  } catch {
+    const area = $("copyText");
+    area.value = text;
+    area.hidden = false;
+    area.select();
+    $("copyStatus").textContent = "Select and copy picks";
+  }
+};
+function currentHandoff() {
+  return legs.length >= 2 ? fanDuelParlay(legs, liveBooks()) : null;
+}
+let handoffExpiry;
+function resetHandoff() {
+  clearTimeout(handoffExpiry);
+  $("fdActions").hidden = true;
+  $("openFD").removeAttribute("href");
+  $("fdText").hidden = true;
+  $("fdText").value = "";
+  $("copyStatus").textContent = "";
+  const ready = currentHandoff();
+  if (ready) {
+    const expiry = Math.min(...legs.map((p) => Date.parse(p.expiresAt)));
+    handoffExpiry = setTimeout(
+      renderLegs,
+      Math.max(1, expiry - Date.now() + 1),
+    );
+  }
+  $("makeParlay").hidden = !ready;
+  $("parlayHint").textContent = ready
+    ? "FanDuel · Check every pick before placing a bet."
+    : legs.length < 2
+      ? "Choose two or more FanDuel picks."
+      : "FanDuel full-slip link unavailable · Check each pick and sportsbook.";
+}
+$("makeParlay").onclick = async () => {
+  const before = currentHandoff();
+  if (!before) return resetHandoff();
+  const button = $("makeParlay");
+  button.disabled = true;
+  button.textContent = "Checking lines…";
+  try {
+    await loadBooks(true);
+    const url = currentHandoff();
+    if (!url || before !== url) {
+      resetHandoff();
+      $("copyStatus").textContent = "Slip or lines changed. Review your picks.";
+      return;
+    }
+    button.hidden = true;
+    $("openFD").href = url;
+    $("shareFD").hidden = typeof navigator.share !== "function";
+    $("fdActions").hidden = false;
+    $("parlayHint").textContent =
+      "Experimental · Confirm all " +
+      legs.length +
+      " picks in FanDuel. Lines can change.";
+    $("openFD").focus({ preventScroll: true });
+  } finally {
+    button.disabled = false;
+    button.textContent = "Make Parlay";
+  }
+};
+function checkedHandoff() {
+  const url = currentHandoff();
+  if (url && url === $("openFD").getAttribute("href")) return url;
+  renderLegs();
+  $("copyStatus").textContent = "Link expired or changed. Review picks.";
+  return null;
+}
+$("openFD").onclick = (event) => {
+  if (!checkedHandoff()) event.preventDefault();
+};
+$("copyFD").onclick = async () => {
+  const url = checkedHandoff();
+  if (!url) return;
+  try {
+    await navigator.clipboard.writeText(url);
+    if ($("openFD").href === url)
+      $("copyStatus").textContent = "FanDuel link copied";
+  } catch {
+    if ($("openFD").href !== url || !checkedHandoff()) return;
+    const field = $("fdText");
+    field.hidden = false;
+    field.value = url;
+    field.select();
+    $("copyStatus").textContent = "Select and copy the link";
+  }
+};
+$("shareFD").onclick = async () => {
+  const url = checkedHandoff();
+  if (!url) return;
+  try {
+    await navigator.share({ url });
+  } catch (error) {
+    if (error.name !== "AbortError")
+      $("copyStatus").textContent = "Sharing unavailable. Use Copy link.";
+  }
 };
 renderLegs();
 renderSaved();

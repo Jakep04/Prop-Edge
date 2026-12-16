@@ -23,10 +23,11 @@ test('NFL historical props count pushes and refuse missing values',async({page})
  await page.locator('#nflResults').getByRole('button',{name:/Synthetic test player/}).click();
  await expect(page.locator('#profileBody')).toContainText('test-only');
  await page.locator('#profileTabs').getByRole('button',{name:'Props',exact:true}).click();
- await page.locator('#profileBody select').selectOption('rushing_yards');
- await page.getByLabel('Historical prop line').fill('20');
+ await require("./offers")(page,[{market:"rushing_yards",line:20},{market:"receiving_yards",line:20}]);
+ await page.locator("[data-market=rushing_yards]").click();
  await page.getByText(/All windows/).click();
  await expect(page.getByRole('table',{name:'Historical hit rates'}).locator('tbody td')).toHaveText(['Last 5','1/5 (20.0%)','2/5','2/5']);
- await page.locator('#profileBody select').selectOption('receiving_yards');
+ await page.locator("[data-market=receiving_yards]").click();
+ await expect(page.locator("[data-market=receiving_yards] strong").first()).toHaveText("1/4");
  await expect(page.locator('#profileBody')).toContainText('incomplete metric coverage');
 });

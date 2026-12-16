@@ -1,0 +1,424 @@
+import fanDuelDestination from "../book-links.js";
+import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const sport = "americanfootball_nfl";
+const teams = {
+  ARI: "Arizona Cardinals",
+  ATL: "Atlanta Falcons",
+  BAL: "Baltimore Ravens",
+  BUF: "Buffalo Bills",
+  CAR: "Carolina Panthers",
+  CHI: "Chicago Bears",
+  CIN: "Cincinnati Bengals",
+  CLE: "Cleveland Browns",
+  DAL: "Dallas Cowboys",
+  DEN: "Denver Broncos",
+  DET: "Detroit Lions",
+  GB: "Green Bay Packers",
+  HOU: "Houston Texans",
+  IND: "Indianapolis Colts",
+  JAX: "Jacksonville Jaguars",
+  KC: "Kansas City Chiefs",
+  LA: "Los Angeles Rams",
+  LAC: "Los Angeles Chargers",
+  LV: "Las Vegas Raiders",
+  MIA: "Miami Dolphins",
+  MIN: "Minnesota Vikings",
+  NE: "New England Patriots",
+  NO: "New Orleans Saints",
+  NYG: "New York Giants",
+  NYJ: "New York Jets",
+  PHI: "Philadelphia Eagles",
+  PIT: "Pittsburgh Steelers",
+  SEA: "Seattle Seahawks",
+  SF: "San Francisco 49ers",
+  TB: "Tampa Bay Buccaneers",
+  TEN: "Tennessee Titans",
+  WAS: "Washington Commanders",
+};
+const stats = {
+  pass_yds: "passing_yards",
+  rush_yds: "rushing_yards",
+  reception_yds: "receiving_yards",
+  pass_attempts: "attempts",
+  pass_completions: "completions",
+  pass_interceptions: "passing_interceptions",
+  pass_tds: "passing_tds",
+  rush_attempts: "carries",
+  rush_tds: "rushing_tds",
+  receptions: "receptions",
+  reception_tds: "receiving_tds",
+};
+const markets = ["pass", "rush", "reception"].flatMap((k) => [
+  "player_" + k + "_yds",
+  "player_" + k + "_yds_alternate",
+]);
+const regions = ["us", "us2"];
+const name = (s) =>
+  typeof s === "string"
+    ? s.trim().toLowerCase().replace(/[.']/g, "").replace(/\s+/g, " ")
+    : "";
+export function matchup(e, fixtures, now) {
+  if (
+    !e ||
+    e.sport_key !== sport ||
+    !/^[a-f0-9]{32}$/.test(e.id) ||
+    !(Date.parse(e.commence_time) > now)
+  )
+    return;
+  const date = new Date(e.commence_time).toLocaleDateString("sv-SE", {
+    timeZone: "America/New_York",
+  });
+  return fixtures.find(
+    ([day, a, h]) =>
+      date === day && teams[a] === e.away_team && teams[h] === e.home_team,
+  );
+}
+export function normalizeEvent(event, data, fixtures, roster, now) {
+  const fixture = matchup(event, fixtures, now);
+  if (
+    !fixture ||
+    !["id", "sport_key", "commence_time", "away_team", "home_team"].every(
+      (k) => data?.[k] === event[k],
+    )
+  )
+    throw Error("Event mismatch");
+  const [date, away, home] = fixture;
+  const players = roster.players.filter((p) =>
+    [away, home].includes(p.last_recorded_team),
+  );
+  const offers = [];
+  for (const b of data.bookmakers || []) {
+    if (!b.title || typeof b.title !== "string" || !b.key) continue;
+    for (const m of b.markets || []) {
+      if (!/^player_[a-z0-9_]+$/.test(m.key)) continue;
+      const key = m.key.slice(7).replace(/_alternate$/, "");
+      const updated = Date.parse(m.last_update),
+        expires = Math.min(
+          updated + 15 * 60000,
+          Date.parse(event.commence_time),
+        );
+      if (!(updated <= now && expires > now)) continue;
+      for (const o of m.outcomes || []) {
+        const matches = players.filter(
+          (p) => name(p.name) === name(o.description),
+        );
+        if (
+          matches.length !== 1 ||
+          !matches[0].id ||
+          !matches[0].confirmed ||
+          matches[0].week !== roster.week ||
+          !["Over", "Under"].includes(o.name) ||
+          !Number.isFinite(o.point) ||
+          !Number.isInteger(o.price) ||
+          Math.abs(o.price) < 100
+        )
+          continue;
+        const p = matches[0];
+        const links = {
+          selection: o.link,
+          selectionId: o.sid,
+          marketId: m.sid,
+          game: b.link,
+          gameId: b.sid,
+        };
+        const dest = fanDuelDestination(b.key, links);
+        const verified =
+          dest?.kind === "selection"
+            ? { selection: o.link, selectionId: o.sid, marketId: m.sid || "" }
+            : dest
+              ? { game: b.link, gameId: b.sid }
+              : null;
+        offers.push({
+          links: verified,
+          player: p.id,
+          playerName: p.name,
+          team: p.last_recorded_team,
+          event: event.id,
+          book: b.title,
+          bookId: b.key,
+          market: stats[key] || "player_" + key,
+          side: o.name,
+          line: o.point,
+          price: o.price,
+          alternate: m.key.endsWith("_alternate"),
+          updatedAt: m.last_update,
+          expiresAt: new Date(expires).toISOString(),
+        });
+      }
+    }
+  }
+  // A single outcome URL must not resolve to multiple distinct picks.
+  const targets = new Map();
+  for (const q of offers) {
+    const url = q.links?.selection;
+    if (!url) continue;
+    const parsed = new URL(url);
+    const key =
+      parsed.searchParams.get("marketId") +
+      ":" +
+      parsed.searchParams.get("selectionId");
+    const previous = targets.get(key) || [];
+    previous.push(q);
+    targets.set(key, previous);
+  }
+  for (const rows of targets.values()) {
+    if (
+      new Set(
+        rows.map((q) => JSON.stringify([q.player, q.market, q.side, q.line])),
+      ).size > 1
+    )
+      for (const q of rows) q.links = null;
+  }
+  return {
+    id: event.id,
+    startsAt: event.commence_time,
+    date,
+    away,
+    home,
+    offers,
+  };
+}
+export async function pilot(
+  key,
+  request = fetch,
+  checkLinks = false,
+  secondGame = false,
+) {
+  if (!key) throw Error("Missing key");
+  const read = (k) => JSON.parse(readFileSync("data/nfl/" + k + ".json"));
+  const { fixtures } = read("context"),
+    roster = read("roster");
+  async function get(path, params = {}) {
+    const url = new URL(
+      "https://api.the-odds-api.com/v4/sports/" + sport + "/events" + path,
+    );
+    url.search = new URLSearchParams({ ...params, apiKey: key });
+    const res = await request(url, {
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      console.log("Provider status", res.status);
+      throw Error();
+    }
+    const remaining = Number(res.headers.get("x-requests-remaining"));
+    console.log(
+      "Remaining credits",
+      remaining,
+      "Last cost",
+      Number(res.headers.get("x-requests-last")),
+    );
+    return { body: await res.json(), remaining };
+  }
+  const { body, remaining } = await get("");
+  const now = Date.now(),
+    day = new Date(now);
+  // Reserve both existing moneyline requests at each of six daily refreshes.
+  const days =
+    new Date(
+      Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0),
+    ).getUTCDate() -
+    day.getUTCDate() +
+    1;
+  if (!(
+    Number.isInteger(remaining) &&
+    remaining >= days * 12 + markets.length * regions.length
+  )) {
+    console.log("Quota reserve reached or unknown");
+    return;
+  }
+  const upcoming = body
+    .filter(
+      (e) =>
+        matchup(e, fixtures, now) && Date.parse(e.commence_time) > now + 900000,
+    )
+    .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time));
+  const [event, next] = upcoming;
+  if (!event) {
+    console.log("No matching upcoming game");
+    return;
+  }
+  const result = await get("/" + event.id + "/odds", {
+    ...(checkLinks
+      ? {
+          bookmakers: "fanduel",
+          markets: "player_pass_yds,player_pass_yds_alternate",
+        }
+      : { regions: regions.join(","), markets: markets.join(",") }),
+    includeLinks: "true",
+    includeSids: "true",
+    oddsFormat: "american",
+  });
+  const normalized = normalizeEvent(
+    event,
+    result.body,
+    fixtures,
+    roster,
+    Date.now(),
+  );
+  const { date, away, home, offers } = normalized;
+  console.log(
+    date,
+    away,
+    home,
+    "returned books",
+    result.body.bookmakers.length,
+    "matched books",
+    new Set(offers.map((o) => o.bookId)).size,
+    "matched players",
+    new Set(offers.map((o) => o.player)).size,
+  );
+  for (const market of new Set(offers.map((o) => o.market))) {
+    const rows = offers.filter((o) => o.market === market);
+    console.log(
+      market,
+      "main",
+      rows.filter((o) => !o.alternate).length,
+      "alternate",
+      rows.filter((o) => o.alternate).length,
+    );
+  }
+  const fd = offers.filter((q) => q.bookId === "fanduel");
+  console.log(
+    "Matched FanDuel outcomes",
+    fd.length,
+    "validated selection links",
+    fd.filter((q) => q.links?.selection).length,
+    "event fallbacks",
+    fd.filter((q) => q.links?.game).length,
+  );
+  // Keep the existing moneyline reserve. Only the optional second game
+  // requests two additional FanDuel markets, once per published snapshot.
+  if (
+    secondGame &&
+    next &&
+    next.id !== event.id &&
+    result.remaining >= days * 12 + 2
+  ) {
+    try {
+      const extra = await get("/" + next.id + "/odds", {
+        bookmakers: "fanduel",
+        markets: "player_pass_yds,player_pass_yds_alternate",
+        includeLinks: "true",
+        includeSids: "true",
+        oddsFormat: "american",
+      });
+      const other = normalizeEvent(
+        next,
+        extra.body,
+        fixtures,
+        roster,
+        Date.now(),
+      );
+      if (other.offers.length) normalized.additional = [other];
+    } catch {
+      console.log("Second matchup unavailable");
+    }
+  }
+  return normalized;
+}
+// Render a single app-specific control. Never persist provider JSON or request URLs.
+export function renderCard(event) {
+  const escape = (v) =>
+    String(v)
+      .replaceAll("&", "&amp;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+  const attrs = (obj) =>
+    Object.entries(obj)
+      .map(([k, v]) => "data-" + k + '="' + escape(v) + '"')
+      .join(" ");
+  const { id, date, away, home, startsAt, offers } = event;
+  const rows = offers.map((q) => {
+    const data = {
+      ...(q.links ? { links: JSON.stringify(q.links) } : {}),
+      player: q.player,
+      name: q.playerName,
+      team: q.team,
+      book: q.book,
+      provider: q.bookId,
+      market: q.market,
+      side: q.side,
+      line: q.line,
+      price: q.price,
+      alt: Number(q.alternate),
+      updated: q.updatedAt,
+      expires: q.expiresAt,
+    };
+    return (
+      "<option " +
+      attrs(data) +
+      ">" +
+      escape(
+        [
+          q.playerName,
+          q.market.replaceAll("_", " "),
+          q.book,
+          q.alternate ? "Alt" : "Main",
+          q.side,
+          q.line,
+          q.price > 0 ? "+" + q.price : q.price,
+        ].join(" · "),
+      ) +
+      "</option>"
+    );
+  });
+  return (
+    "<section " +
+    attrs({ id, date, away, home, start: startsAt }) +
+    "><h3>" +
+    escape(away + " @ " + home + " · " + date) +
+    "</h3><label>Compare NFL lines<select>" +
+    rows.join("\n") +
+    "</select></label><small>The Odds API · Check prices with each book</small></section>"
+  );
+}
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  const key = process.env.ODDS_API_KEY;
+  const publish = process.argv.includes("--card");
+  const day = new Date();
+  // At most one scheduled card per Thursday and Sunday UTC.
+  const card = "data/nfl-lines.html";
+  if (publish && process.env.GITHUB_EVENT_NAME === "schedule") {
+    if (![0, 4].includes(day.getUTCDay())) process.exit(0);
+    if (day.getUTCHours() < 16) process.exit(0);
+    try {
+      if (
+        readFileSync(card, "utf8").includes(
+          'data-run="' + day.toISOString().slice(0, 10) + '"',
+        )
+      )
+        process.exit(0);
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+    }
+  }
+  pilot(key, fetch, process.argv.includes("--check-links"), publish)
+    .then((event) => {
+      if (!event) return;
+      const html = [event, ...(event.additional || [])]
+        .map(renderCard)
+        .join("\n");
+      if (html.includes(key)) throw Error();
+      if (publish)
+        writeFileSync(
+          card,
+          html.replace(
+            "<section ",
+            '<section data-run="' + day.toISOString().slice(0, 10) + '" ',
+          ),
+        );
+    })
+    .catch(() => {
+      console.error(
+        "NFL pilot unavailable. No provider payload or request URL logged.",
+      );
+      process.exitCode = 1;
+    });
+}

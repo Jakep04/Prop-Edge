@@ -96,3 +96,61 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Add date-stamped depth chart roles to the NFL import and five-player last-game starting groups to the NBA import. Preserve access to all historical listings.
 - [x] Inspect both sports at 320, 390, 768, 1024 and 1440 px. Review data joins for 32 NFL teams and 30 NBA teams. The local profile audit checked 205,253 NFL summaries and 35,041 NBA rows.
 - [x] Local Playwright suite passed 42 tests including both league views, filters, position sorting controls, roster return and empty state. Existing NBA and NFL index fields were compared to the previous commit and matched.
+
+## Mobile review — Section 1
+
+- [x] Start from main at a763d8f5, review existing profiles, grading, My Board, workflows and tests, and check for overlapping work.
+- [x] Put league search, My Board and games first. Open players on Props with Game Log and More. Restore the filtered roster on Back.
+- [x] Show regular-season L5/L10/L15 and Season history. Exclude missing observations. Show averages without a quote and hit counts only for a quoted threshold.
+- [x] Provide two selectors for posted NFL lines, including each book’s alternate lines. No manual player-page threshold. Check changed grades, pushes, unavailable quotes and expiration with isolated browser fixtures.
+- [x] Capture [phone screenshots](.github/review/props-first) with existing repository data in emulated iPhone 13 WebKit.
+- [x] Section 2 pilot — check event-level access, display terms, freshness, identity matching and returned books within the free quota. Use published lines only. See the coverage limits below.
+- [ ] Section 3 — verify authorized FanDuel full-slip support and physical iPhone behavior separately.
+
+The optional NFL propEvent presentation input in props.js expects an upcoming event ID and start time plus normalized offers tied to that event and player. Each offer carries a market, book, side, threshold, price, update and expiry timestamps and an optional alternate flag. Section 2 connects this input to the rendered NFL card when fresh. No claim of continuous coverage or physical-device verification.
+
+Local verification passed all 52 Playwright cases in 2.6 minutes on desktop Chromium and iPhone 13 WebKit emulation with retries disabled and a local server on port 8097. The 10 focused cases also passed separately. Tested widths included 320, 390 and 1280 pixels. git diff --cached --check passed.
+
+## Section 2 · NFL Compare Lines and slip selection
+
+- [x] Verify event access with one real upcoming game. [Read-only Actions run](https://github.com/Jakep04/Prop-Edge/actions/runs/49824644197) matched 12 books and 12 players. See SOURCES.md for scope and terms.
+- [x] Place Compare lines in NFL player research. Search by player, filter the pilot matchup by team, book and market, and open its chart. Use posted main and alternate lines only.
+- [x] Compare up to three quotes over one game window. Highlight changed grades and show ties for best American price only across distinct books at the exact event, player, market, side and line.
+- [x] Reuse the same picker in the builder. Add, replace or remove exact picks. Preserve original prices, flag stale, changed, missing, duplicate and same-game selections, and support Copy picks.
+- [ ] Verify production card publication and end-to-end mobile behavior after review. No deploy as part of this branch.
+- [ ] Section 3 full-slip handoff remains blocked on authorized multi-leg support and physical iPhone acceptance in a supported location. Test multi-game and same-game separately without placing a wager. No link construction or combined odds estimation.
+
+The initial request for six markets across two US regions cost 12 credits and left 480. The free event list supplies the balance before the odds request. Reserve 12 daily credits through UTC month end for existing moneyline refreshes. Skip insufficient or unknown quota. Scheduled main runs after merge can cache one NFL card on Thursdays and Sundays from 16 UTC, using the existing refresh cadence. A manual main dispatch can also refresh the card. Pushes never request player props. The branch-only pilot prints counts and checks a temporary card in mobile WebKit without publishing to Pages. No site user consumes provider credits.
+
+Each quote expires 15 minutes after the market timestamp or at kickoff, whichever comes first. This is a conservative app choice. Coverage is intermittent and may be empty most of the week. No live score or continuous odds stream. The page falls back to historical data. Existing saved picks remain reviewable even when unavailable.
+
+### Verification · 2026-12-16 UTC
+
+- [x] 58/58 Playwright cases passed locally in 3.0 minutes on desktop Chromium and iPhone 13 WebKit emulation. Used local port 8097 with retries off. Includes 320 px search, tied prices, three thresholds, missing and expired data, quota guard, roster return, saved slips, price changes, copy fallback and NBA history. Network fixture cases disable service workers to keep the test routes isolated.
+- [x] [Second read-only run](https://github.com/Jakep04/Prop-Edge/actions/runs/49826473380) rendered a fresh SF at LAC card in an ephemeral checkout. Mobile WebKit opened the passing market, selected a main line and two alternates from distinct books, verified L10 and added a matching pick with no horizontal overflow. The second run used 12 free credits, leaving 468. No additional spending.
+- [ ] Review [temporary phone screenshots](https://github.com/Jakep04/Prop-Edge/actions/runs/49826473380/artifacts/17014295302) by December 19 at 15 UTC. Upload succeeded, but artifact download returned HTTP 403 from this workspace. No visual or physical-device signoff.
+
+## Section 3 · slip review and FanDuel
+
+- [x] Common prop shortcuts, sticky review count, editable exact offers, explicit replace action, saved slip preservation and Copy picks fallback.
+- [x] Check a FanDuel-only main and alternate request with the existing Actions secret. Two credits consumed, 466 left at the time of the check. No paid services added.
+- [x] Revalidate provider-supplied single-pick or event links against current event, player, market, side, line, price and expiry. Discard conflicting selection IDs. Never persist links in device storage.
+- [x] Test offline multi-game URL serialization using the documented SharpSports format. scripts/parlay-link.mjs is isolated from the app. It requires a trusted, freshly mapped catalog. It rejects missing, changed, ambiguous, duplicated, mixed-book and unverified same-game inputs. No live link was created.
+- [ ] Blocked — verify existing no-cost betPlace access and server-side exact mappings, including book, event, player, full-game metric, position and every available threshold. The Odds API IDs cannot be substituted. Confirm the provider supports mobile Safari and exact full-slip handling. No automated provider signup or spending.
+- [ ] Blocked — on a physical iPhone in a supported location with FanDuel installed, compare every leg of a multi-game slip against the opened slip. Separately verify same-game eligibility, stale quotes, missing markets, changed prices and thresholds, and duplicate rejection. No wagers. Only expose Make Parlay after the exact end-to-end flow passes. Native FanDuel share URL issuance is unverified.
+
+Local Chromium and iPhone 13 WebKit results with retries disabled were 62/62 in the full run, 6/6 focused slip checks including the additional ambiguous-link round trip, and 4/4 offline parlay serialization checks across the two projects. The tests use isolated fixtures and never open FanDuel.
+
+Follow-up verification passed 16/16 targeted cases with retries off across desktop Chromium and mobile WebKit. Price-only changes and unavailable thresholds now show distinct warnings. A withdrawn line hides the individual link, preserves the original leg and never silently switches to an alternate. Withdrawal after a link has been shared can still invalidate that link at the operator.
+
+### Section 3 · builder to chart
+- [x] Open the selected book, side, price and main or alternate threshold directly from a builder row or current slip. Preserve the pick until the user explicitly replaces it. Restore the originating list and offer filters on Back.
+- [x] Eight focused cases passed in Chromium and iPhone WebKit emulation, including the 320 px round trip. Added refresh restoration coverage to the subsequent 70-case run. Full checks pending at handoff. No live requests or physical device test.
+
+## Section 3 · experimental Make Parlay
+
+- [x] Tester reported both two-leg prototype links worked. Keep the integration experimental pending end-to-end confirmation from the builder.
+- [x] Build one ordered FanDuel URL only after refreshing the published snapshot. Check every leg again on open, copy or share. Keep generated URLs out of saved slips.
+- [x] Support an optional second NFL event for FanDuel main and alternate passing yards. Publication costs up to two extra free credits per eligible refresh while preserving the existing moneyline reserve. No extra schedule. The 15-minute freshness limit means long periods without eligible lines.
+- [ ] From the integrated builder on a physical iPhone, start with an empty FanDuel slip. Test same-game, multi-game, larger slips, copy and share. Compare every event, player, market, side and line exactly once. Check changed and removed lines. Stop before wagering. Any partial transfer fails acceptance.
+- [x] Local Chromium and iPhone 13 WebKit emulation with retries off. Existing suite passed 69/70 initially. The timed-out 1280px WebKit prop case passed alone. The new 320px handoff suite passed 4/4 in a single-worker rerun after reducing fixture downloads. Earlier concurrent runs hit two WebKit timeouts. Clipboard and share are mocked. No wager or external sportsbook request in these tests.

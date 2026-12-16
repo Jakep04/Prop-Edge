@@ -51,6 +51,8 @@ async function localJSON(path) {
 }
 
 async function openDirectory(league) {
+  $("lineLab").hidden = league !== "NFL";
+  if (league === "NFL") loadBooks();
   const token = ++request;
   directory = null;
   browseAll = false;
@@ -471,6 +473,8 @@ function drawDirectory(more = false) {
     decoratePlayer(b, p.id, p.name);
     b.onclick = async () => {
       const token = ++request;
+      const origin = b.chartOrigin;
+      delete b.chartOrigin;
       b.disabled = true;
       try {
         let d = {
@@ -542,9 +546,18 @@ function drawDirectory(more = false) {
           d.period = String(index.season - 1);
         }
         d.lastTeam = p.last_recorded_team;
+        if (league === "NFL") {
+          const events = bookEvents(await loadBooks());
+          const event = events.find(
+            (e) =>
+              (!origin?.quote || origin.quote.event === e.id) &&
+              e.offers.some((q) => q.player === p.id && q.team === d.lastTeam),
+          );
+          if (event) d.propEvent = event;
+        }
         d.priorOnly = !d.games.some((g) => g.date >= index.season + "-08-01");
         if (token !== request) return;
-        lastPlayer = { button: b, scroll: window.scrollY };
+        lastPlayer = origin || { button: b, scroll: window.scrollY };
         showProfile({
           name: p.name,
           team: teamNames[p.last_recorded_team] || p.last_recorded_team,
@@ -563,9 +576,44 @@ function drawDirectory(more = false) {
         });
         $("profileBack").textContent =
           "← " + (teamNames[team] || team || "Players");
-        attachBio(p, league, d);
+        emptyListing(p, league, d);
+        if (origin) {
+          $("profileBack").textContent =
+            origin.page === "parlay" ? "← Parlay" : "← Compare lines";
+          const q = origin.quote;
+          const match = currentOffers(d).find((candidate) =>
+            samePick(origin.pick, candidate),
+          );
+          const row = [
+            ...document.querySelectorAll("#profile .marketRow"),
+          ].find((r) => r.dataset.market === q.market);
+          if (row && match) {
+            row.referenceOffer = match;
+            row.click();
+            if (origin.page === "parlay") {
+              const back = action(
+                "← Back to parlay",
+                () => $("profileBack").click(),
+                "jump returnToBuilder",
+              );
+              document.querySelector(".marketDetail")?.prepend(back);
+            }
+            const books = document.querySelector(".marketDetail details");
+            if (origin.compare && books?.querySelector("select"))
+              books.open = true;
+          } else {
+            const warning = node(
+              "p",
+              match
+                ? "No recorded history for this pick."
+                : "Selected offer changed or expired. Return to choose another.",
+              "accent",
+            );
+            warning.setAttribute("role", "status");
+            $("profileBody").prepend(warning);
+          }
+        }
         rememberPlayer(p, league);
-        decoratePlayer($("profileHero"), p.id, p.name);
       } catch {
         if (token === request) meta.textContent = "Unavailable · tap to retry";
       } finally {
@@ -591,6 +639,25 @@ $("playerSearch").addEventListener("input", () => {
   drawDirectory();
 });
 $("profileBack").onclick = () => {
+  if (lastPlayer?.quote) {
+    const origin = lastPlayer;
+    lastPlayer = null;
+    switchTab(origin.page);
+    if (origin.page === "parlay") $("builderLab").open = origin.builderOpen;
+    const target = origin.button.isConnected
+      ? origin.button
+      : [...$(origin.page).querySelectorAll(".legChart,.bookChart")].find(
+          (b) =>
+            b.pick
+              ? b.pick === origin.button.pick
+              : b.offer && samePick(origin.pick, b.offer),
+        );
+    if (target) {
+      window.scrollBy(0, target.getBoundingClientRect().top - origin.top);
+      target.focus({ preventScroll: true });
+    } else window.scrollTo(0, origin.scroll);
+    return;
+  }
   switchTab("research");
   if (lastPlayer?.button.isConnected) {
     window.scrollTo(0, lastPlayer.scroll);
@@ -648,13 +715,36 @@ async function renderBoard() {
     controls.append(prev, days, next);
     const list = document.createElement("div");
     list.className = "grid";
+    const upcoming = games.filter(
+      ([date, , , a, h]) => date >= today && a === null && h === null,
+    );
+    const preview = $("gamePreview");
+    for (const [date, away, home] of upcoming.slice(0, 4)) {
+      const tile = action(
+        "",
+        () => {
+          switchTab("games");
+          days.value = date;
+          days.onchange();
+        },
+        "previewGame",
+      );
+      tile.append(
+        node("small", date),
+        node(
+          "strong",
+          (teamNames[away] || away) + " @ " + (teamNames[home] || home),
+        ),
+      );
+      preview.append(tile);
+    }
+    if (!upcoming.length) preview.textContent = "No upcoming games listed.";
     days.onchange = () => {
       gameDays[league] = days.value;
       list.replaceChildren();
       prev.disabled = days.selectedIndex <= 0;
       next.disabled = days.selectedIndex >= dates.length - 1;
-      const preview = $("gamePreview");
-      preview.replaceChildren();
+
       for (const [date, away, home, a, h] of games) {
         if (date !== days.value) continue;
         const row = document.createElement("article");
@@ -698,26 +788,6 @@ async function renderBoard() {
           row.append(b);
         }
         list.append(row);
-        const tile = action(
-          "",
-          () => {
-            switchTab("games");
-            row.scrollIntoView({ block: "center" });
-            row.querySelector("button").focus({ preventScroll: true });
-          },
-          "previewGame",
-        );
-        tile.append(
-          node("small", date + " · " + state.textContent),
-          node(
-            "strong",
-            (teamNames[away] || away) +
-              (final ? " " + a + " – " + h + " " : " @ ") +
-              (teamNames[home] || home),
-          ),
-        );
-        if (row.classList.contains("pinnedGame")) tile.style.order = "-1";
-        preview.append(tile);
       }
     };
     const source = document.createElement("small");
@@ -738,6 +808,10 @@ document
   .forEach((b) => b.addEventListener("click", renderBoard));
 
 function setPage(page) {
+  if (page === "parlay") {
+    loadBooks();
+    $("builderLab").open = true;
+  }
   const active = page === "profile" ? "research" : page;
   for (const button of document.querySelectorAll("[data-page]")) {
     if (button.dataset.page === active)

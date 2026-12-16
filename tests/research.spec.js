@@ -17,6 +17,8 @@ test("published history, defense, props and parlay", async ({ page }) => {
     .filter({ hasText: "BUF" })
     .first()
     .click();
+  await page.locator("#profileTabs").getByText("More").click();
+  await page.locator("#profileTabs").getByText("Overview").click();
   await expect(page.locator("#profileBody")).toContainText("/32");
   expect(
     await page.evaluate(
@@ -24,8 +26,8 @@ test("published history, defense, props and parlay", async ({ page }) => {
     ),
   ).toBeTruthy();
   await page.locator("#profileTabs").getByText("Props").click();
-  await page.locator("#profileBody select").selectOption("passing_yards");
-  await page.getByLabel("Historical prop line").fill("210");
+  await require("./offers")(page, [{ line: 210, side: "Under" }]);
+  await page.locator("[data-market=passing_yards]").click();
   await expect(page.locator("#profileBody")).toContainText("Last 20");
   await expect(page.locator("#profileBody")).toContainText("Walk-forward test");
   await page.getByText("Add Under 210").click();
@@ -69,13 +71,31 @@ test("NBA directory, schedule, full windows and official gamebook", async ({
   await page.locator("#historyTeam").selectOption("Lakers");
   await page.locator("#playerSearch").fill("Dončić");
   await page.locator("#nflResults button").filter({ hasText: "Luka" }).click();
+  await page.locator("#profileTabs").getByText("More").click();
+  await page.locator("#profileTabs").getByText("Overview").click();
   await expect(page.locator("#profileBody")).toContainText("/30");
   await page.locator("#profileTabs").getByText("Props").click();
+  await page.locator("[data-market=points_rebounds_assists]").click();
   await page
-    .locator("#profileBody select")
-    .selectOption("points_rebounds_assists");
-  await page.getByLabel("Historical prop line").fill("40.5");
-  await expect(page.locator("#profileBody")).toContainText("Last 20");
+    .getByText("L15", { exact: true })
+    .filter({ visible: true })
+    .and(page.locator(".ranges button"))
+    .click();
+  await expect(page.locator(".bars button")).toHaveCount(15);
+  await expect(page.locator(".marketDetail")).toContainText(
+    "No sportsbook line",
+  );
+  const pra = luka.slice(0, 20).map((g) => g[4] + g[5] + g[6]);
+  expect(
+    await page.evaluate(
+      () =>
+        grades(
+          selectedProfile.nflData.games.slice(0, 20),
+          "points_rebounds_assists",
+          40.5,
+        ).Over,
+    ),
+  ).toBe(pra.filter((v) => v > 40.5).length);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth + 1,

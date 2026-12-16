@@ -41,14 +41,6 @@ function portrait(id, name) {
 }
 function decoratePlayer(element, id, name) {
   if (!Object.hasOwn(photoYears, id)) return;
-  if (element.id === "profileHero") {
-    const credit = document.createElement("a");
-    credit.href = "#credits";
-    credit.textContent = "Photo · " + photoYears[id];
-    credit.className = "photoDate";
-    credit.onclick = () => ($("credits").open = true);
-    element.append(credit);
-  }
   element.prepend(portrait(id, name));
   element.classList.add("pictured");
 }
@@ -69,13 +61,16 @@ async function updatePulse() {
   const league = sport,
     version = ++pulseVersion;
   document.body.dataset.league = league;
+  $("intelSport").textContent = league;
   drawBoard();
   const target = $("pulse");
   target.replaceChildren();
   const nfl = league === "NFL";
-  const index = await localJSON(nfl ? "nfl/profiles/index" : "nba/index").catch(
+  const pending = localJSON(nfl ? "nfl/profiles/index" : "nba/index").catch(
     () => null,
   );
+  prepareSearch(league, nfl ? localJSON("nfl/roster") : pending);
+  const index = await pending;
   if (version !== pulseVersion) return;
   if (!index) {
     target.textContent = "Trends unavailable";
@@ -152,7 +147,7 @@ async function updatePulse() {
           await link.onclick();
           if (selectedProfile?.nflData?.name === p.name) {
             selectedProfile.market = k;
-            renderProfile("Overview");
+            renderProfile("Props");
           }
         }
       };
@@ -162,7 +157,7 @@ async function updatePulse() {
     });
   }
 }
-function plotHistory(d, k, out, line, games) {
+function plotHistory(d, k, out, limit, games, ...lines) {
   const sample = games
     ? games.slice().reverse()
     : d.games
@@ -177,14 +172,11 @@ function plotHistory(d, k, out, line, games) {
     bars = document.createElement("div");
   chart.className = "history";
   bars.className = "bars";
-  if (v.length > 20) {
-    bars.classList.add("dense");
-    bars.style.minWidth = v.length * 10 + "px";
-  }
-  const limit = line.valueAsNumber,
-    has = Number.isFinite(limit);
-  const lo = Math.min(0, ...valid, has ? limit : 0),
-    hi = Math.max(0, ...valid, has ? limit : 0),
+  const has = Number.isFinite(limit),
+    comparisons = lines.filter(Number.isFinite);
+  if (v.length > 20) bars.classList.add("seasonBars");
+  const lo = Math.min(0, ...valid, has ? limit : 0, ...comparisons),
+    hi = Math.max(0, ...valid, has ? limit : 0, ...comparisons),
     span = hi - lo || 1;
   const y = (x) => (100 * (x - lo)) / span;
   label.textContent =
@@ -208,14 +200,18 @@ function plotHistory(d, k, out, line, games) {
       bar.style.height = Math.max(1, Math.abs(y(value) - y(0))) + "%";
       bar.style.bottom = Math.min(y(0), y(value)) + "%";
       if (has) {
-        const status =
-          value === limit ? "Push" : value > limit ? "Over" : "Under";
+        const status = grade(value, limit),
+          results = comparisons.map((line) => grade(value, line));
         bar.className = status;
-        b.setAttribute("aria-label", note + " · " + status);
+        const changed = results.some((result) => result !== status);
+        b.classList.toggle("changed", changed);
+        const result =
+          note + " · " + status + results.map((r) => " → " + r).join("");
+        b.setAttribute("aria-label", result);
         b.onclick =
           b.onfocus =
           b.onmouseenter =
-            () => (label.textContent = note + " · " + status);
+            () => (label.textContent = result);
       }
     }
     b.append(bar);
@@ -225,6 +221,13 @@ function plotHistory(d, k, out, line, games) {
     const ref = document.createElement("div");
     ref.style.bottom = y(limit) + "%";
     bars.append(ref);
+    for (const other of new Set(comparisons)) {
+      if (other === limit) continue;
+      const alt = node("div", null, "otherLine");
+      if (other === comparisons[1]) alt.classList.add("thirdLine");
+      alt.style.bottom = y(other) + "%";
+      bars.append(alt);
+    }
   }
   const scroll = node("div", null, "barScroll");
   scroll.append(bars);
@@ -267,23 +270,7 @@ function playerFacts(p, league) {
   if (numeric(pick, 1, 400)) fields.push(["Draft pick", "#" + pick]);
   return fields;
 }
-function attachBio(p, league, d) {
-  const list = document.createElement("dl");
-  list.className = "bioFacts";
-  const facts = playerFacts(p, league);
-  for (const [label, value] of facts) {
-    const box = document.createElement("div"),
-      dt = document.createElement("dt"),
-      dd = document.createElement("dd");
-    dt.textContent = label;
-    dd.textContent = value;
-    box.append(dt, dd);
-    list.append(box);
-  }
-  const panel = $("bioPanel");
-  panel.replaceChildren(
-    d.games.length && facts.length ? disclosure("Player bio", list) : list,
-  );
+function emptyListing(p, league, d) {
   if (!d.games.length) {
     $("profileTabs").replaceChildren();
     const msg = document.createElement("p");
