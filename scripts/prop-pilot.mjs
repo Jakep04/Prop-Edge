@@ -180,7 +180,7 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
     offers,
   };
 }
-export async function pilot(key, request = fetch, checkLinks = false) {
+export async function pilot(key, request = fetch, checkLinks = false, eventIndex = 0) {
   if (!key) throw Error("Missing key");
   const read = (k) => JSON.parse(readFileSync("data/nfl/" + k + ".json"));
   const { fixtures } = read("context"),
@@ -231,7 +231,7 @@ export async function pilot(key, request = fetch, checkLinks = false) {
     )
     .sort(
       (a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time),
-    )[0];
+    )[eventIndex];
   if (!event) {
     console.log("No matching upcoming game");
     return;
