@@ -173,3 +173,10 @@ This supersedes the previous schedule. Scores keep six daily runs. Team moneylin
 - [ ] Confirm production publication timing and availability after merge. Physical iPhone testing remains open.
 
 The schedule below supersedes the prior single-game NBA and two-game NFL limits. The existing workflow attempts NFL on game days at 16, 20 and 00 UTC and NBA at 20 and 00 UTC, subject to Actions timing and remaining credits. The midnight run targets the previous UTC date in Eastern time. Use the optional slate_date workflow input to target a different Eastern game date.
+
+## FanDuel slip link repair
+
+- [x] Preserve exact market and selection IDs for new NFL and NBA picks when main and alternate offers overlap. Require review of ambiguous older picks. Never store destination URLs.
+- [x] Copy FanDuel link refreshes published offers and copies one ordered URL when every pick qualifies. Show a selectable link if the clipboard is denied. Label text-only copies separately and identify blocking picks.
+- [x] Local Chromium and emulated iPhone WebKit passed 20/20 focused checks. The final 6/6 handoff rerun included clipboard denial, NFL same-game and multi-game slips and a three-leg NBA slip with overlapping offers. A local replay of the December 16 NBA snapshot produced a URL with three ID pairs.
+- [ ] Verify the undocumented URL opens all intended legs in the installed FanDuel app on a physical iPhone. Check every pick before proceeding. Browser URL tests cannot establish native prefill.
