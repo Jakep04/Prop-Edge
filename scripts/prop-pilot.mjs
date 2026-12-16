@@ -1,3 +1,4 @@
+import fanDuelDestination from "../book-links.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -115,7 +116,22 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
         )
           continue;
         const p = matches[0];
+        const links = {
+          selection: o.link,
+          selectionId: o.sid,
+          marketId: m.sid,
+          game: b.link,
+          gameId: b.sid,
+        };
+        const dest = fanDuelDestination(b.key, links);
+        const verified =
+          dest?.kind === "selection"
+            ? { selection: o.link, selectionId: o.sid, marketId: m.sid || "" }
+            : dest
+              ? { game: b.link, gameId: b.sid }
+              : null;
         offers.push({
+          links: verified,
           player: p.id,
           playerName: p.name,
           team: p.last_recorded_team,
@@ -133,6 +149,28 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
       }
     }
   }
+  // A single outcome URL must not resolve to multiple distinct picks.
+  const targets = new Map();
+  for (const q of offers) {
+    const url = q.links?.selection;
+    if (!url) continue;
+    const parsed = new URL(url);
+    const key =
+      parsed.searchParams.get("marketId") +
+      ":" +
+      parsed.searchParams.get("selectionId");
+    const previous = targets.get(key) || [];
+    previous.push(q);
+    targets.set(key, previous);
+  }
+  for (const rows of targets.values()) {
+    if (
+      new Set(
+        rows.map((q) => JSON.stringify([q.player, q.market, q.side, q.line])),
+      ).size > 1
+    )
+      for (const q of rows) q.links = null;
+  }
   return {
     id: event.id,
     startsAt: event.commence_time,
@@ -142,7 +180,7 @@ export function normalizeEvent(event, data, fixtures, roster, now) {
     offers,
   };
 }
-export async function pilot(key, request = fetch) {
+export async function pilot(key, request = fetch, checkLinks = false) {
   if (!key) throw Error("Missing key");
   const read = (k) => JSON.parse(readFileSync("data/nfl/" + k + ".json"));
   const { fixtures } = read("context"),
@@ -199,8 +237,14 @@ export async function pilot(key, request = fetch) {
     return;
   }
   const result = await get("/" + event.id + "/odds", {
-    regions: regions.join(","),
-    markets: markets.join(","),
+    ...(checkLinks
+      ? {
+          bookmakers: "fanduel",
+          markets: "player_pass_yds,player_pass_yds_alternate",
+        }
+      : { regions: regions.join(","), markets: markets.join(",") }),
+    includeLinks: "true",
+    includeSids: "true",
     oddsFormat: "american",
   });
   const normalized = normalizeEvent(
@@ -232,6 +276,15 @@ export async function pilot(key, request = fetch) {
       rows.filter((o) => o.alternate).length,
     );
   }
+  const fd = offers.filter((q) => q.bookId === "fanduel");
+  console.log(
+    "Matched FanDuel outcomes",
+    fd.length,
+    "validated selection links",
+    fd.filter((q) => q.links?.selection).length,
+    "event fallbacks",
+    fd.filter((q) => q.links?.game).length,
+  );
   return normalized;
 }
 // Render a single app-specific control. Never persist provider JSON or request URLs.
@@ -249,6 +302,7 @@ export function renderCard(event) {
   const { id, date, away, home, startsAt, offers } = event;
   const rows = offers.map((q) => {
     const data = {
+      ...(q.links ? { links: JSON.stringify(q.links) } : {}),
       player: q.player,
       name: q.playerName,
       team: q.team,
@@ -313,7 +367,7 @@ if (
       if (e.code !== "ENOENT") throw e;
     }
   }
-  pilot(key)
+  pilot(key, fetch, process.argv.includes("--check-links"))
     .then((event) => {
       if (!event) return;
       const html = renderCard(event);
