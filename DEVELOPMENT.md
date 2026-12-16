@@ -69,3 +69,8 @@ Run `node scripts/validate.js`. Each 2026–27 season target is withheld from bo
 - [x] Joined bio fields for 3,100 NFL and 677 NBA listings using nflverse roster rows and NBA person IDs. Source placeholders are omitted. Listing-only players get a bio and source note without empty stat tabs.
 - [x] Expanded licensed archival photography from six to 30 featured players. Selection is editorial because the feeds have no player betting volume rankings. Other players use text profiles and initials. Historical photos may show prior uniforms.
 - [x] Test all published bio records and check photo and listing-only profile navigation.
+
+## Featured portraits
+- [x] Review 30 face crops and their attribution, display years on profiles and keep unfeatured profiles photo-free.
+- [x] Check the phone layout and test switching from a dated portrait to a profile without photography.
+- [ ] Replace helmet views of Josh Allen and Christian McCaffrey and the 2022 Giannis Antetokounmpo portrait when clearer recent photos with verified reuse rights become available.

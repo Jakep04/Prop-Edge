@@ -1,46 +1,54 @@
+const photoYears = {
+  "00-0033873": 2023,
+  "00-0034796": 2024,
+  "00-0036389": 2025,
+  "00-0036442": 2025,
+  "00-0035700": 2025,
+  "00-0032764": 2023,
+  "00-0033280": 2026,
+  "00-0036900": 2025,
+  "00-0030506": 2023,
+  "00-0036358": 2023,
+  "00-0036963": 2023,
+  "00-0038542": 2023,
+  2544: 2026,
+  203999: 2023,
+  203507: 2022,
+  1628369: 2024,
+  201142: 2024,
+  1630162: 2026,
+  1641705: 2024,
+  1628973: 2023,
+  1628378: 2023,
+  1626164: 2024,
+  203076: 2026,
+  1630178: 2026,
+  "00-0034857": 2025,
+  201939: 2024,
+  1628983: 2023,
+  "00-0036322": 2025,
+  "00-0034844": 2024,
+  1629029: 2026,
+};
 function portrait(id, name) {
   const pic = document.createElement("img");
   pic.src = "assets/" + id + ".webp";
-  pic.alt =
-    id === "00-0036963" ? "Amon-Ra St. Brown, USC number 8 on the left" : "";
+  pic.alt = "";
+  pic.title = name + " · " + photoYears[id];
   pic.className = "portrait photo" + id;
   pic.loading = "lazy";
   return pic;
 }
-const extraPhotos = new Set([
-  "00-0033873",
-  "00-0034796",
-  "00-0036389",
-  "00-0036442",
-  "00-0035700",
-  "00-0032764",
-  "00-0033280",
-  "00-0036900",
-  "00-0030506",
-  "00-0036358",
-  "00-0036963",
-  "00-0038542",
-  "2544",
-  "203999",
-  "203507",
-  "1628369",
-  "201142",
-  "1630162",
-  "1641705",
-  "1628973",
-  "1628378",
-  "1626164",
-  "203076",
-  "1630178",
-]);
 function decoratePlayer(element, id, name) {
-  if (
-    !extraPhotos.has(id) &&
-    !Object.values(featured)
-      .flat()
-      .some(([key]) => key === id)
-  )
-    return;
+  if (!Object.hasOwn(photoYears, id)) return;
+  if (element.id === "profileHero") {
+    const credit = document.createElement("a");
+    credit.href = "#credits";
+    credit.textContent = "Photo · " + photoYears[id];
+    credit.className = "photoDate";
+    credit.onclick = () => ($("credits").open = true);
+    element.append(credit);
+  }
   element.prepend(portrait(id, name));
   element.classList.add("pictured");
 }
@@ -64,8 +72,10 @@ async function updatePulse() {
   const target = $("pulse");
   target.replaceChildren();
   const nfl = league === "NFL";
-  $("subject").textContent = nfl ? "Josh Allen" : "Stephen Curry";
-  $("author").textContent = nfl ? "© All-Pro Reels" : "© Keith Allison";
+  $("subject").textContent = nfl ? "Jalen Hurts" : "Stephen Curry";
+  $("author").textContent = nfl
+    ? "Charles Casner · 2025"
+    : "Clément Bardot · 2024";
 
   const index = await localJSON(nfl ? "nfl/profiles/index" : "nba/index").catch(
     () => null,

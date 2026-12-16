@@ -27,6 +27,7 @@ test("featured photograph and listing-only profile stay separate", async ({
     "src",
     "assets/00-0033873.webp",
   );
+  await expect(page.locator("#profileHero .photoDate")).toHaveText("Photo · 2023");
   await expect(page.locator("#bioPanel")).toContainText("Texas Tech");
   await page.locator("#profile button").first().click();
   await page.locator("#nbaLoad").click();
@@ -35,6 +36,7 @@ test("featured photograph and listing-only profile stay separate", async ({
   await page.locator("#playerSearch").fill(p.name);
   await page.locator('#nflResults button[data-id="' + p.id + '"]').click();
   await expect(page.locator("#profileHero img")).toHaveCount(0);
+  await expect(page.locator("#profileHero .photoDate")).toHaveCount(0);
   await expect(page.locator("#bioPanel dd").first()).toBeVisible();
   await expect(page.locator("#profileBody")).toContainText("No verified");
   await expect(page.locator("#profileTabs button")).toHaveCount(0);

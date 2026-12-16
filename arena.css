@@ -155,7 +155,7 @@ body:has(#projections.active) .quick button:last-child {
   position: absolute;
   inset: 0 0 0 auto;
   width: 81%;
-  background: url(assets/00-0034857.webp) center 4% / 100% auto no-repeat;
+  background: url(assets/football-cover.webp) center 4% / 100% auto no-repeat;
   z-index: -2;
 }
 body[data-league="NBA"] .arenaPhoto {
@@ -649,7 +649,7 @@ body[data-league="NBA"] .arenaPhoto {
   filter: saturate(0.85) contrast(1.07);
 }
 body[data-league="NBA"] .arenaPhoto {
-  background-image: url(assets/201939.webp);
+  background-image: url(assets/basketball-cover.webp);
   background-position: 50% 24%;
 }
 .report:after {
@@ -691,31 +691,9 @@ body[data-league="NBA"] .arenaPhoto {
   width: 49px;
   height: 49px;
   object-fit: cover;
-  object-position: 50% 16%;
   flex: none;
   border-radius: 50%;
   border: 1px solid #ffcf6980;
-}
-.photo201939 {
-  object-position: 50% 38%;
-}
-.photo00-0036322,
-.photo00-0034857,
-.photo1628983 {
-  object-position: 50% 0;
-}
-.profileHero .portrait {
-  height: 100%;
-  width: 44%;
-  object-fit: cover;
-  object-position: 50% 14%;
-  mask-image: linear-gradient(90deg, transparent, #000 35%);
-}
-.profileHero .photo201939 {
-  object-position: 50% 25%;
-}
-.profileHero:has(img) .profileBio {
-  width: 64%;
 }
 @media (max-width: 680px) {
   .arenaPhoto,
@@ -723,10 +701,6 @@ body[data-league="NBA"] .arenaPhoto {
     width: 100%;
     height: 82%;
     mask-image: linear-gradient(0deg, transparent 0, #000 40%);
-    background-position: 50% 12%;
-  }
-  body[data-league="NBA"] .arenaPhoto {
-    background-position: 50% 20%;
   }
   .report:after {
     background: linear-gradient(
@@ -744,9 +718,6 @@ body[data-league="NBA"] .arenaPhoto {
   .byline small {
     font-size: 9px;
   }
-  .profileHero .portrait {
-    width: 54%;
-  }
 }
 @media (max-width: 370px) {
   .byline span {
@@ -759,19 +730,8 @@ body[data-league="NBA"] .arenaPhoto {
     gap: 6px;
   }
 }
-body[data-league="NBA"] .arenaPhoto {
-  background-position: 50% 29%;
-}
 .byline small {
   font-size: 10px;
-}
-@media (max-width: 680px) {
-  body[data-league="NBA"] .arenaPhoto {
-    background-position: 50% 34%;
-  }
-}
-.profileHero .portrait {
-  border-radius: 0;
 }
 .profileHero {
   margin-top: 12px;
@@ -836,13 +796,6 @@ body[data-league="NBA"] .arenaPhoto {
   font-size: 15px;
   font-weight: 650;
 }
-.profileHero .portrait {
-  object-position: 50% 9%;
-}
-.profileHero .photo201939,
-.profileHero .photo00-0036963 {
-  object-position: 50% 35%;
-}
 @media (max-width: 560px) {
   .bioFacts > div {
     padding: 9px 12px;
@@ -851,14 +804,53 @@ body[data-league="NBA"] .arenaPhoto {
     font-size: 14px;
   }
 }
-.profileHero:has(.photo00-0036963)::after {
-  content: "USC #8 · left";
+.arenaPhoto,
+body[data-league="NBA"] .arenaPhoto {
+  background-position: 50% 0;
+}
+body[data-league="NFL"] .arenaPhoto {
+  background-position: 50% 19%;
+}
+.profileHero .portrait {
+  width: min(41%, 230px);
+  height: auto;
+  aspect-ratio: 1;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  mask-image: none;
+  border: 2px solid #ffcf6970;
+  right: 4%;
+  box-shadow: 0 0 24px #0007;
+}
+.profileHero:has(.portrait) {
+  min-height: 290px;
+}
+.profileHero:has(.portrait) .profileBio {
+  width: 54%;
+}
+.photoDate {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  background: #08090cdb;
-  border-radius: 5px;
-  padding: 4px 7px;
-  color: white;
+  right: 4%;
+  bottom: 7px;
+  color: #e5cf9e;
   font-size: 11px;
+  text-decoration: none;
+}
+@media (max-width: 680px) {
+  .profileHero:has(.portrait) {
+    min-height: 200px;
+    padding: 14px;
+  }
+  .profileHero:has(.portrait) .profileBio h1 {
+    font-size: clamp(28px, 8.5vw, 44px);
+  }
+  .profileHero:has(.portrait) .profileBio {
+    width: 55%;
+  }
+  .profileHero .portrait {
+    width: 39%;
+    max-width: 165px;
+  }
 }
