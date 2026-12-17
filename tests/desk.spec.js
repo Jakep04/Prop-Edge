@@ -14,6 +14,8 @@ test("favorite players and teams persist and respect sport", async ({
   await page.locator("#nbaLoad").click();
   await expect(page.locator("#myBoard")).toBeHidden();
   await page.locator("#nflLoad").click();
+  await page.locator("#menuToggle").click();
+  await expect(page.locator("#drawer #myBoard")).toBeVisible();
   await page.locator(".watchCard").filter({ hasText: "Josh Allen" }).click();
   await expect(page.locator("#starPlayer")).toHaveAttribute(
     "aria-pressed",
@@ -21,6 +23,7 @@ test("favorite players and teams persist and respect sport", async ({
   );
   await page.locator("#starPlayer").click();
   await page.locator(".brand").click();
+  await page.locator("#menuToggle").click();
   await page.getByText("Clear recent").click();
   await expect(page.locator(".watchCard")).toHaveCount(1);
   await page.locator(".watchCard").click();

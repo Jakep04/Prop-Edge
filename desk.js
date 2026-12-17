@@ -118,16 +118,16 @@ function drawBoard() {
   );
   board.replaceChildren();
   board.hidden = !pinned.length && !history.length;
-  $("boardHint").hidden = !board.hidden;
   if (board.hidden) return;
   const head = node("div", null, "trendsHead"),
     rail = node("div", null, "watchRail");
-  head.append(node("h2", "My board"));
+  head.append(node("h2", "Favorites & recent"));
   if (recent.some((x) => x.league === sport))
     head.append(
       action(
         "Clear recent",
-        () => {
+        (event) => {
+          event.stopPropagation();
           recent = recent.filter((x) => x.league !== sport);
           persist("recent", recent);
           drawBoard();
