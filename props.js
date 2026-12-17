@@ -618,7 +618,7 @@ function tapLines(offers, choose, initial = offers[0]) {
       "Updated " +
       new Date(
         Math.min(...quotes.map((q) => Date.parse(q.updatedAt))),
-      ).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      ).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     listing.replaceChildren();
     for (const alt of [false, true]) {
       const subset = quotes
