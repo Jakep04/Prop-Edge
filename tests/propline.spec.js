@@ -118,7 +118,9 @@ for (const league of ["NBA", "NFL"])
         .filter({ hasText: "Props" })
         .first()
         .click();
-      await page.locator("#builderLab .plPlayers").selectOption(player.id);
+      await page
+        .locator('#builderLab [aria-label="Select player"]')
+        .selectOption(player.id);
       await expect(page.locator("#builderLab .tapOffer").first()).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),

@@ -3,7 +3,9 @@ const propLineHost = "https://propedge-api-sky-f722.db59th5d46.workers.dev";
 const propLine = (() => {
   const enabled =
     location.origin === "https://propedgeco.github.io" &&
-    /^https:\/\/propedge-api-sky-f722\.[a-z0-9-]+\.workers\.dev$/.test(propLineHost);
+    /^https:\/\/propedge-api-sky-f722\.[a-z0-9-]+\.workers\.dev$/.test(
+      propLineHost,
+    );
   const states = new Map();
   const pending = new Map(),
     asked = new Set(),
@@ -237,9 +239,9 @@ const propLine = (() => {
     }
     return events;
   }
-  function chooser(panel, game) {
+  function chooser(panel) {
     panel.querySelector(".plPlayers")?.remove();
-    const pool = game ? players(game) : board(sport).flatMap(players);
+    const pool = board(sport).flatMap(players);
     if (!pool.length) return;
     const menu = node("select", null, "search plPlayers");
     menu.setAttribute("aria-label", "PropLine player");
@@ -252,20 +254,12 @@ const propLine = (() => {
       if (!want(league, player)) return;
       menu.disabled = true;
       await loadBooks(true);
-      if (sport !== league || (game && !matchGame(chosenGame, game))) return;
-      if (game) {
-        panel.dataset.playerChoice = player;
-        const e = bookEvents().find((x) => matchGame(x, game));
-        if (e) panel.dataset.playerGame = e.id;
-        panel.querySelector(".bookFilters select:last-of-type").value = "";
-      } else {
-        const filters = panel.querySelector(".bookFilters");
-        for (const el of filters.querySelectorAll("select,input"))
-          el.value = "";
-        filters.querySelector("input").value = pool.find(
-          (p) => p.player === player,
-        ).playerName;
-      }
+      if (sport !== league) return;
+      const filters = panel.querySelector(".bookFilters");
+      for (const el of filters.querySelectorAll("select,input")) el.value = "";
+      filters.querySelector("input").value = pool.find(
+        (p) => p.player === player,
+      ).playerName;
       drawBooks(panel, liveBooks());
     };
     panel.querySelector(".bookFilters").before(menu);

@@ -187,7 +187,7 @@ function playerFinder(query) {
   return (p) => {
     if (!text) return query.trim() ? 0 : 1;
     const { name, words, pos, status } = searchTerms(p);
-    if (name === text) return 100;
+    if (name === text) return p.confirmed ? 101 : 100;
     const t = p.last_recorded_team;
     if (!teams.has(t)) teams.set(t, teamTerms(t));
     const aliases = teams.get(t);

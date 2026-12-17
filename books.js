@@ -360,16 +360,15 @@ function drawBooks(panel, offers, restoring = false) {
   const quick = panel.querySelector(".commonProps");
   quick.replaceChildren();
   filters.hidden = !offers.length;
-  if (!builder || chosenGame) propLine.chooser(panel, builder ? chosenGame : null);
-  else panel.querySelector(".plPlayers")?.remove();
+  const extra = builder && chosenGame ? propLine.players(chosenGame) : [];
+  if (!builder) propLine.chooser(panel);
   panel.querySelector("small").textContent = offers.length
     ? [...new Set(offers.map(q => q.source || "The Odds API"))].join(" + ") + " · Check prices before use"
     : "No current player lines. Player history is still available.";
-  if (!offers.length && panel.querySelector(".plPlayers")) {
+  if (!offers.length && (extra.length || panel.querySelector(".plPlayers"))) {
     panel.querySelector("small").textContent="Select a player to load PropLine prices.";
-    return;
   }
-  if (!offers.length) {
+  if (!offers.length && !extra.length) {
     if (builder && !chosenGame) { list.append(node("small", "Choose a matchup above to start.")); return; }
     if (builder && chosenGame) {
       const now = Date.now();
@@ -433,18 +432,23 @@ function drawBooks(panel, offers, restoring = false) {
     "All props",
   );
   if (builder && chosenGame) {
-    const players = [...new Map(offers.map(q => [q.player, q])).values()].sort((a,b)=>a.playerName.localeCompare(b.playerName));
-    const gameKey = events[0].id;
+    const players = [...new Map([...extra, ...offers].map(q => [q.player, q])).values()].sort((a,b)=>a.playerName.localeCompare(b.playerName));
+    const gameKey = [sport, chosenGame.date, chosenGame.away, chosenGame.home].join("/");
     if (panel.dataset.playerGame !== gameKey) {
       panel.dataset.playerGame = gameKey;
       panel.dataset.playerChoice = "";
       market.value = "";
     }
     filters.hidden = true;
-    const selected = players.find(q=>q.player===panel.dataset.playerChoice) || (players.length===1 && panel.dataset.playerChoice !== "none" ? players[0] : null);
+    const selected = players.find(q=>q.player===panel.dataset.playerChoice) || (players.length===1 && !extra.length && panel.dataset.playerChoice !== "none" ? players[0] : null);
     const choosePlayer = id => {
       panel.dataset.playerChoice = id || "none";
       market.value = "";
+      if (extra.some(p=>p.player===id) && !offers.some(q=>q.player===id&&q.source==="PropLine") && propLine.want(sport,id)) {
+        list.replaceChildren(node("small","Checking lines…"));
+        loadBooks(true);
+        return;
+      }
       drawBooks(panel, liveBooks());
     };
     const playerMenu = node("select", null, "search");
@@ -467,7 +471,8 @@ function drawBooks(panel, offers, restoring = false) {
         const find = playerFinder(search.value);
         for (const q of players.filter(q=>find({name:q.playerName,last_recorded_team:q.team}))) {
           const button = action("",()=>choosePlayer(q.player),"guidedPlayer");
-          button.append(node("strong",q.playerName),node("small",(teamNames[q.team]||q.team)+" · "+new Set(offers.filter(x=>x.player===q.player).map(x=>x.market)).size+" stats"),node("span","›"));
+          const count=new Set(offers.filter(x=>x.player===q.player).map(x=>x.market)).size;
+          button.append(node("strong",q.playerName),node("small",(teamNames[q.team]||q.team)+" · "+(count?count+" stats":"View lines")),node("span","›"));
           roster.append(button);
         }
         if (!roster.childElementCount) roster.append(node("small","No matching players."));
@@ -478,6 +483,7 @@ function drawBooks(panel, offers, restoring = false) {
       return;
     }
     offers = offers.filter(q=>q.player===selected.player);
+    if(!offers.length){list.append(node("small","No current prices. Select a player to retry."));return;}
     options(market,offers.map(q=>q.market),"All available stats");
     const keys = [...new Set(offers.map(q=>q.market))].sort();
     const statMenu = node("select",null,"search");
@@ -531,6 +537,9 @@ function drawBooks(panel, offers, restoring = false) {
       const heading = node("div", null, "tapHead");
       let current =
         qs.find((q) => legs.some((p) => samePick(p, q))) ||
+        qs.find(q => !q.alternate && q.bookId === "fanduel" && Date.parse(q.expiresAt)>Date.now()) ||
+        qs.find(q => !q.alternate && Date.parse(q.expiresAt)>Date.now()) ||
+        qs.find(q => Date.parse(q.expiresAt)>Date.now()) ||
         qs.find((q) => !q.alternate && q.bookId === "fanduel") ||
         qs.find((q) => !q.alternate) ||
         first;

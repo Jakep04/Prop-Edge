@@ -137,3 +137,20 @@ test("builder narrows the player list by team and recorded role", async ({
   await expect(players.first()).toContainText("Bench");
   await expect(panel.locator(".matchPlayerList")).not.toContainText("Starter");
 });
+
+test("exact names prefer a current listing but retain both teams", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ranking = await page.evaluate(() => {
+    const rank = playerFinder("Devonta Smith");
+    return [
+      { name: "Devonta Smith", last_recorded_team: "CAR", confirmed: false },
+      { name: "DeVonta Smith", last_recorded_team: "PHI", confirmed: true },
+    ]
+      .filter(rank)
+      .sort((a, b) => rank(b) - rank(a))
+      .map((p) => p.last_recorded_team);
+  });
+  expect(ranking).toEqual(["PHI", "CAR"]);
+});

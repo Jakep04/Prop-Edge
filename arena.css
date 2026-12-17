@@ -3024,3 +3024,8 @@ summary::-webkit-details-marker {
 #slipReview .remove {min-width:44px;min-height:44px;}
 #slipTools {gap:8px;}
 #slipTools .btn {min-height:44px;}
+#builderLab .guidedStats .guidedStat {
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
