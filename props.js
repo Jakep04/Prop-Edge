@@ -8,17 +8,26 @@ async function prepareSearch(league, index) {
   try {
     const { players } = await index;
     if (sport !== league) return;
+    if (league === "NBA") lineupIndex(players);
     input.oninput = () => {
       const q = normalize(input.value.trim());
       box.replaceChildren();
       if (!q) return;
+      const find = playerFinder(q);
+      const scores = new Map(players.map((p) => [p, find(p)]));
       const hits = players
-        .filter((p) => normalize(p.name).includes(q))
+        .filter((p) => scores.get(p) > 0)
         .sort(
           (a, b) =>
-            Number(normalize(b.name).startsWith(q)) -
-              Number(normalize(a.name).startsWith(q)) ||
-            a.name.localeCompare(b.name),
+            scores.get(b) - scores.get(a) || a.name.localeCompare(b.name),
+        );
+      for (const id of teamHits(players, q).slice(0, 3))
+        box.append(
+          action(
+            (teamNames[id] || id) + " roster →",
+            () => openRef({ league, kind: "team", id }),
+            "jump",
+          ),
         );
       for (const p of hits.slice(0, 6)) {
         const b = action(
@@ -31,12 +40,15 @@ async function prepareSearch(league, index) {
           node("strong", p.name),
           node(
             "span",
-            [p.last_recorded_team, p.position].filter(Boolean).join(" · "),
+            [p.last_recorded_team, p.position, lineupLabel(p, league)]
+              .filter(Boolean)
+              .join(" · "),
           ),
         );
         box.append(b);
       }
-      if (!hits.length) box.textContent = "No player found in " + league;
+      if (!hits.length && !box.children.length)
+        box.textContent = "No player found in " + league;
       if (hits.length > 6)
         box.append(
           action(
@@ -49,6 +61,10 @@ async function prepareSearch(league, index) {
             "jump",
           ),
         );
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter" && !e.isComposing)
+        box.querySelector("button")?.click();
     };
     input.oninput();
   } catch {

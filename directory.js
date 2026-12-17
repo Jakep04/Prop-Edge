@@ -41,6 +41,209 @@ const results = $("nflResults"),
   teamFilter = $("historyTeam");
 const normalize = (s) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+// Identity and city aliases are search terms, never a source of lineup status.
+const footballCities = {
+  NE: "New England",
+  SF: "San Francisco",
+  ARI: "Arizona",
+  ATL: "Atlanta",
+  BAL: "Baltimore",
+  BUF: "Buffalo",
+  CHI: "Chicago",
+  CLE: "Cleveland",
+  DAL: "Dallas",
+  GB: "Green Bay",
+  MIA: "Miami",
+  NO: "New Orleans",
+  NYJ: "New York",
+  TB: "Tampa Bay",
+  WAS: "Washington",
+  DEN: "Denver",
+  DET: "Detroit",
+  CAR: "Carolina",
+  CIN: "Cincinnati",
+  IND: "Indianapolis",
+  JAX: "Jacksonville",
+  LV: "Las Vegas",
+  MIN: "Minnesota",
+  PHI: "Philadelphia",
+  PIT: "Pittsburgh",
+  SEA: "Seattle",
+  NYG: "New York",
+  HOU: "Houston",
+  KC: "Kansas City",
+  LA: "Los Angeles",
+  LAC: "Los Angeles",
+  TEN: "Tennessee",
+};
+const basketballTeams = {
+  Raptors: "TOR Toronto",
+  Wizards: "WAS Washington",
+  Bucks: "MIL Milwaukee",
+  Pelicans: "NOP New Orleans",
+  Lakers: "LAL Los Angeles",
+  Nuggets: "DEN Denver",
+  Rockets: "HOU Houston",
+  Pacers: "IND Indiana",
+  Hawks: "ATL Atlanta",
+  Jazz: "UTA Utah",
+  Grizzlies: "MEM Memphis",
+  Thunder: "OKC Oklahoma City",
+  "76ers": "PHI Philadelphia",
+  Warriors: "GSW Golden State",
+  Kings: "SAC Sacramento",
+  Magic: "ORL Orlando",
+  Celtics: "BOS Boston",
+  Suns: "PHX Phoenix",
+  Knicks: "NYK New York",
+  Heat: "MIA Miami",
+  Timberwolves: "MIN Minnesota",
+  Hornets: "CHA Charlotte",
+  Pistons: "DET Detroit",
+  Clippers: "LAC Los Angeles",
+  Nets: "BKN Brooklyn",
+  Spurs: "SAS San Antonio",
+  "Trail Blazers": "POR Portland",
+  Bulls: "CHI Chicago",
+  Mavericks: "DAL Dallas",
+  Cavaliers: "CLE Cleveland",
+};
+function teamInfo(t) {
+  const [code, ...city] = (basketballTeams[t] || "").split(" ");
+  return {
+    code: code || t,
+    city: footballCities[t] || city.join(" "),
+    name: teamNames[t] || t,
+  };
+}
+function compactTerm(s) {
+  return normalize(s).replace(/[^a-z0-9]/g, "");
+}
+function teamTerms(t) {
+  const { name, code, city } = teamInfo(t);
+  return [
+    name,
+    code,
+    city,
+    city + name,
+    code + name,
+    t === "LA" ? "LAR" : "",
+    t === "76ers" ? "Sixers" : "",
+  ].map(compactTerm);
+}
+function teamHits(players, q) {
+  const text = compactTerm(q);
+  if (text.length < 2) return [];
+  return [...new Set(players.map((p) => p.last_recorded_team))].filter((t) =>
+    teamTerms(t).some(
+      (s) => s === text || (text.length >= 3 && s.startsWith(text)),
+    ),
+  );
+}
+const positionNames = {
+  qb: "quarterback",
+  rb: "runningback",
+  wr: "widereceiver",
+  te: "tightend",
+  ol: "offensiveline",
+  db: "defensiveback",
+  dl: "defensiveline",
+  lb: "linebacker",
+  k: "kicker",
+  p: "punter",
+};
+// Player objects are immutable for a directory load. Avoid re-indexing every keystroke.
+const playerTerms = new WeakMap();
+function searchTerms(p) {
+  if (!playerTerms.has(p)) {
+    const pos = [
+      ...(p.position || "").split(" / "),
+      p.started,
+      ...roles(p).map((r) => r[1]),
+    ]
+      .filter(Boolean)
+      .map(compactTerm);
+    if (positionNames[pos[0]]) pos.push(positionNames[pos[0]]);
+    playerTerms.set(p, {
+      name: compactTerm(p.name),
+      words: p.name.split(" ").map(compactTerm),
+      pos,
+      status: compactTerm(p.status || ""),
+    });
+  }
+  return playerTerms.get(p);
+}
+function playerFinder(query) {
+  const terms = normalize(query)
+    .replace(
+      /\b(running back|wide receiver|tight end|defensive back|defensive line|offensive line)\b/g,
+      (s) => s.replace(" ", ""),
+    )
+    .split(/[\s,]+/)
+    .map(compactTerm)
+    .filter(Boolean);
+  const text = terms.join("");
+  const teams = new Map();
+  return (p) => {
+    if (!text) return query.trim() ? 0 : 1;
+    const { name, words, pos, status } = searchTerms(p);
+    if (name === text) return 100;
+    const t = p.last_recorded_team;
+    if (!teams.has(t)) teams.set(t, teamTerms(t));
+    const aliases = teams.get(t);
+    const fit = terms.every(
+      (w) =>
+        name.includes(w) ||
+        aliases.some((s) => s === w || (w.length >= 3 && s.includes(w))) ||
+        pos.includes(w) ||
+        pos.includes(text) ||
+        status === w,
+    );
+    if (!fit && !name.includes(text) && !aliases.includes(text)) return 0;
+    const rank = words.includes(text)
+      ? 60
+      : name.startsWith(text)
+        ? 45
+        : name.includes(text)
+          ? 32
+          : 10;
+    return rank + (firstTeam(p) ? 5 : p.confirmed ? 2 : 0);
+  };
+}
+function lineupIndex(players) {
+  const dates = new Map();
+  for (const p of players)
+    if ((dates.get(p.last_recorded_team) || "") < p.last_date)
+      dates.set(p.last_recorded_team, p.last_date);
+  const starters = new Map();
+  for (const p of players) {
+    p.confirmed =
+      !!p.last_date && p.last_date === dates.get(p.last_recorded_team);
+    if (p.confirmed && p.started)
+      starters.set(
+        p.last_recorded_team,
+        (starters.get(p.last_recorded_team) || 0) + 1,
+      );
+  }
+  for (const p of players)
+    p.bench =
+      p.confirmed &&
+      p.playedLastListing === true &&
+      !p.started &&
+      starters.get(p.last_recorded_team) === 5;
+}
+function lineupLabel(p, league) {
+  const nba = league === "NBA";
+  if (firstTeam(p)) return nba ? "Starter" : "First team";
+  if (reserveRole(p)) return nba ? "Bench" : "Backup";
+  return "";
+}
+function reserveRole(p, scope = "All") {
+  if (p.bench) return true;
+  const depth = roles(p).filter((r) => scope === "All" || r[0] === scope);
+  return depth.some((r) => r[2] > 1) && !depth.some((r) => r[2] === 1);
+}
+
 async function localJSON(path) {
   const r = await fetch("./data/" + path + ".json", {
     cache: "no-cache",
@@ -65,6 +268,8 @@ async function openDirectory(league) {
     $("noPlayers").hidden =
     $("resetRoster").hidden =
       true;
+  placeTeamSelector("");
+  $("teamMatches").replaceChildren();
   $("playerTitle").textContent = "Players";
   $("teamBack").hidden = true;
   $("starTeam").hidden = true;
@@ -106,16 +311,7 @@ async function openDirectory(league) {
     }
     if (token !== request) return;
     directory = { league, index, source };
-    if (nba) {
-      const dates = new Map();
-      for (const p of index.players) {
-        const team = p.last_recorded_team;
-        if (!dates.has(team) || dates.get(team) < p.last_date)
-          dates.set(team, p.last_date);
-      }
-      for (const p of index.players)
-        p.confirmed = p.last_date === dates.get(p.last_recorded_team);
-    }
+    if (nba) lineupIndex(index.players);
     $("recentFilter").hidden = !nba && !index.week;
     $("recentLabel").textContent = nba
       ? "Latest listing (incl. DNP)"
@@ -125,10 +321,7 @@ async function openDirectory(league) {
       ...new Set(index.players.map((p) => p.last_recorded_team)),
     ].sort())
       teamFilter.add(
-        new Option(
-          teamNames[team] ? team + " · " + teamNames[team] : team,
-          team,
-        ),
+        new Option(teamInfo(team).code + " · " + teamInfo(team).name, team),
       );
     index.players.sort((a, b) => a.name.localeCompare(b.name));
     drawDirectory();
@@ -154,6 +347,7 @@ const unitFor = (p) =>
       ? "Defense"
       : "Special";
 function inGroup(p) {
+  if (group === "bench") return reserveRole(p, unit);
   return group === "all" || (group === "first" ? firstTeam(p) : p.confirmed);
 }
 function inUnit(p) {
@@ -163,6 +357,10 @@ function inUnit(p) {
   return unitFor(p) === unit || roles(p).some((r) => r[0] === unit);
 }
 function primary(p) {
+  if (group === "bench")
+    return roles(p)
+      .filter((r) => unit === "All" || unit === r[0])
+      .sort((a, b) => a[2] - b[2])[0];
   if (group === "first" && unit === "All")
     return roles(p).find((r) => r[2] === 1);
   return roles(p)
@@ -184,24 +382,37 @@ function makeTabs(id, items, current, onchange) {
   }
   box.hidden = items.length < 2;
 }
+function placeTeamSelector(team) {
+  const picker = teamFilter.parentElement;
+  const header = $("playerTitle").parentElement;
+  const target = team ? header : $("playerSearch").parentElement;
+  if (picker.parentElement !== target)
+    target.insertBefore(picker, team ? $("resetRoster") : null);
+  $("research").classList.toggle("hasTeam", !!team);
+}
 function rosterOptions(players, nba) {
   const team = teamFilter.value;
-  $("rosterControls").hidden = !team;
+  $("rosterControls").hidden = !team && !browseAll;
   $("recentFilter").hidden = !!team || (!nba && !directory.index.week);
+  placeTeamSelector(team);
   $("playerTitle").textContent = team ? teamNames[team] || team : "Players";
   $("teamBack").hidden = !team;
-  $("playerSearch").placeholder = team ? "Search team" : "Find a player";
+  $("playerSearch").placeholder = team
+    ? "Search roster"
+    : "Player, team or position";
   $("manualTools").hidden = !!team;
-  if (!team) return;
+  if (!team && !browseAll) return;
   const tabs = [];
   if (players.some(firstTeam))
     tabs.push(["first", nba ? "Starters" : "First team"]);
+  if (players.some((p) => reserveRole(p)))
+    tabs.push(["bench", nba ? "Bench" : "Backups"]);
   if (players.some((p) => p.confirmed))
     tabs.push(["active", nba ? "Last game" : "Active"]);
-  tabs.push(["all", "All listings"]);
+  tabs.push(["all", "All"]);
   makeTabs("roleTabs", tabs, group, (key) => {
     group = key;
-    unit = key === "first" && !nba ? "Offense" : "All";
+    if (key === "active" || key === "all") unit = "All";
     positionFilter.value = "";
   });
   const units = nba
@@ -252,6 +463,7 @@ function chooseTeam() {
 }
 $("browsePlayers").onclick = () => {
   browseAll = true;
+  sortBy.value = "depth";
   drawDirectory();
 };
 function displayTeams(league) {
@@ -271,6 +483,7 @@ function displayTeams(league) {
       window.scrollTo(0, 0);
     });
     button.append(
+      node("b", teamInfo(t).code, "clubCode"),
       node("strong", teamNames[t] || t),
       node("span", star(t) ? "★" : "›"),
     );
@@ -339,39 +552,57 @@ function drawDirectory(more = false) {
   $("directoryTools").hidden = showTeams;
   $("resetRoster").hidden = showTeams;
   $("manualTools").hidden = !!team;
+  const suggestions = $("teamMatches");
+  suggestions.replaceChildren();
+  if (!team && q)
+    for (const id of teamHits(players, q).slice(0, 4)) {
+      suggestions.append(
+        action(
+          (teamNames[id] || id) + " roster →",
+          () => {
+            teamFilter.value = id;
+            chooseTeam();
+          },
+          "jump",
+        ),
+      );
+    }
   if (showTeams) {
     results.replaceChildren();
     $("noPlayers").hidden = $("morePlayers").hidden = true;
     displayTeams(league);
     return;
   }
-  const matches = players.filter(
-    (p) =>
-      (team
-        ? inGroup(p) &&
-          inUnit(p) &&
-          (!positionFilter.value ||
-            p.position?.split(" / ").includes(positionFilter.value))
-        : !$("recentOnly").checked || p.confirmed) &&
-      normalize(
-        [
-          p.name,
-          p.last_recorded_team,
-          teamNames[p.last_recorded_team],
-          p.position,
-          p.status,
-          league,
-          p.started,
-          primary(p)?.[1],
-        ].join(" "),
-      ).includes(q),
-  );
-  if (team && sortBy.value !== "name")
-    matches.sort((a, b) =>
-      sortBy.value === "number"
-        ? jersey(a) - jersey(b)
-        : rankOrder(a) - rankOrder(b),
+  const score = playerFinder(q);
+  const scores = new Map();
+  const matches = players.filter((p) => {
+    if (
+      (team || browseAll) &&
+      (!inGroup(p) ||
+        !inUnit(p) ||
+        (positionFilter.value &&
+          !p.position?.split(" / ").includes(positionFilter.value)))
+    )
+      return false;
+    if (!team && $("recentOnly").checked && !p.confirmed) return false;
+    const value = score(p);
+    if (value) scores.set(p, value);
+    return value > 0;
+  });
+  matches.sort((a, b) => {
+    if (q && scores.get(a) !== scores.get(b))
+      return scores.get(b) - scores.get(a);
+    if ((!team && !browseAll) || sortBy.value === "name")
+      return a.name.localeCompare(b.name);
+    if (sortBy.value === "number") return jersey(a) - jersey(b);
+    if (group === "first" || group === "bench")
+      return rankOrder(a) - rankOrder(b);
+    return (
+      Number(!!firstTeam(b)) - Number(!!firstTeam(a)) ||
+      Number(reserveRole(b)) - Number(reserveRole(a)) ||
+      rankOrder(a) - rankOrder(b)
     );
+  });
   const start = more ? limit : 0;
   limit = start + 60;
   if (!more) results.replaceChildren();
@@ -384,22 +615,40 @@ function drawDirectory(more = false) {
     $("recentOnly").checked
   );
   $("noPlayers").hidden = !!matches.length;
+  const outside =
+    !matches.length &&
+    q &&
+    (team || browseAll) &&
+    players.some((p) => score(p));
+  $("widen").textContent = outside ? "Show across roster" : "Clear filters";
+  $("widen").onclick = outside
+    ? () => {
+        group = "all";
+        unit = "All";
+        positionFilter.value = "";
+        $("recentOnly").checked = false;
+        drawDirectory();
+      }
+    : resetRoster;
   let context = source;
   if (team) {
     if (nba)
       context =
         group === "all"
           ? "Last listed team"
-          : (group === "first" ? "Started" : "Listed") +
+          : (group === "first"
+              ? "Started"
+              : group === "bench"
+                ? "Bench"
+                : "Listed") +
             " · " +
             players.find((p) => p.confirmed)?.last_date;
     else
-      context =
-        group === "first"
-          ? "Depth chart · " + index.depthDate
-          : group === "active"
-            ? "Week " + index.week
-            : "Last listed team";
+      context = ["first", "bench"].includes(group)
+        ? "Depth chart · " + index.depthDate
+        : group === "active"
+          ? "Week " + index.week
+          : "Last listed team";
   }
   $("nflStatus").textContent =
     matches.length +
@@ -446,28 +695,41 @@ function drawDirectory(more = false) {
       ? Number.isFinite(jersey(p))
         ? "#" + p.bio[3]
         : ""
-      : [p.last_recorded_team, p.position].filter(Boolean).join(" · ");
+      : [p.last_recorded_team, p.position, lineupLabel(p, league)]
+          .filter(Boolean)
+          .join(" · ");
     label.append(name, meta);
     b.append(label);
     if (team) {
       const flag = document.createElement("span");
       flag.className = "rosterRole";
       const badge = document.createElement("strong");
-      badge.textContent = pos;
+      badge.textContent =
+        nba && !p.started
+          ? pos
+              .split(" / ")
+              .map((x) => ({ guard: "G", forward: "F", center: "C" })[x] || x)
+              .join("/")
+          : pos;
+      if (nba && pos) badge.setAttribute("aria-label", pos);
       const note = document.createElement("small");
       note.textContent = nba
         ? p.started
           ? "Starter"
-          : p.records === 0
-            ? "Listing only"
-            : ""
+          : p.bench
+            ? "Bench"
+            : p.confirmed && p.playedLastListing === false
+              ? "DNP"
+              : p.records === 0
+                ? "Listing only"
+                : ""
         : role
           ? "Depth " + role[2]
           : p.confirmed
             ? "Active"
             : status[p.status] || p.status || "";
       flag.append(badge);
-      if (group !== "first") flag.append(note);
+      if (group !== "first" && !(nba && group === "bench")) flag.append(note);
       b.append(flag);
     }
     decoratePlayer(b, p.id, p.name);
@@ -631,17 +893,10 @@ function drawDirectory(more = false) {
 $("morePlayers").onclick = () => drawDirectory(true);
 $("recentOnly").onchange = () => drawDirectory();
 teamFilter.onchange = chooseTeam;
-$("playerSearch").addEventListener("input", () => {
-  if (
-    teamFilter.value &&
-    $("playerSearch").value.trim() &&
-    !positionFilter.value &&
-    group === "first"
-  ) {
-    group = "all";
-    unit = "All";
-  }
-  drawDirectory();
+$("playerSearch").addEventListener("input", () => drawDirectory());
+$("playerSearch").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing && results.childElementCount === 1)
+    results.firstElementChild.click();
 });
 $("profileBack").onclick = () => {
   if (lastPlayer?.quote || lastPlayer?.game) {
@@ -737,11 +992,28 @@ async function renderBoard() {
         "previewGame",
       );
       tile.append(
-        node("small", date),
         node(
-          "strong",
-          (teamNames[away] || away) + " @ " + (teamNames[home] || home),
+          "small",
+          new Date(date + "T12:00:00Z").toLocaleDateString("en-US", {
+            timeZone: "UTC",
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+          }),
         ),
+      );
+      for (const team of [away, home]) {
+        const line = node("strong", teamNames[team] || team);
+        line.prepend(node("b", teamInfo(team).code, "clubCode"));
+        tile.append(line);
+      }
+      tile.setAttribute(
+        "aria-label",
+        (teamNames[away] || away) +
+          " at " +
+          (teamNames[home] || home) +
+          " · " +
+          date,
       );
       preview.append(tile);
     }
