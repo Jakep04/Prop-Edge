@@ -428,33 +428,68 @@ function drawBooks(panel, offers, restoring = false) {
   );
   if (builder && chosenGame) {
     const players = [...new Map(offers.map(q => [q.player, q])).values()].sort((a,b)=>a.playerName.localeCompare(b.playerName));
-    const playerMenu = node("select", null, "search");
-    playerMenu.setAttribute("aria-label", "Select player");
-    playerMenu.add(new Option("Choose a player", ""));
-    for (const q of players) playerMenu.add(new Option(q.playerName + " · " + q.team, q.player));
-    if (panel.dataset.playerGame !== eventLabel(events[0])) {
-      panel.dataset.playerGame = eventLabel(events[0]);
+    const gameKey = events[0].id;
+    if (panel.dataset.playerGame !== gameKey) {
+      panel.dataset.playerGame = gameKey;
       panel.dataset.playerChoice = "";
+      market.value = "";
     }
-    playerMenu.value = panel.dataset.playerChoice || (players.length === 1 ? players[0].player : "");
-    playerMenu.onchange = () => {
-      panel.dataset.playerChoice = playerMenu.value;
+    filters.hidden = true;
+    const selected = players.find(q=>q.player===panel.dataset.playerChoice) || (players.length===1 && panel.dataset.playerChoice !== "none" ? players[0] : null);
+    const choosePlayer = id => {
+      panel.dataset.playerChoice = id || "none";
       market.value = "";
       drawBooks(panel, liveBooks());
     };
+    const playerMenu = node("select", null, "search");
+    playerMenu.setAttribute("aria-label", "Select player");
+    playerMenu.add(new Option("Choose a player", ""));
+    for (const q of players) playerMenu.add(new Option(q.playerName+" · "+q.team,q.player));
+    playerMenu.value = selected?.player || "";
+    if (selected) panel.dataset.playerChoice = selected.player;
+    playerMenu.onchange = () => choosePlayer(playerMenu.value);
     quick.append(playerMenu);
-    const statMenu = node("select", null, "search");
-    statMenu.setAttribute("aria-label", "Select stat");
-    statMenu.add(new Option("All available stats", ""));
-    for (const key of [...new Set(offers.filter(q => !playerMenu.value || q.player === playerMenu.value).map(q => q.market))].sort()) statMenu.add(new Option(marketLabel(key), key));
-    statMenu.value = market.value;
-    statMenu.onchange = () => { market.value = statMenu.value; drawBooks(panel, liveBooks()); };
-    quick.append(statMenu);
-    if (!playerMenu.value) { list.append(node("small", "Select a player to see their lines.")); return; }
-    if (playerMenu.value) {
-      offers = offers.filter(q => q.player === playerMenu.value);
-      options(market, offers.map(q=>q.market), "All available stats");
+    if (selected) quick.prepend(action("‹ All players",()=>choosePlayer(""),"jump"));
+    if (!selected) {
+      quick.prepend(node("h3","Choose a player"));
+      const search = node("input",null,"search");
+      search.placeholder = "Search players";
+      search.setAttribute("aria-label","Search matchup players");
+      const roster = node("div",null,"guidedPlayers");
+      const render = () => {
+        roster.replaceChildren();
+        const find = playerFinder(search.value);
+        for (const q of players.filter(q=>find({name:q.playerName,last_recorded_team:q.team}))) {
+          const button = action("",()=>choosePlayer(q.player),"guidedPlayer");
+          button.append(node("strong",q.playerName),node("small",(teamNames[q.team]||q.team)+" · "+new Set(offers.filter(x=>x.player===q.player).map(x=>x.market)).size+" stats"),node("span","›"));
+          roster.append(button);
+        }
+        if (!roster.childElementCount) roster.append(node("small","No matching players."));
+      };
+      search.oninput = render;
+      list.append(search,roster);
+      render();
+      return;
     }
+    offers = offers.filter(q=>q.player===selected.player);
+    options(market,offers.map(q=>q.market),"All available stats");
+    const keys = [...new Set(offers.map(q=>q.market))].sort();
+    const statMenu = node("select",null,"search");
+    statMenu.setAttribute("aria-label","Select stat");
+    statMenu.add(new Option("Choose a stat",""));
+    for(const key of keys) statMenu.add(new Option(marketLabel(key),key));
+    if(keys.length===1) market.value=keys[0];
+    statMenu.value=market.value;
+    statMenu.onchange=()=>{market.value=statMenu.value;drawBooks(panel,liveBooks());};
+    quick.append(statMenu);
+    const chips = node("div",null,"guidedStats");
+    for(const key of keys){
+      const chip=action(marketLabel(key),()=>{market.value=key;drawBooks(panel,liveBooks());},"guidedStat");
+      chip.setAttribute("aria-pressed",String(key===market.value));
+      chips.append(chip);
+    }
+    quick.append(chips);
+    if(!market.value){list.append(node("small","Choose a stat to view its lines."));return;}
   }
   const findQuote = playerFinder(input.value);
   const groups = new Map();
@@ -959,6 +994,7 @@ function matchGame(e, g) {
   );
 }
 function selectMatch(game, date = game?.date) {
+  $("parlay").classList.remove("reviewMode");
   chosenGame = game;
   selectedDay = date;
   slateDate = date;
@@ -1166,24 +1202,16 @@ function drawSchedule() {
     );
     const selected = !!chosenGame && matchGame(chosenGame, g);
     card.setAttribute("aria-pressed", String(selected));
-    card.append(
-      node(
-        "strong",
-        (teamNames[g.away] || g.away) + " @ " + (teamNames[g.home] || g.home),
-      ),
-      node(
-        "small",
-        selected
-          ? "Selected · Change game"
-          : priced(g)
-            ? "Props ›"
-            : g.score || "Research ›",
-        priced(g) ? "accent" : "muted",
-      ),
-    );
-    const odds = matchupOdds(g);
-    card.append(node("small", odds ? "ML · " + odds.label : "Moneyline unavailable", "muted"),
-      node("small", "Spread unavailable" + (odds ? " · Snapshot " + new Date(matchupSnapshots.get(g.league).stamp).toLocaleString() : ""), "muted"));
+    const matchup = node("div",null,"guidedMatchup");
+    for (const [team,role] of [[g.away,"Away"],[g.home,"Home"]]) {
+      const side = node("div",null,"guidedTeam");
+      side.append(node("span",team,"guidedTeamCode"),node("strong",teamNames[team]||team),node("small",role));
+      matchup.append(side);
+    }
+    const count = new Set(activeOffers.filter(q=>matchGame(quoteEvent(q),g)).map(q=>q.player)).size;
+    const footer = node("div",null,"guidedGameFooter");
+    footer.append(node("small",selected?"Selected · Change game":priced(g)?"Props ›":g.score||"Research ›",priced(g)?"accent":"muted"),node("small",count?count+" players with lines":"Player profiles available"));
+    card.append(matchup,footer);
     list.append(card);
   }
   if (chosenGame) {
@@ -1206,6 +1234,7 @@ function drawSchedule() {
 }
 document.querySelectorAll(".tab").forEach((b) =>
   b.addEventListener("click", () => {
+    $("parlay").classList.remove("reviewMode");
     chosenGame = null;
     updateReports();
     drawBooks($("lineLab"), liveBooks());

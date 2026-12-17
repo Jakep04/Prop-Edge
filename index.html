@@ -101,7 +101,7 @@ body{background:var(--bg)}.app{padding:18px 20px 40px;max-width:960px}.top{displ
  <details class="availability" id="slipReports"><summary>Injuries &amp; news</summary></details><section id="parlayGames" aria-label="Scheduled games"></section>
  <details class="bookLab panel" id="builderLab"><summary>Find player props</summary></details>
  <div class="layout">
-  <div class="panel"><div class="panel-head" id="selectionHead"><h3>Your selections</h3><span class="pill" id="legCount">0 LEGS</span></div><div id="slipTools" hidden><button class="btn secondary" id="copyPicks" hidden>Copy picks</button><button class="btn" id="makeParlay" hidden>Make Parlay</button>
+  <div class="panel" id="slipReview"><button class="jump reviewBack" onclick="document.getElementById('parlay').classList.remove('reviewMode'); document.getElementById('builderLab').open=true; document.getElementById('parlayGames').scrollIntoView({block:'start'})">‹ Continue building</button><div class="panel-head" id="selectionHead"><h3>Your selections</h3><span class="pill" id="legCount">0 LEGS</span></div><div id="slipTools" hidden><button class="btn secondary" id="copyPicks" hidden>Copy picks</button><button class="btn" id="makeParlay" hidden>Make Parlay</button>
 <small class="muted" id="parlayHint"></small>
 <div id="fdActions" hidden>
 <a class="btn" id="openFD" rel="noreferrer">Open FanDuel ↗</a>

@@ -300,8 +300,8 @@ function fillLegs(target, picks, editable) {
       const empty = node("div", null, "emptyParlay");
       empty.append(
         node("h3", "Build your first pick"),
-        node("p", "Choose a posted line in Find player props.", "muted"),
-        action("Find a player", allPlayers, "btn"),
+        node("p", "Choose a game, player and stat to add a pick.", "muted"),
+        action("Browse games", () => { selectMatch(null, slateDate); $("parlayGames").scrollIntoView({block:"start"}); }, "btn"),
       );
       target.append(empty);
     }
@@ -345,7 +345,8 @@ function fillLegs(target, picks, editable) {
         (p.side || "Over") +
           " " +
           p.line +
-          (Number.isFinite(p.mean) ? " · Avg " + p.mean.toFixed(2) : ""),
+          (target.id !== "legs" && Number.isFinite(p.mean) ? " · Avg " + p.mean.toFixed(2) : ""),
+        "slipThreshold",
       ),
     );
     if (p.book)
@@ -363,7 +364,7 @@ function fillLegs(target, picks, editable) {
       info.append(node("small", report.status + " · check injuries", "accent"));
     const status = legStatus(p);
     if (status) info.append(node("small", status, "accent"));
-    if (p.n)
+    if (p.n && target.id !== "legs" && target.id !== "miniLegs")
       info.append(
         node(
           "small",
@@ -379,6 +380,7 @@ function fillLegs(target, picks, editable) {
         ),
       );
     if (editable && target.id === "legs" && p.book) reviewActions(info, p, i);
+    if (target.id === "legs" && !p.book && p.event) info.append(node("small","Research line · verify current price","muted"));
     row.append(info);
     if (editable) {
       const remove = action(
@@ -488,6 +490,7 @@ $("saveSlip").onclick = () => {
 for (const panel of document.querySelectorAll(".bookLab")) setupLab(panel);
 $("reviewPicks").onclick = () => {
   $("builderLab").open = false;
+  $("parlay").classList.add("reviewMode");
   $("selectionHead").scrollIntoView({ block: "center" });
   ($("makeParlay").hidden ? $("copyPicks") : $("makeParlay")).focus({
     preventScroll: true,

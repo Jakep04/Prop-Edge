@@ -860,7 +860,7 @@ function drawDirectory(more = false) {
           $("profileBack").textContent =
             origin.page === "parlay" ? "← Parlay" : "← Compare lines";
           const q = origin.quote;
-          const match = currentOffers(d).find((candidate) =>
+          const match = currentOffers(d, Date.now(), false, origin.page === "parlay").find((candidate) =>
             samePick(origin.pick, candidate),
           );
           const row = [
@@ -919,11 +919,11 @@ $("profileBack").onclick = () => {
     if (origin.page === "parlay") $("builderLab").open = origin.builderOpen;
     const target = origin.button.isConnected
       ? origin.button
-      : [...$(origin.page).querySelectorAll(".legChart,.bookChart")].find(
+      : [...$(origin.page).querySelectorAll(".legChart,.bookChart,.propPlayerGroup .jump")].find(
           (b) =>
             b.pick
               ? b.pick === origin.button.pick
-              : origin.pick && b.offer && samePick(origin.pick, b.offer),
+              : (origin.pick && b.offer && samePick(origin.pick, b.offer)) || (b.getAttribute("aria-label") && b.getAttribute("aria-label") === origin.button.getAttribute("aria-label")),
         );
     if (target) {
       window.scrollBy(0, target.getBoundingClientRect().top - origin.top);

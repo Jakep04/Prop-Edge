@@ -68,6 +68,16 @@ test("review two picks, edit an alternate and block stale or changed destination
   await lab.locator(".tapOffer").first().click();
   await page.locator("#reviewPicks").click();
   const slip = page.locator("#legs");
+  await expect(page.locator("#parlayGames")).toBeHidden();
+  await expect(lab).toBeHidden();
+  await expect(slip.locator(".leg")).toHaveCount(2);
+  await page.getByRole("button", {name:/Continue building/}).click();
+  await expect(lab).toBeVisible();
+  await expect(lab.getByLabel("Select player")).toHaveValue("fixture");
+  await expect(lab.getByLabel("Select stat")).toHaveValue("rushing_yards");
+  await expect(slip.locator(".leg")).toHaveCount(2);
+  await page.locator("#reviewPicks").click();
+  await expect(lab).toBeHidden();
   await expect(slip).toContainText("Same game");
   await expect(slip.locator(".leg")).toHaveCount(2);
   await expect(slip.locator("a")).toHaveCount(1);
