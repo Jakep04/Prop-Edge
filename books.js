@@ -135,7 +135,7 @@ async function readBooks(league = "NFL") {
       (card) =>
         Date.parse(card.dataset.start) > Date.now() &&
         [...card.querySelectorAll("option")].some(
-          (o) => Date.parse(o.dataset.updated) <= Date.now() && Date.now() - Date.parse(o.dataset.updated) <= 86400000 && Date.parse(o.dataset.expires) > Date.parse(o.dataset.updated),
+          (o) => Date.parse(o.dataset.updated) <= Date.now() && Date.parse(o.dataset.expires) > Date.parse(o.dataset.updated),
         ),
     )
   )
@@ -365,7 +365,7 @@ function drawBooks(panel, offers, restoring = false) {
   if (!offers.length) {
     if (builder && chosenGame) {
       const now = Date.now();
-      const prior = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > now).flatMap(e => e.offers.filter(q => Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && now - Date.parse(q.updatedAt) <= 86400000 && !unavailableOffer(q, e)));
+      const prior = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > now).flatMap(e => e.offers.filter(q => Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && !unavailableOffer(q, e)));
       if (prior.length) {
         list.append(node("h3", "Last verified lines · expired", "muted"));
         list.append(node("small", "Research only. Select a previously verified threshold without sportsbook odds. Lines may have changed."));
@@ -730,7 +730,7 @@ function bookedLeg(q) {
 }
 function toggleResearchPick(q) {
   const now = Date.now(), e = quoteEvent(q);
-  if (!e || !e.offers.includes(q) || !(Date.parse(e.startsAt) > now && Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && now - Date.parse(q.updatedAt) <= 86400000) || unavailableOffer(q, e)) {
+  if (!e || !e.offers.includes(q) || !(Date.parse(e.startsAt) > now && Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now) || unavailableOffer(q, e)) {
     refreshBooks();
     return;
   }
