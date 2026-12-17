@@ -3001,3 +3001,16 @@ summary::-webkit-details-marker {
 #builderLab .bookRows > .search {width:100%;min-height:44px;}
 #builderLab .tapGrid {grid-template-columns:repeat(2,minmax(0,1fr));}
 #builderLab .tapOffer {min-height:56px;}
+
+/* Matchup cards: teams first, prop availability second. */
+#parlayGames .slateList {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px;}
+#parlayGames .slateGame {background:#17171b;border:1px solid var(--line);border-radius:14px;padding:14px;gap:12px;text-align:left;}
+#parlayGames .guidedMatchup {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+#parlayGames .guidedTeam {display:grid;grid-template-columns:42px minmax(0,1fr);gap:3px 8px;align-items:center;}
+#parlayGames .guidedTeamCode {grid-row:1/3;display:grid;place-items:center;background:#252329;border:1px solid #514536;border-radius:10px;height:42px;color:var(--lime);font-size:12px;font-weight:800;}
+#parlayGames .guidedTeam strong {font-size:14px;line-height:1.2;overflow-wrap:anywhere;}
+#parlayGames .guidedTeam small {font-size:11px;color:var(--muted);}
+#parlayGames .guidedGameFooter {display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px;}
+#parlayGames .guidedGameFooter small:first-child {font-weight:800;}
+#parlayGames .guidedGameFooter small:last-child {text-align:right;color:var(--muted);}
+@media(max-width:370px){#parlayGames .slateGame{padding:10px;}#parlayGames .guidedTeam{grid-template-columns:34px minmax(0,1fr);gap:3px 5px;}#parlayGames .guidedTeamCode{height:36px;font-size:10px;}}
