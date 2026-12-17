@@ -670,7 +670,7 @@ function drawBooks(panel, offers, restoring = false) {
   if (builder && chosenGame) updateBookButtons();
 }
 function openOfferChart(quote, button, compare) {
-  if (!liveBooks().includes(quote)) {
+  if (!quoteEvent(quote)?.offers.includes(quote) || Date.parse(quoteEvent(quote).startsAt) <= Date.now() || unavailableOffer(quote, quoteEvent(quote))) {
     refreshBooks();
     return;
   }
