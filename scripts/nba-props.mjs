@@ -1,4 +1,4 @@
-import { fetchDay, reserve, renderCard, stillFresh } from "./prop-pilot.mjs";
+import { fetchDay, reserve, renderCard, stillFresh, mergeLineCards } from "./prop-pilot.mjs";
 export { reserve };
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -76,7 +76,7 @@ async function run() {
     );
   if (html.includes(key) || html.includes(encodeURIComponent(key)))
     throw Error();
-  if (process.argv.includes("--card")) writeFileSync(path, html);
+  if (process.argv.includes("--card")) writeFileSync(path, mergeLineCards(path, html));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   run().catch(() => {
