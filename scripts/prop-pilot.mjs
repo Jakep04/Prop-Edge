@@ -497,6 +497,32 @@ export async function pilot(
   return normalized;
 }
 // Render a single app-specific control. Never persist provider JSON or request URLs.
+// Merge only upcoming, previously normalized cards; newer quotes replace identical keys.
+export function mergeLineCards(path, html, now = Date.now()) {
+  let previous = "";
+  try { previous = readFileSync(path, "utf8"); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+  const cards = new Map();
+  const attr = (tag, key) => tag.match(new RegExp(' data-' + key + '="([^"]*)"'))?.[1];
+  for (const source of [previous, html]) {
+    for (const [card] of source.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)) {
+      const header = card.slice(0, card.indexOf(">") + 1);
+      const id = attr(header, "id");
+      if (!id || !(Date.parse(attr(header, "start")) > now)) continue;
+      const rows = new Map(cards.get(id)?.rows || []);
+      for (const [row] of card.matchAll(/<option\b[^>]*>[\s\S]*?<\/option>/g)) {
+        const tag = row.slice(0, row.indexOf(">") + 1);
+        const key = JSON.stringify(["player","provider","market","side","line"].map(k => attr(tag,k)));
+        const updated = Date.parse(attr(tag,"updated"));
+        if (!Number.isFinite(updated) || updated > now) continue;
+        if (!rows.has(key) || updated >= rows.get(key).updated) rows.set(key,{row,updated});
+      }
+      cards.set(id,{card,rows});
+    }
+  }
+  return [...cards.values()].map(({card,rows}) => card.replace(/(<select>)[\s\S]*?(<\/select>)/, (_,a,b) => a + [...rows.values()].map(x=>x.row).join("\n") + b)).join("\n");
+}
+
 export function renderCard(event) {
   const escape = (v) =>
     String(v)
@@ -576,7 +602,7 @@ if (
     const today = day.toLocaleDateString("sv-SE", {
       timeZone: "America/New_York",
     });
-    if (day.getUTCHours() < 16 && day.getUTCHours() >= 4) process.exit(0);
+    if (process.env.FIVE_REFRESH !== "true" && day.getUTCHours() < 16 && day.getUTCHours() >= 4) process.exit(0);
     if (
       !JSON.parse(readFileSync("data/nfl/context.json", "utf8")).fixtures.some(
         ([date]) => date === today,
@@ -594,7 +620,7 @@ if (
       if (publish)
         writeFileSync(
           card,
-          html.replace(
+          mergeLineCards(card, html).replace(
             "<section ",
             '<section data-run="' + day.toISOString().slice(0, 10) + '" ',
           ),

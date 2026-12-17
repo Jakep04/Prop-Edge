@@ -1,4 +1,4 @@
-import { fetchDay, reserve, renderCard, stillFresh } from "./prop-pilot.mjs";
+import { fetchDay, reserve, renderCard, stillFresh, mergeLineCards } from "./prop-pilot.mjs";
 export { reserve };
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -57,7 +57,7 @@ async function run() {
   if (process.env.GITHUB_EVENT_NAME === "schedule") {
     if (stillFresh(path, day.getTime())) return;
     const firstHour = process.env.PREGAME_ONLY === "true" ? 16 : 20;
-    if (day.getUTCHours() < firstHour && day.getUTCHours() >= 4) return;
+    if (process.env.FIVE_REFRESH !== "true" && day.getUTCHours() < firstHour && day.getUTCHours() >= 4) return;
   }
   const event = await nbaProps(
     key,
@@ -76,7 +76,7 @@ async function run() {
     );
   if (html.includes(key) || html.includes(encodeURIComponent(key)))
     throw Error();
-  if (process.argv.includes("--card")) writeFileSync(path, html);
+  if (process.argv.includes("--card")) writeFileSync(path, mergeLineCards(path, html));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   run().catch(() => {
