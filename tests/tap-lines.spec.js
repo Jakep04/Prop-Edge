@@ -155,13 +155,13 @@ for (const league of ["NBA", "NFL"])
       await lines.getByRole("button", { name: /Remove .*Under 22.5/ }).click();
       await expect(page.locator("#slipSize")).toHaveText("0");
       await page.locator(".slip").click();
-      await expect(page.locator(".lineCoverage")).toContainText("Latest quote");
+      await expect(page.locator(".lineCoverage")).toContainText("Last verified lines");
       await page.locator(".slateGame").filter({ hasText: "Research" }).click();
       await expect(page.locator(".lineCoverage")).toContainText(
         "No current lines",
       );
       await page.locator(".lineCoverage button").click();
-      await expect(page.locator(".lineCoverage")).toContainText("Latest quote");
+      await expect(page.locator(".lineCoverage")).toContainText("Last verified lines");
       await page.locator(".slateGame").filter({ hasText: "Research" }).click();
       await expect(page.locator("#builderLab .tapOffer")).toHaveCount(0);
       await expect(page.locator(".slateTeams button")).toHaveCount(2);
@@ -172,7 +172,7 @@ for (const league of ["NBA", "NFL"])
       await expect(page.locator(".slateGame[aria-pressed=true]")).toHaveCount(0);
       await page.locator(".slateGame").filter({ hasText: "Props" }).click();
       await expect(page.locator(".slateGame")).toHaveCount(0);
-      await expect(page.locator(".matchPlayers")).toHaveAttribute("open", "");
+      await expect(page.locator(".matchPlayers")).not.toHaveAttribute("open", "");
       await expect(page.locator("#builderLab .propTeamGroup")).toHaveCount(1);
       await expect(page.locator("#builderLab .propPlayerGroup h4")).toHaveText(player);
       const market = page.locator("#builderLab .propPlayerGroup .gameMarket").first();
