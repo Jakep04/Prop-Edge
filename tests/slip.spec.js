@@ -61,13 +61,11 @@ test("review two picks, edit an alternate and block stale or changed destination
     refreshBooks();
   }, ids);
   const lab = page.locator("#builderLab");
-  await lab.getByText("Pass yds", { exact: true }).click();
-  await expect(lab.locator(".bookRows > details")).toHaveCount(1);
-  await lab.locator(".bookRows summary").first().click();
-  await lab.locator(".bookToggle").first().click();
-  await lab.getByText("Rush yds", { exact: true }).click();
-  await lab.locator(".bookRows summary").first().click();
-  await lab.locator(".bookToggle").first().click();
+  await page.evaluate(() => selectMatch({away:"CHI",home:"BUF",date:bookEvent.date},bookEvent.date));
+  await lab.getByLabel("Select stat").selectOption("passing_yards");
+  await lab.locator(".tapOffer").first().click();
+  await lab.getByLabel("Select stat").selectOption("rushing_yards");
+  await lab.locator(".tapOffer").first().click();
   await page.locator("#reviewPicks").click();
   const slip = page.locator("#legs");
   await expect(slip).toContainText("Same game");
