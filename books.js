@@ -498,6 +498,7 @@ function drawBooks(panel, offers, restoring = false) {
             research.offer = q;
           },
           current,
+          true,
         ),
       );
       if (!teamSections.has(first.team)) {
