@@ -730,7 +730,7 @@ function bookedLeg(q) {
 }
 function toggleResearchPick(q) {
   const now = Date.now(), e = quoteEvent(q);
-  if (!e || !e.offers.includes(q) || !chosenGame || !matchGame(e, chosenGame) || !(Date.parse(e.startsAt) > now && Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && now - Date.parse(q.updatedAt) <= 86400000) || unavailableOffer(q, e)) {
+  if (!e || !e.offers.includes(q) || !(Date.parse(e.startsAt) > now && Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && now - Date.parse(q.updatedAt) <= 86400000) || unavailableOffer(q, e)) {
     refreshBooks();
     return;
   }
