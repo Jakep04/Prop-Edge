@@ -176,9 +176,10 @@ for (const league of ["NBA", "NFL"])
       await expect(page.locator("#builderLab .propTeamGroup")).toHaveCount(1);
       await expect(page.locator("#builderLab .propPlayerGroup h4")).toHaveText(player);
       const market = page.locator("#builderLab .propPlayerGroup .gameMarket").first();
+      await expect(market.locator(".bookChart")).toHaveCount(0);
       await market.getByRole("button", { name: /Add .*Under 21.5/ }).click();
       await expect(page.locator("#slipSize")).toHaveText("1");
-      await market.locator(".bookChart").click();
+      await page.locator("#builderLab .propPlayerGroup").first().getByRole("button", { name: "View player profile for " + player }).click();
       await expect(
         page.locator(".marketDetail .gradeLine").first(),
       ).toContainText("Under 21.5");
@@ -189,7 +190,7 @@ for (const league of ["NBA", "NFL"])
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(320);
-      await market.locator(".bookChart").click();
+      await page.locator("#builderLab .propPlayerGroup").first().getByRole("button", { name: "View player profile for " + player }).click();
       html = "";
       await page.locator(".refreshLines").click();
       await expect(page.locator(".tapOffer")).toHaveCount(0);
