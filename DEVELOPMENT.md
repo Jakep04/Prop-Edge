@@ -218,3 +218,8 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Run `python3 scripts/audit-history.py` before historical publication and in CI. The checked snapshot contained 14,405 NFL player games and 35,083 NBA player games. All 208 completed NFL games matched team passing and receiving aggregates, and player scoring matched both team totals for 382 completed NBA games. These are internal consistency checks, not independent source verification.
 - [x] Four publication gate tests passed, including corrupted totals, duplicate dates and a missing team.
 - [ ] Secondary coverage remains off. Signup required a payment card. No trial or account linking. Review live player stat rights, market coverage, costs and update delay before changing sources.
+
+## Concurrent data publication
+- [x] NFL audit passed but publication lost a race to the NBA update after PR #13. A fresh NFL run on main succeeded (50068712751).
+- [x] Route historical, snapshot and forecast writes through a bounded retry with a normal push. Tested with three concurrent shallow clones in a temporary repository. Both independent commits survived and a stale write to the same file was rejected.
+- [x] PR #13 local browser suite passed 111 initially, with the remaining WebKit 1280px case passing in isolation. GitHub branch browser job passed.
