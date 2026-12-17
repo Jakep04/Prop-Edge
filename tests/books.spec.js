@@ -177,38 +177,26 @@ test("builder preserves alternate, filters and exact slip when visiting a chart"
   await page.goto("/");
   await page.locator(".slip").click();
   const lab = page.locator("#builderLab");
-  await lab.locator("input").fill("Allen");
-  await lab.getByLabel("Team", { exact: true }).selectOption("BUF");
-  await lab.locator(".bookRows summary").first().click();
-  await lab.getByRole("button", { name: "Under", exact: true }).click();
-  await expect(lab.locator(".bookChart:visible")).toHaveCount(1);
-  await expect(lab.locator(".bookChart:visible")).toContainText("Fixture C");
-  await lab.getByRole("button", { name: "Over", exact: true }).click();
-  await lab.getByText("Alternate lines", { exact: true }).click();
-  const price = lab.locator(".bookChart").filter({ hasText: "Fixture E" });
-  await price.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const top = await price.evaluate((el) => el.getBoundingClientRect().top);
-  await price.click();
+  await page.locator(".slateGame").filter({hasText:"Props"}).filter({hasText:"BUF"}).first().click();
+  await lab.getByLabel("Select player").selectOption(player.id);
+  await lab.getByLabel("Select stat").selectOption("passing_yards");
+  const book = lab.getByLabel(/Sportsbook for/);
+  await book.selectOption("Fixture C");
+  await expect(lab.locator(".tapOffer")).toContainText("Under 210");
+  await book.selectOption("Fixture E");
+  await lab.getByLabel(/Line for/).selectOption("230");
+  await lab.locator(".tapOffer").click();
+  await expect(lab.locator(".bookChart,.bars")).toHaveCount(0);
+  const profile = lab.getByRole("button",{name:"View player profile for "+player.name});
+  await profile.click();
   const detail = page.locator(".marketDetail");
-  await expect(detail.locator(".gradeLine").first()).toContainText(
-    "Fixture E · Over 230 (+170)",
-  );
-  await detail.locator(".pickButtons button").click();
+  await expect(detail.locator(".gradeLine").first()).toContainText("Fixture E · Over 230 (+170)");
   await page.evaluate(() => refreshBooks());
   await detail.locator(".returnToBuilder").click();
   await expect(page.locator("#parlay.active")).toBeVisible();
-  await expect(price).toBeFocused();
-  await expect(price).toBeVisible();
-  expect(
-    Math.abs(
-      (await price.evaluate((el) => el.getBoundingClientRect().top)) - top,
-    ),
-  ).toBeLessThan(4);
-  await expect(lab.locator("input")).toHaveValue("Allen");
-  await expect(lab.getByLabel("Team", { exact: true })).toHaveValue("BUF");
-  await expect(
-    lab.locator(".bookChart:visible").filter({ hasText: "Fixture C" }),
-  ).toHaveCount(0);
+  await expect(lab.getByLabel("Select player")).toHaveValue(player.id);
+  await expect(lab.getByLabel("Select stat")).toHaveValue("passing_yards");
+  await expect(lab.locator("[aria-pressed=true].tapOffer")).toContainText("Over 230");
   await page.locator("#reviewPicks").click();
   await page.locator("#legs .legChart").click();
   await expect(detail.locator(".gradeLine").first()).toContainText("Fixture E");
