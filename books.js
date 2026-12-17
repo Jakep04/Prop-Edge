@@ -341,8 +341,10 @@ function drawBooks(panel, offers, restoring = false) {
   }
   offers = offers.filter((q) => (q.league || "NFL") === sport);
   panel.classList.toggle("gameSelected", builder && !!chosenGame);
-  if (builder && chosenGame)
-    offers = offers.filter((q) => matchGame(quoteEvent(q), chosenGame));
+  if (builder && chosenGame) {
+    // Research board includes every verified threshold, even when only some prices are fresh.
+    offers = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > Date.now()).flatMap(e => e.offers.filter(q => !unavailableOffer(q,e) && Date.parse(q.updatedAt) <= Date.now()));
+  }
   if (builder && slateDate && !chosenGame)
     offers = offers.filter((q) => quoteEvent(q).date === slateDate);
   const filters = panel.querySelector(".bookFilters");
@@ -360,7 +362,7 @@ function drawBooks(panel, offers, restoring = false) {
   quick.replaceChildren();
   filters.hidden = !offers.length;
   panel.querySelector("small").textContent = offers.length
-    ? "The Odds API · Check prices before use"
+    ? "The Odds API · Last verified thresholds · Check prices before use"
     : "No current player lines. Player history is still available.";
   if (!offers.length) {
     if (builder && chosenGame) {
