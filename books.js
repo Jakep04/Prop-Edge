@@ -909,6 +909,7 @@ function selectMatch(game, date = game?.date) {
     field.value = "";
   drawSchedule();
   drawBooks(lab, liveBooks());
+  if (game) $("parlayGames").scrollIntoView({block: "start"});
 }
 // Display-only published moneyline summaries; never create a selectable quote.
 const matchupSnapshots = new Map();
@@ -1133,7 +1134,11 @@ function drawSchedule() {
           "jump",
         ),
       );
-    root.append(links, matchupPlayers(chosenGame));
+    const title = node("h2", (teamNames[away] || away) + " @ " + (teamNames[home] || home));
+    const back = action("‹ Back to games", () => selectMatch(null, slateDate), "jump");
+    const roster = matchupPlayers(chosenGame);
+    roster.open = true;
+    root.replaceChildren(back, title, status, links, roster);
   }
 }
 document.querySelectorAll(".tab").forEach((b) =>

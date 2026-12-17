@@ -81,7 +81,8 @@ for (const league of ["NFL", "NBA"])
       await page.locator(".slip").click();
       await expect(page.locator(".slateGame")).toHaveCount(3);
       await page.locator(".slateChoices").selectOption("0");
-      await page.locator(".matchPlayers summary").click();
+      await expect(page.locator(".slateGame")).toHaveCount(0);
+      await expect(page.locator(".matchPlayers")).toHaveAttribute("open", "");
       const input = page.locator(".matchPlayers input");
       await input.fill(player);
       await page
@@ -92,10 +93,13 @@ for (const league of ["NFL", "NBA"])
       await expect(page.locator(".marketTitle")).toContainText("no book lines");
       await page.locator("#profileBack").click();
       await expect(input).toHaveValue(player);
-      await expect(page.locator(".slateChoices")).toHaveValue("0");
+      await expect(page.locator(".slateTeams button")).toHaveCount(2);
+      await expect(page.locator(".slateGame")).toHaveCount(0);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(320);
+      await page.getByRole("button", { name: /Back to games/ }).click();
+      await expect(page.locator(".slateGame")).toHaveCount(3);
       await page.getByLabel("Schedule date (Eastern)").selectOption(date(1));
       await expect(page.locator(".slateGame")).toHaveCount(1);
       await expect(page.locator(".matchPlayers")).toHaveCount(0);
