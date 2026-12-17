@@ -345,8 +345,7 @@ function drawBooks(panel, offers, restoring = false) {
     // Research board includes every verified threshold, even when only some prices are fresh.
     offers = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > Date.now()).flatMap(e => e.offers.filter(q => !unavailableOffer(q,e) && Date.parse(q.updatedAt) <= Date.now()));
   }
-  if (builder && slateDate && !chosenGame)
-    offers = offers.filter((q) => quoteEvent(q).date === slateDate);
+  if (builder && !chosenGame) offers = [];
   const filters = panel.querySelector(".bookFilters");
   if (!filters) return;
   const [input, game, team, book, market] = filters.children;
@@ -365,6 +364,7 @@ function drawBooks(panel, offers, restoring = false) {
     ? "The Odds API · Check prices before use"
     : "No current player lines. Player history is still available.";
   if (!offers.length) {
+    if (builder && !chosenGame) { list.append(node("small", "Choose a matchup above to start.")); return; }
     if (builder && chosenGame) {
       const now = Date.now();
       const prior = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > now).flatMap(e => e.offers.filter(q => Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && !unavailableOffer(q, e)));
@@ -426,22 +426,34 @@ function drawBooks(panel, offers, restoring = false) {
     offers.map((q) => q.market),
     "All props",
   );
-  if (panel.id === "builderLab") {
-    for (const [key, label] of [
-      ["points", "Points"],
-      ["rebounds", "Rebounds"],
-      ["assists", "Assists"],
-      ["passing_yards", "Pass yds"],
-      ["rushing_yards", "Rush yds"],
-      ["receiving_yards", "Rec yds"],
-    ]) {
-      if (!offers.some((q) => q.market === key)) continue;
-      const b = action(label, () => {
-        market.value = market.value === key ? "" : key;
-        drawBooks(panel, liveBooks());
-      });
-      b.setAttribute("aria-pressed", String(market.value === key));
-      quick.append(b);
+  if (builder && chosenGame) {
+    const players = [...new Map(offers.map(q => [q.player, q])).values()].sort((a,b)=>a.playerName.localeCompare(b.playerName));
+    const playerMenu = node("select", null, "search");
+    playerMenu.setAttribute("aria-label", "Select player");
+    playerMenu.add(new Option("Choose a player", ""));
+    for (const q of players) playerMenu.add(new Option(q.playerName + " · " + q.team, q.player));
+    if (panel.dataset.playerGame !== eventLabel(events[0])) {
+      panel.dataset.playerGame = eventLabel(events[0]);
+      panel.dataset.playerChoice = "";
+    }
+    playerMenu.value = panel.dataset.playerChoice || (players.length === 1 ? players[0].player : "");
+    playerMenu.onchange = () => {
+      panel.dataset.playerChoice = playerMenu.value;
+      market.value = "";
+      drawBooks(panel, liveBooks());
+    };
+    quick.append(playerMenu);
+    const statMenu = node("select", null, "search");
+    statMenu.setAttribute("aria-label", "Select stat");
+    statMenu.add(new Option("All available stats", ""));
+    for (const key of [...new Set(offers.filter(q => !playerMenu.value || q.player === playerMenu.value).map(q => q.market))].sort()) statMenu.add(new Option(marketLabel(key), key));
+    statMenu.value = market.value;
+    statMenu.onchange = () => { market.value = statMenu.value; drawBooks(panel, liveBooks()); };
+    quick.append(statMenu);
+    if (!playerMenu.value) { list.append(node("small", "Select a player to see their lines.")); return; }
+    if (playerMenu.value) {
+      offers = offers.filter(q => q.player === playerMenu.value);
+      options(market, offers.map(q=>q.market), "All available stats");
     }
   }
   const findQuote = playerFinder(input.value);
@@ -1009,7 +1021,7 @@ function drawSchedule() {
       league: sport,
       score: Number.isFinite(a) && Number.isFinite(h) ? a + "–" + h : null,
     }));
-  const activeOffers = liveBooks().filter((q) => (q.league || "NFL") === sport);
+  const activeOffers = bookEvents().filter(e => (e.league || "NFL") === sport && Date.parse(e.startsAt) > Date.now()).flatMap(e => e.offers.filter(q => !unavailableOffer(q,e) && Date.parse(q.updatedAt) <= Date.now()));
   const live = new Set(activeOffers.map(quoteEvent));
   for (const e of live) {
     if (!games.some((g) => matchGame(e, g)))
@@ -1116,13 +1128,13 @@ function drawSchedule() {
     status.append(
       node(
         "small",
-        "Latest quote " +
+        "Last verified lines " +
           new Date(newest).toLocaleTimeString("en-US", {
             hour: "numeric",
             minute: "2-digit",
             timeZoneName: "short",
           }) +
-          " · Prices expire within 15 min",
+          " · Check current prices before use",
       ),
     );
   } else {
@@ -1188,7 +1200,7 @@ function drawSchedule() {
     const title = node("h2", (teamNames[away] || away) + " @ " + (teamNames[home] || home));
     const back = action("‹ Back to games", () => selectMatch(null, slateDate), "jump");
     const roster = matchupPlayers(chosenGame);
-    roster.open = true;
+    roster.open = false;
     root.replaceChildren(back, title, status, links, roster);
   }
 }
@@ -1206,7 +1218,7 @@ document.querySelectorAll(".tab").forEach((b) =>
 let rosterPanel;
 function matchupPlayers(game) {
   if (rosterPanel && matchGame(rosterPanel.game, game)) return rosterPanel;
-  const panel = disclosure("All players & stats");
+  const panel = disclosure("Browse full roster · player profiles");
   panel.game = game;
   panel.className = "matchPlayers";
   rosterPanel = panel;

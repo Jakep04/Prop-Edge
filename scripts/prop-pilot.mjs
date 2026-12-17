@@ -258,6 +258,30 @@ export function rotateMarkets(keys, now, gameIndex = 0) {
   const ordered = [...main.slice(offset),...main.slice(0,offset)];
   return [...ordered,...alt.sort((a,b)=>ordered.indexOf(a.replace(/_alternate$/,""))-ordered.indexOf(b.replace(/_alternate$/,"")))];
 }
+// Prefer missing event-specific markets, then the oldest collected market.
+export function coverageMarkets(keys, now, gameId, league, gameIndex = 0, snapshot) {
+  if (snapshot === undefined) {
+    try { snapshot = readFileSync("data/" + league.toLowerCase() + "-lines.html", "utf8"); }
+    catch (error) { if (error.code !== "ENOENT") throw error; snapshot = ""; }
+  }
+  const attr = (tag,key) => tag.match(new RegExp(' data-' + key + '="([^"]*)"'))?.[1];
+  const coverage = new Map();
+  for (const [card] of snapshot.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)) {
+    if (attr(card.slice(0,card.indexOf(">")+1),"id") !== gameId) continue;
+    for (const [tag] of card.matchAll(/<option\b[^>]*>/g)) {
+      const updated = Date.parse(attr(tag,"updated"));
+      if (!Number.isFinite(updated) || updated > now) continue;
+      const key = attr(tag,"market") + ":" + attr(tag,"alt");
+      coverage.set(key,Math.max(coverage.get(key)||0,updated));
+    }
+  }
+  const ordered = rotateMarkets(keys,now,gameIndex);
+  const stamp = k => {
+    const raw = k.slice(7).replace(/_alternate$/,"");
+    return coverage.get((stats[raw] || raw) + ":" + Number(k.endsWith("_alternate"))) || 0;
+  };
+  return ordered.sort((a,b)=>stamp(a)-stamp(b));
+}
 export async function fetchDay({
   events,
   fixtures,
@@ -354,7 +378,7 @@ export async function fetchDay({
           );
     const result = await get("/" + game.id + "/odds", {
       bookmakers,
-      markets: (process.env.FIVE_REFRESH === "true" ? rotateMarkets(keys, now, i) : keys).slice(0, count).join(","),
+      markets: (process.env.FIVE_REFRESH === "true" ? coverageMarkets(keys, now, game.id, league, i) : keys).slice(0, count).join(","),
       includeLinks: "true",
       includeSids: "true",
       oddsFormat: "american",
@@ -528,7 +552,7 @@ export function mergeLineCards(path, html, now = Date.now()) {
       const rows = new Map(cards.get(id)?.rows || []);
       for (const [row] of card.matchAll(/<option\b[^>]*>[\s\S]*?<\/option>/g)) {
         const tag = row.slice(0, row.indexOf(">") + 1);
-        const key = JSON.stringify(["player","provider","market","side","line"].map(k => attr(tag,k)));
+        const key = JSON.stringify([...["player","provider","market","side","alt"].map(k => attr(tag,k)), attr(tag,"alt") === "1" ? attr(tag,"line") : null]);
         const updated = Date.parse(attr(tag,"updated"));
         if (!Number.isFinite(updated) || updated > now) continue;
         if (!rows.has(key) || updated >= rows.get(key).updated) rows.set(key,{row,updated});
