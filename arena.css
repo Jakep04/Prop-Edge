@@ -3014,3 +3014,13 @@ summary::-webkit-details-marker {
 #parlayGames .guidedGameFooter small:first-child {font-weight:800;}
 #parlayGames .guidedGameFooter small:last-child {text-align:right;color:var(--muted);}
 @media(max-width:370px){#parlayGames .slateGame{padding:10px;}#parlayGames .guidedTeam{grid-template-columns:34px minmax(0,1fr);gap:3px 5px;}#parlayGames .guidedTeamCode{height:36px;font-size:10px;}}
+
+#parlay .reviewBack {display:none;}
+#parlay.reviewMode .reviewBack {display:inline-flex;min-height:44px;align-items:center;}
+#parlay.reviewMode #parlayGames,#parlay.reviewMode #builderLab,#parlay.reviewMode #slipReports {display:none;}
+#slipReview .leg {padding:14px 10px;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:#17171b;align-items:flex-start;}
+#slipReview .leginfo {min-width:0;flex:1;}
+#slipReview .slipThreshold {font-size:20px;font-weight:800;color:var(--lime);margin:5px 0;}
+#slipReview .remove {min-width:44px;min-height:44px;}
+#slipTools {gap:8px;}
+#slipTools .btn {min-height:44px;}
