@@ -3,10 +3,7 @@ export { reserve };
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const markets = ["points", "rebounds", "assists"].flatMap((k) => [
-  "player_" + k,
-  "player_" + k + "_alternate",
-]);
+const markets = ["points","rebounds","assists","threes","steals","blocks","turnovers","points_rebounds_assists","points_rebounds","points_assists","rebounds_assists"].map(k=>"player_"+k).concat(["points","rebounds","assists","threes","points_rebounds_assists"].map(k=>"player_"+k+"_alternate"));
 export async function nbaProps(
   key,
   index,
@@ -32,7 +29,7 @@ export async function nbaProps(
   const { body, remaining: balance } = await get("");
   if (
     !Number.isInteger(balance) ||
-    balance < reserve(now) + (fullDay ? 1 : markets.length)
+    balance < reserve(now) + (fullDay ? 1 : 6)
   ) {
     console.log("Insufficient or unknown free balance");
     return;

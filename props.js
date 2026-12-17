@@ -597,7 +597,7 @@ function bestPrice(q, offers) {
   );
 }
 // Use only published offers. Each button carries its own exact side, book and price.
-function tapLines(offers, choose, initial = offers[0]) {
+function tapLines(offers, choose, initial = offers[0], compact = false) {
   const box = node("div", null, "tapLines");
   const books = [...new Set(offers.map((q) => q.book))];
   const head = node("div", null, "tapHead");
@@ -612,6 +612,7 @@ function tapLines(offers, choose, initial = offers[0]) {
   select.value = initial.book;
   head.append(books.length > 1 ? select : node("strong", books[0]), stamp);
   box.append(head, listing);
+  let threshold = initial.line;
   function draw() {
     const quotes = offers.filter((q) => q.book === select.value);
     stamp.textContent =
@@ -620,9 +621,19 @@ function tapLines(offers, choose, initial = offers[0]) {
         Math.min(...quotes.map((q) => Date.parse(q.updatedAt))),
       ).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     listing.replaceChildren();
+    if (compact) {
+      const lines = [...new Set(quotes.map(q=>q.line))].sort((a,b)=>a-b);
+      if (!lines.includes(threshold)) threshold = (quotes.find(q=>!q.alternate)||quotes[0]).line;
+      const menu = node("select", null, "search");
+      menu.setAttribute("aria-label","Line for "+marketLabel(offers[0].market));
+      for (const line of lines) menu.add(new Option(String(line),String(line)));
+      menu.value=String(threshold);
+      menu.onchange=()=>{threshold=Number(menu.value);draw();choose(quotes.find(q=>q.line===threshold));};
+      listing.append(menu);
+    }
     for (const alt of [false, true]) {
       const subset = quotes
-        .filter((q) => !!q.alternate === alt)
+        .filter((q) => compact ? (!alt && q.line === threshold) : !!q.alternate === alt)
         .sort(
           (a, b) =>
             a.line - b.line ||

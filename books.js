@@ -481,25 +481,8 @@ function drawBooks(panel, offers, restoring = false) {
         qs.find((q) => !q.alternate && q.bookId === "fanduel") ||
         qs.find((q) => !q.alternate) ||
         first;
-      const research = action(
-        "Chart ›",
-        () => openOfferChart(current, research, false),
-        "jump bookChart",
-      );
-      research.offer = current;
-      research.setAttribute("aria-label", "Chart " + title);
-      heading.append(node("strong", marketLabel(first.market) + (warning ? " · " + warning.status : "")), research);
-      entry.append(
-        heading,
-        tapLines(
-          qs,
-          (q) => {
-            current = q;
-            research.offer = q;
-          },
-          current,
-        ),
-      );
+      heading.append(node("strong", marketLabel(first.market) + (warning ? " · " + warning.status : "")));
+      entry.append(heading, tapLines(qs, q => { current = q; }, current, true));
       if (!teamSections.has(first.team)) {
         const section = node("section", null, "propTeamGroup");
         section.append(node("h3", teamNames[first.team] || first.team));
@@ -509,7 +492,13 @@ function drawBooks(panel, offers, restoring = false) {
       const playerKey = first.team + ":" + first.player;
       if (!playerSections.has(playerKey)) {
         const section = node("section", null, "propPlayerGroup");
-        section.append(node("h4", first.playerName), node("small", teamNames[first.team] || first.team, "muted"));
+        const playerHead = node("div", null, "tapHead");
+        const identity = node("div");
+        identity.append(node("h4", first.playerName), node("small", teamNames[first.team] || first.team, "muted"));
+        const profileLink = action("Profile ›", () => openOfferChart(current, profileLink, false), "jump");
+        profileLink.setAttribute("aria-label", "View player profile for " + first.playerName);
+        playerHead.append(identity, profileLink);
+        section.append(playerHead);
         playerSections.set(playerKey, section);
         teamSections.get(first.team).append(section);
       }
@@ -670,7 +659,7 @@ function drawBooks(panel, offers, restoring = false) {
   if (builder && chosenGame) updateBookButtons();
 }
 function openOfferChart(quote, button, compare) {
-  if (!liveBooks().includes(quote)) {
+  if (!quoteEvent(quote)?.offers.includes(quote) || Date.parse(quoteEvent(quote).startsAt) <= Date.now() || unavailableOffer(quote, quoteEvent(quote))) {
     refreshBooks();
     return;
   }

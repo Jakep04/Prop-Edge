@@ -362,6 +362,8 @@ function marketLabel(key) {
     points_rebounds_assists: "Points + rebounds + assists",
     points_assists: "Points + assists",
     points_rebounds: "Points + rebounds",
+    rebounds_assists: "Rebounds + assists",
+    threes: "Three-pointers",
     steals_blocks: "Steals + blocks",
     def_tackles_solo: "Solo tackles",
     true_shooting_pct: "True shooting %",

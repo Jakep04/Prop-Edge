@@ -46,6 +46,14 @@ const stats = {
   points: "points",
   rebounds: "rebounds",
   assists: "assists",
+  threes: "threes",
+  steals: "steals",
+  blocks: "blocks",
+  turnovers: "turnovers",
+  points_rebounds_assists: "points_rebounds_assists",
+  points_rebounds: "points_rebounds",
+  points_assists: "points_assists",
+  rebounds_assists: "rebounds_assists",
   pass_yds: "passing_yards",
   rush_yds: "rushing_yards",
   reception_yds: "receiving_yards",
@@ -58,10 +66,7 @@ const stats = {
   receptions: "receptions",
   reception_tds: "receiving_tds",
 };
-const markets = ["pass", "rush", "reception"].flatMap((k) => [
-  "player_" + k + "_yds",
-  "player_" + k + "_yds_alternate",
-]);
+const markets = ["pass_yds","rush_yds","reception_yds","receptions","pass_tds","pass_attempts","pass_completions","pass_interceptions","rush_attempts"].map(k => "player_" + k).concat(["pass_yds","rush_yds","reception_yds","receptions"].map(k => "player_" + k + "_alternate"));
 
 const name = (s) =>
   typeof s === "string"
@@ -242,6 +247,17 @@ export function stillFresh(path, now) {
   return false;
 }
 
+// Rotate scarce requests across stat categories rather than always buying points/yards.
+export function rotateMarkets(keys, now, gameIndex = 0) {
+  const hour = Number(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",hourCycle:"h23"}).format(now));
+  const slot = [0,6,12,16,20].reduce((n,h,i)=>hour>=h?i:n,0);
+  const day = Math.floor(now / 86400000);
+  const main = keys.filter(k=>!k.endsWith("_alternate"));
+  const alt = keys.filter(k=>k.endsWith("_alternate"));
+  const offset = (day * 5 + slot + gameIndex) % main.length;
+  const ordered = [...main.slice(offset),...main.slice(0,offset)];
+  return [...ordered,...alt.sort((a,b)=>ordered.indexOf(a.replace(/_alternate$/,""))-ordered.indexOf(b.replace(/_alternate$/,"")))];
+}
 export async function fetchDay({
   events,
   fixtures,
@@ -338,7 +354,7 @@ export async function fetchDay({
           );
     const result = await get("/" + game.id + "/odds", {
       bookmakers,
-      markets: keys.slice(0, count).join(","),
+      markets: (process.env.FIVE_REFRESH === "true" ? rotateMarkets(keys, now, i) : keys).slice(0, count).join(","),
       includeLinks: "true",
       includeSids: "true",
       oddsFormat: "american",
