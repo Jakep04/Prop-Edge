@@ -435,9 +435,9 @@ function drawBooks(panel, offers, restoring = false) {
       market.value = "";
     }
     filters.hidden = true;
-    const selected = players.find(q=>q.player===panel.dataset.playerChoice) || (players.length===1 ? players[0] : null);
+    const selected = players.find(q=>q.player===panel.dataset.playerChoice) || (players.length===1 && panel.dataset.playerChoice !== "none" ? players[0] : null);
     const choosePlayer = id => {
-      panel.dataset.playerChoice = id;
+      panel.dataset.playerChoice = id || "none";
       market.value = "";
       drawBooks(panel, liveBooks());
     };
@@ -446,8 +446,10 @@ function drawBooks(panel, offers, restoring = false) {
     playerMenu.add(new Option("Choose a player", ""));
     for (const q of players) playerMenu.add(new Option(q.playerName+" · "+q.team,q.player));
     playerMenu.value = selected?.player || "";
+    if (selected) panel.dataset.playerChoice = selected.player;
     playerMenu.onchange = () => choosePlayer(playerMenu.value);
     quick.append(playerMenu);
+    if (selected) quick.prepend(action("‹ All players",()=>choosePlayer(""),"jump"));
     if (!selected) {
       quick.prepend(node("h3","Choose a player"));
       const search = node("input",null,"search");
@@ -992,6 +994,7 @@ function matchGame(e, g) {
   );
 }
 function selectMatch(game, date = game?.date) {
+  $("parlay").classList.remove("reviewMode");
   chosenGame = game;
   selectedDay = date;
   slateDate = date;
@@ -1231,6 +1234,7 @@ function drawSchedule() {
 }
 document.querySelectorAll(".tab").forEach((b) =>
   b.addEventListener("click", () => {
+    $("parlay").classList.remove("reviewMode");
     chosenGame = null;
     updateReports();
     drawBooks($("lineLab"), liveBooks());
