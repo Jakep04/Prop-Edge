@@ -492,7 +492,13 @@ function drawBooks(panel, offers, restoring = false) {
       const playerKey = first.team + ":" + first.player;
       if (!playerSections.has(playerKey)) {
         const section = node("section", null, "propPlayerGroup");
-        section.append(node("h4", first.playerName), node("small", teamNames[first.team] || first.team, "muted"));
+        const playerHead = node("div", null, "tapHead");
+        const identity = node("div");
+        identity.append(node("h4", first.playerName), node("small", teamNames[first.team] || first.team, "muted"));
+        const profileLink = action("Profile ›", () => openOfferChart(current, profileLink, false), "jump");
+        profileLink.setAttribute("aria-label", "View player profile for " + first.playerName);
+        playerHead.append(identity, profileLink);
+        section.append(playerHead);
         playerSections.set(playerKey, section);
         teamSections.get(first.team).append(section);
       }
