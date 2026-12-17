@@ -1,0 +1,21 @@
+name: Check existing Worker access
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/propline-worker]
+    paths: [scripts/cloudflare-check.mjs]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'PropEdgeCo/Prop-Edge' && (github.ref == 'refs/heads/feature/propline-worker' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/cloudflare-check.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
