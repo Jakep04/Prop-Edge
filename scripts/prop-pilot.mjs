@@ -289,7 +289,7 @@ export async function fetchDay({
     .filter(
       (e) =>
         matchup(e, fixtures, now, league) &&
-        Date.parse(e.commence_time) > now + 900000 &&
+        Date.parse(e.commence_time) > now + (pregame ? 300000 : 900000) &&
         (!pregame || Date.parse(e.commence_time) <= now + 75 * 60000),
     )
     .sort((a, b) => Date.parse(a.commence_time) - Date.parse(b.commence_time));
@@ -314,7 +314,7 @@ export async function fetchDay({
     // Rotate simultaneous starts instead of favoring the first listed matchup.
     const first = games[0].commence_time;
     const tied = games.filter((e) => e.commence_time === first).length;
-    const index = Math.floor(now / 1800000) % tied;
+    const index = Math.floor(now / 600000) % tied;
     [games[0], games[index]] = [games[index], games[0]];
   }
   const cards = [];
