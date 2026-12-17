@@ -57,7 +57,7 @@ async function run() {
   if (process.env.GITHUB_EVENT_NAME === "schedule") {
     if (stillFresh(path, day.getTime())) return;
     const firstHour = process.env.PREGAME_ONLY === "true" ? 16 : 20;
-    if (day.getUTCHours() < firstHour && day.getUTCHours() >= 4) return;
+    if (process.env.FIVE_REFRESH !== "true" && day.getUTCHours() < firstHour && day.getUTCHours() >= 4) return;
   }
   const event = await nbaProps(
     key,
