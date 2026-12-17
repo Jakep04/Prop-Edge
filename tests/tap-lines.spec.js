@@ -173,7 +173,9 @@ for (const league of ["NBA", "NFL"])
       await page.locator(".slateGame").filter({ hasText: "Props" }).click();
       await expect(page.locator(".slateGame")).toHaveCount(0);
       await expect(page.locator(".matchPlayers")).toHaveAttribute("open", "");
-      const market = page.locator("#builderLab .gameMarket").first();
+      await expect(page.locator("#builderLab .propTeamGroup")).toHaveCount(1);
+      await expect(page.locator("#builderLab .propPlayerGroup h4")).toHaveText(player);
+      const market = page.locator("#builderLab .propPlayerGroup .gameMarket").first();
       await market.getByRole("button", { name: /Add .*Under 21.5/ }).click();
       await expect(page.locator("#slipSize")).toHaveText("1");
       await market.locator(".bookChart").click();
