@@ -135,7 +135,7 @@ async function readBooks(league = "NFL") {
       (card) =>
         Date.parse(card.dataset.start) > Date.now() &&
         [...card.querySelectorAll("option")].some(
-          (o) => Date.parse(o.dataset.expires) > Date.now(),
+          (o) => Date.parse(o.dataset.updated) <= Date.now() && Date.now() - Date.parse(o.dataset.updated) <= 86400000 && Date.parse(o.dataset.expires) > Date.parse(o.dataset.updated),
         ),
     )
   )
@@ -247,7 +247,7 @@ function readBookCard(card, roster, context, league) {
   }
   const event = { id, league, startsAt, date, away, home, offers };
   event.offers = [...new Set(offers.map((q) => q.player))].flatMap((id) =>
-    currentOffers({ id, propEvent: event }, Date.now(), true),
+    currentOffers({ id, propEvent: event }, Date.now(), true, true),
   );
   return event;
 }
