@@ -576,7 +576,7 @@ if (
     const today = day.toLocaleDateString("sv-SE", {
       timeZone: "America/New_York",
     });
-    if (day.getUTCHours() < 16 && day.getUTCHours() >= 4) process.exit(0);
+    if (process.env.FIVE_REFRESH !== "true" && day.getUTCHours() < 16 && day.getUTCHours() >= 4) process.exit(0);
     if (
       !JSON.parse(readFileSync("data/nfl/context.json", "utf8")).fixtures.some(
         ([date]) => date === today,
