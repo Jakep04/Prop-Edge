@@ -148,7 +148,7 @@ function currentOffers(d, now = Date.now(), ingest = false, research = false) {
       !Number.isFinite(q.line) ||
       !Number.isInteger(q.price) ||
       Math.abs(q.price) < 100 ||
-      !(Date.parse(q.updatedAt) <= now && (now < Date.parse(q.expiresAt) || (research && Date.parse(q.expiresAt) > Date.parse(q.updatedAt) && now - Date.parse(q.updatedAt) <= 86400000)))
+      !(Date.parse(q.updatedAt) <= now && (now < Date.parse(q.expiresAt) || (research && Date.parse(q.expiresAt) > Date.parse(q.updatedAt))))
     )
       continue;
     const key = JSON.stringify([q.bookId || q.book, q.market, q.line, q.side]);
