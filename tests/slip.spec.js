@@ -61,7 +61,7 @@ test("review two picks, edit an alternate and block stale or changed destination
     refreshBooks();
   }, ids);
   const lab = page.locator("#builderLab");
-  await page.evaluate(() => selectMatch({away:"CHI",home:"BUF",date:bookEvent.date},bookEvent.date));
+  await page.evaluate(() => selectMatch({league:"NFL",away:"CHI",home:"BUF",date:bookEvent.date},bookEvent.date));
   await lab.getByLabel("Select stat").selectOption("passing_yards");
   await lab.locator(".tapOffer").first().click();
   await lab.getByLabel("Select stat").selectOption("rushing_yards");
