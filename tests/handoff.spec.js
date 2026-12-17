@@ -91,12 +91,13 @@ for (const same of [false, true])
       await page.locator(".slip").click();
       const lab = page.locator("#builderLab");
       for (let i = 0; i < 2; i++) {
-        const group = lab
-          .locator(".bookRows > details")
-          .filter({ hasText: "Fixture " + i });
-        await group.locator("summary").first().click();
-        if (i) await group.getByText("Alternate lines").click();
-        await group.locator(".bookToggle").click();
+        if (!i || !same) {
+          if (i) await page.getByRole("button", {name:/Back to games/}).click();
+          await page.locator(".slateGame").filter({hasText:"Props"}).nth(same ? 0 : i).click();
+        }
+        await lab.getByLabel("Select player").selectOption("fixture"+i);
+        await lab.getByLabel("Select stat").selectOption("passing_yards");
+        await lab.locator(".tapOffer").click();
       }
       await page.locator("#reviewPicks").click();
       if (!same) {
