@@ -101,12 +101,38 @@ export function comparisons(events, time) {
     ];
   });
 }
+// The provider's sports catalog is a zero-credit endpoint. Never spend
+// on game odds if remaining credits cannot be established.
+export function oddsAllowance(headers) {
+  const raw = headers.get("x-requests-remaining");
+  return raw !== null && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : null;
+}
+export function canRefreshOdds(remaining, cost = 1) {
+  // Reserve 150 credits for player props and 50 for contingencies.
+  return Number.isSafeInteger(remaining) && remaining - cost >= 200;
+}
+async function readOddsAllowance(key) {
+  const r = await fetch("https://api.the-odds-api.com/v4/sports/?apiKey=" + encodeURIComponent(key), {
+    redirect: "error", signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw Error();
+  return oddsAllowance(r.headers);
+}
 async function refresh(kind, key) {
   if (!key) {
     console.log(kind + " skipped. Secret unavailable.");
     return;
   }
+  let remaining = null;
+  if (kind === "odds") {
+    try { remaining = await readOddsAllowance(key); }
+    catch { console.log("Odds skipped: quota unavailable."); return; }
+  }
   for (const sport of ["NFL", "NBA"]) {
+    if (kind === "odds" && !canRefreshOdds(remaining)) {
+      console.log("Odds skipped: quota reserve or unknown balance.");
+      break;
+    }
     const nba = sport === "NBA",
       odds = kind === "odds";
     const url = odds
@@ -126,6 +152,7 @@ async function refresh(kind, key) {
         signal: AbortSignal.timeout(20000),
         headers: odds ? {} : { Authorization: key },
       });
+      if (odds) remaining = oddsAllowance(r.headers);
       if (!r.ok) throw Error();
       const data = await r.json();
       const rows = odds
@@ -156,6 +183,7 @@ async function refresh(kind, key) {
       writeFileSync(file, html);
       console.log(sport + " " + kind + " updated.");
     } catch {
+      if (odds) remaining = null;
       console.error(
         sport + " " + kind + " unavailable. Check account and quota.",
       );
