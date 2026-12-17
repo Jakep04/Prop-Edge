@@ -935,7 +935,8 @@ function drawSchedule() {
   games.sort((a, b) => a.date.localeCompare(b.date));
   const priced = (g) => [...live].some((e) => matchGame(e, g));
   const days = [...new Set(games.map((g) => g.date))];
-  slateDate = selectedDay || games.find(priced)?.date || days[0];
+  slateDate = days.includes(selectedDay) ? selectedDay : days[0];
+  if (chosenGame && !games.some((g) => matchGame(chosenGame, g) && g.date === slateDate)) chosenGame = null;
   showAvailability($("slipReports"), sport, {
     game: chosenGame,
     day: slateDate,
@@ -1060,19 +1061,16 @@ function drawSchedule() {
         ),
       );
   }
-  list.before(status);
-  const visible = chosenGame
-    ? [chosenGame]
-    : games
-        .filter((g) => g.date === slateDate)
-        .sort((a, b) => Number(priced(b)) - Number(priced(a)));
+  list.after(status);
+  const visible = slate;
   for (const g of visible) {
     const card = action(
       "",
-      () => selectMatch(chosenGame ? null : g, g.date),
+      () => selectMatch(chosenGame && matchGame(chosenGame, g) ? null : g, g.date),
       "slateGame",
     );
-    card.setAttribute("aria-pressed", String(!!chosenGame));
+    const selected = !!chosenGame && matchGame(chosenGame, g);
+    card.setAttribute("aria-pressed", String(selected));
     card.append(
       node(
         "strong",
@@ -1080,8 +1078,8 @@ function drawSchedule() {
       ),
       node(
         "small",
-        chosenGame
-          ? "Change game"
+        selected
+          ? "Selected · Change game"
           : priced(g)
             ? "Props ›"
             : g.score || "Research ›",
