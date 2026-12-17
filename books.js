@@ -1182,19 +1182,7 @@ function matchupPlayers(game) {
             node("strong", p.name),
             node(
               "small",
-              [
-                p.last_recorded_team,
-                p.position,
-                firstTeam(p)
-                  ? nba
-                    ? "Starter"
-                    : "First team"
-                  : reserveRole(p)
-                    ? nba
-                      ? "Bench"
-                      : "Backup"
-                    : "",
-              ]
+              [p.last_recorded_team, p.position, lineupLabel(p, league)]
                 .filter(Boolean)
                 .join(" · "),
             ),

@@ -232,6 +232,12 @@ function lineupIndex(players) {
       !p.started &&
       starters.get(p.last_recorded_team) === 5;
 }
+function lineupLabel(p, league) {
+  const nba = league === "NBA";
+  if (firstTeam(p)) return nba ? "Starter" : "First team";
+  if (reserveRole(p)) return nba ? "Bench" : "Backup";
+  return "";
+}
 function reserveRole(p, scope = "All") {
   if (p.bench) return true;
   const depth = roles(p).filter((r) => scope === "All" || r[0] === scope);
@@ -589,6 +595,8 @@ function drawDirectory(more = false) {
     if ((!team && !browseAll) || sortBy.value === "name")
       return a.name.localeCompare(b.name);
     if (sortBy.value === "number") return jersey(a) - jersey(b);
+    if (group === "first" || group === "bench")
+      return rankOrder(a) - rankOrder(b);
     return (
       Number(!!firstTeam(b)) - Number(!!firstTeam(a)) ||
       Number(reserveRole(b)) - Number(reserveRole(a)) ||
@@ -687,19 +695,7 @@ function drawDirectory(more = false) {
       ? Number.isFinite(jersey(p))
         ? "#" + p.bio[3]
         : ""
-      : [
-          p.last_recorded_team,
-          p.position,
-          firstTeam(p)
-            ? nba
-              ? "Starter"
-              : "First team"
-            : reserveRole(p)
-              ? nba
-                ? "Bench"
-                : "Backup"
-              : "",
-        ]
+      : [p.last_recorded_team, p.position, lineupLabel(p, league)]
           .filter(Boolean)
           .join(" · ");
     label.append(name, meta);
@@ -708,7 +704,14 @@ function drawDirectory(more = false) {
       const flag = document.createElement("span");
       flag.className = "rosterRole";
       const badge = document.createElement("strong");
-      badge.textContent = pos;
+      badge.textContent =
+        nba && !p.started
+          ? pos
+              .split(" / ")
+              .map((x) => ({ guard: "G", forward: "F", center: "C" })[x] || x)
+              .join("/")
+          : pos;
+      if (nba && pos) badge.setAttribute("aria-label", pos);
       const note = document.createElement("small");
       note.textContent = nba
         ? p.started

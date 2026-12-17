@@ -40,7 +40,9 @@ async function prepareSearch(league, index) {
           node("strong", p.name),
           node(
             "span",
-            [p.last_recorded_team, p.position].filter(Boolean).join(" · "),
+            [p.last_recorded_team, p.position, lineupLabel(p, league)]
+              .filter(Boolean)
+              .join(" · "),
           ),
         );
         box.append(b);

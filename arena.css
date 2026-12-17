@@ -2140,169 +2140,811 @@ a:focus-visible,
 .tapOffer .accent {flex-basis:100%;font-size:11px;white-space:normal}
 
 /* Prop Edge | typography and interaction */
-@font-face{font-family:Manrope;src:url(assets/manrope.ttf);font-weight:200 800;font-display:swap}
-@font-face{font-family:Barlow;src:url(assets/barlow-bold.ttf);font-weight:700;font-display:swap}
-:root{color-scheme:dark;--lime:#ffd27c;--muted:#afb3bd;--line:#ffffff1c;--face:Manrope,system-ui,sans-serif;--display:Barlow,Impact,sans-serif;--metal:linear-gradient(112deg,#ffe4a3,#ffce73 60%,#edb459);--surface:linear-gradient(145deg,#1a1c21,#111216)}
-body{background:radial-gradient(ellipse 90% 400px at 79% 0%,#211e1866,transparent),#090a0d;font-family:var(--face);font-variant-numeric:tabular-nums}
-button,input,select,.jump,.lineLink,.quick button,.heroCopy .eyebrow,.tabs .tab{font-family:var(--face)}
-h2,.pageHead h2,#playerTitle,#profileHero h1,#profileBody h3,.report h1,.slateHead strong,.section-head h2,#home h2,.trendsHead h2{font-family:var(--display);font-weight:700;letter-spacing:.005em;line-height:1.05;text-transform:uppercase}
-#home h2,.section-head h2{font-size:clamp(23px,3vw,30px)}
-#playerTitle{font-size:clamp(25px,7vw,38px)}
-button,.btn,select,summary,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button,.btn,select,summary{transition:transform .15s ease,border-color .18s,background-color .18s,box-shadow .18s,filter .16s}
-:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
-button:enabled:active,summary:active{transform:scale(.965);filter:brightness(1.18)}
-button:disabled{cursor:default}
-@media(hover:hover){
- button:enabled:hover,select:hover,summary:hover{filter:brightness(1.14);border-color:#ffd27c88}
- .btn:enabled:hover,.previewGame:hover,#teamGrid button:hover,.watchCard:hover{transform:translateY(-2px);box-shadow:0 5px 18px #0006}
+@font-face {
+  font-family: Manrope;
+  src: url(assets/manrope.ttf);
+  font-weight: 200 800;
+  font-display: swap;
 }
-.tabs .tab.active,.report .btn,.btn:not(.ghost,.secondary),#roleTabs [aria-pressed=true],.ranges button[aria-pressed=true],.tapOffer[aria-pressed=true]{background:var(--metal);color:#1c150b;border-color:#ffdb8e;box-shadow:inset 0 1px #fff6,0 3px 10px #0003;font-weight:800}
-.tabs .tab{font-weight:800;min-height:40px;padding-inline:17px}
-.tabs .tab:not(.active){border-color:#ffffff25;background:#181a1f}
-.top .brand{letter-spacing:-.065em;font-family:var(--face);font-weight:800;transform:skew(-10deg);font-style:normal}
-.quick button[aria-current=page]{background:linear-gradient(180deg,#ffd17c17,#ffd17c06);box-shadow:inset 0 2px #ffd17c;color:var(--lime);border-radius:9px}
-.quick button{font-weight:750}
-.quick button[aria-current=page] svg{filter:drop-shadow(0 0 5px #ffcd6655)}
-.quick{backdrop-filter:blur(18px)}
-#homeSearch,#playerSearch,.matchPlayers input,.bookFilters input{appearance:none;background:#14161b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' fill='none' stroke='%23ffd27c' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6.5'/%3E%3Cpath d='M14 14l5 5'/%3E%3C/svg%3E") no-repeat 15px center;border:1px solid #47464a;border-radius:14px;padding:12px 12px 12px 47px;font-size:16px;min-height:49px;box-shadow:inset 0 1px #ffffff0c;margin:0;min-width:0}
-#homeSearch:focus,#playerSearch:focus,.matchPlayers input:focus,.bookFilters input:focus{border-color:#edc577;box-shadow:0 0 0 3px #ffce711a;outline:none}
-input::placeholder{color:#a7acb6;opacity:1}
-select,select.search,#research select.search,#rosterControls select,#seasonBoard .dayControl select,.slateHead select{appearance:none;-webkit-appearance:none;color:#f6f7fb;background:#16181e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23c3c7d1' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid #34363d;padding:9px 29px 9px 12px;min-height:44px;min-width:0;text-overflow:ellipsis;border-radius:11px;font-weight:650;font-size:14px}
-select option,select optgroup{background:#15171b;color:#fff}
-#homeMatches:not(:empty){margin-top:8px;padding:5px 12px;background:#13151a;border-radius:13px;border:1px solid var(--line)}
-#homeMatches button{width:100%;min-height:46px;color:var(--text);border:0;background:none;border-radius:0;text-align:left;padding:10px 2px}
-#homeMatches button+button{border-top:1px solid var(--line)}
-#homeMatches button.jump{color:var(--lime)}
-#homeMatches span{flex-shrink:0;max-width:43%;text-align:right}
-.findPlayer:has(#homeMatches:not(:empty)) + .report{display:none}
-.report{border-radius:18px;background:linear-gradient(111deg,#191a1e 5%,#131416 54%,#312715);border-color:#ffcf702e;box-shadow:inset 0 1px #fff1;margin-top:14px}
-.report:after{content:"";position:absolute;inset:0;z-index:-1;background:url(assets/route.svg) no-repeat right center;background-size:auto 100%;pointer-events:none}
-[data-league=NBA] .report:after{background-image:url(assets/court.svg)}
-.heroCopy{padding:20px 5%}
-.heroCopy .eyebrow{font-size:10px;gap:8px;letter-spacing:.17em;font-weight:800}
-.heroCopy i{height:9px;width:24px}
-.report h1{font-size:clamp(43px,10.5vw,72px);letter-spacing:-.025em;margin:7px 0 0;line-height:1}
-.heroCopy p{font-size:13px;margin:8px 0 16px;color:#c1c4cb}
-.report .btn{padding:11px 15px;min-height:44px;font-size:14px;gap:18px;border-radius:11px}
-#boardHint{display:flex;align-items:center;gap:14px;padding:14px 0;border:none;border-block:1px solid var(--line);background:none;border-radius:0;margin-top:18px}
-#boardHint[hidden]{display:none}
-#boardHint h2{white-space:nowrap;font-size:20px}
-#boardHint p{font-size:12px;margin:0}
-#gamePreview{padding:2px 0;gap:10px}
-#gamePreview button,#teamGrid button,.slateGame,.watchCard,.pulseCard{background:var(--surface);border:1px solid #ffffff17;box-shadow:inset 0 1px #ffffff06}
-#gamePreview small{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.04em;font-weight:750;text-transform:uppercase}
-#gamePreview small:after{content:"›";font:20px/.7 var(--face);color:var(--lime)}
-#gamePreview strong{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px;line-height:1.15;font-weight:750;overflow-wrap:normal}
-.clubCode{font:700 16px/1 var(--display);color:var(--lime);text-align:center;letter-spacing:.03em;min-width:35px;border:1px solid #ffd48524;border-radius:7px;background:#ffce710a;padding:6px 3px}
-#gamePreview .clubCode{font-size:14px;min-width:28px;padding:4px 1px;border:0;border-left:2px solid #edbc68;border-radius:2px}
-#gamePreview strong+strong .clubCode{color:#ccd1dc;background:#ffffff08;border-color:#adb4c4}
-@media(min-width:760px){
- #gamePreview{grid-template-columns:repeat(4,minmax(0,1fr))}
- #gamePreview button{padding:18px}
- #gamePreview strong{font-size:16px}
- .report:after{right:24%;background-size:auto 130%}
- .heroCopy{padding:24px 4%}
+@font-face {
+  font-family: Barlow;
+  src: url(assets/barlow-bold.ttf);
+  font-weight: 700;
+  font-display: swap;
 }
-@media(max-width:759px){
- .report:after{right:-18px;opacity:.85;mask-image:linear-gradient(90deg, transparent 33%,black 76%)}
- .heroCopy{padding:17px}
- .heroCopy p{display:none}
- .report .btn{margin-top:16px}
- .report h1{font-size:clamp(38px,11vw,54px)}
- #gamePreview button{padding:11px}
+:root {
+  color-scheme: dark;
+  --lime: #ffd27c;
+  --muted: #afb3bd;
+  --line: #ffffff1c;
+  --face: Manrope, system-ui, sans-serif;
+  --display: Barlow, Impact, sans-serif;
+  --metal: linear-gradient(112deg, #ffe4a3, #ffce73 60%, #edb459);
+  --surface: linear-gradient(145deg, #1a1c21, #111216);
+}
+body {
+  background:
+    radial-gradient(ellipse 90% 400px at 79% 0%, #211e1866, transparent),
+    #090a0d;
+  font-family: var(--face);
+  font-variant-numeric: tabular-nums;
+}
+button,
+input,
+select,
+.jump,
+.lineLink,
+.quick button,
+.heroCopy .eyebrow,
+.tabs .tab {
+  font-family: var(--face);
+}
+h2,
+.pageHead h2,
+#playerTitle,
+#profileHero h1,
+#profileBody h3,
+.report h1,
+.slateHead strong,
+.section-head h2,
+#home h2,
+.trendsHead h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+#home h2,
+.section-head h2 {
+  font-size: clamp(23px, 3vw, 30px);
+}
+#playerTitle {
+  font-size: clamp(25px, 7vw, 38px);
+}
+button,
+.btn,
+select,
+summary,
+a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+.btn,
+select,
+summary {
+  transition:
+    transform 0.15s ease,
+    border-color 0.18s,
+    background-color 0.18s,
+    box-shadow 0.18s,
+    filter 0.16s;
+}
+:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+button:enabled:active,
+summary:active {
+  transform: scale(0.965);
+  filter: brightness(1.18);
+}
+button:disabled {
+  cursor: default;
+}
+@media (hover: hover) {
+  button:enabled:hover,
+  select:hover,
+  summary:hover {
+    filter: brightness(1.14);
+    border-color: #ffd27c88;
+  }
+  .btn:enabled:hover,
+  .previewGame:hover,
+  #teamGrid button:hover,
+  .watchCard:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 18px #0006;
+  }
+}
+.tabs .tab.active,
+.report .btn,
+.btn:not(.ghost, .secondary),
+#roleTabs [aria-pressed="true"],
+.ranges button[aria-pressed="true"],
+.tapOffer[aria-pressed="true"] {
+  background: var(--metal);
+  color: #1c150b;
+  border-color: #ffdb8e;
+  box-shadow:
+    inset 0 1px #fff6,
+    0 3px 10px #0003;
+  font-weight: 800;
+}
+.tabs .tab {
+  font-weight: 800;
+  min-height: 40px;
+  padding-inline: 17px;
+}
+.tabs .tab:not(.active) {
+  border-color: #ffffff25;
+  background: #181a1f;
+}
+.top .brand {
+  letter-spacing: -0.065em;
+  font-family: var(--face);
+  font-weight: 800;
+  transform: skew(-10deg);
+  font-style: normal;
+}
+.quick button[aria-current="page"] {
+  background: linear-gradient(180deg, #ffd17c17, #ffd17c06);
+  box-shadow: inset 0 2px #ffd17c;
+  color: var(--lime);
+  border-radius: 9px;
+}
+.quick button {
+  font-weight: 750;
+}
+.quick button[aria-current="page"] svg {
+  filter: drop-shadow(0 0 5px #ffcd6655);
+}
+.quick {
+  backdrop-filter: blur(18px);
+}
+#homeSearch,
+#playerSearch,
+.matchPlayers input,
+.bookFilters input {
+  appearance: none;
+  background: #14161b
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' fill='none' stroke='%23ffd27c' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6.5'/%3E%3Cpath d='M14 14l5 5'/%3E%3C/svg%3E")
+    no-repeat 15px center;
+  border: 1px solid #47464a;
+  border-radius: 14px;
+  padding: 12px 12px 12px 47px;
+  font-size: 16px;
+  min-height: 49px;
+  box-shadow: inset 0 1px #ffffff0c;
+  margin: 0;
+  min-width: 0;
+}
+#homeSearch:focus,
+#playerSearch:focus,
+.matchPlayers input:focus,
+.bookFilters input:focus {
+  border-color: #edc577;
+  box-shadow: 0 0 0 3px #ffce711a;
+  outline: none;
+}
+input::placeholder {
+  color: #a7acb6;
+  opacity: 1;
+}
+select,
+select.search,
+#research select.search,
+#rosterControls select,
+#seasonBoard .dayControl select,
+.slateHead select {
+  appearance: none;
+  -webkit-appearance: none;
+  color: #f6f7fb;
+  background: #16181e
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23c3c7d1' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  border: 1px solid #34363d;
+  padding: 9px 29px 9px 12px;
+  min-height: 44px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  border-radius: 11px;
+  font-weight: 650;
+  font-size: 14px;
+}
+select option,
+select optgroup {
+  background: #15171b;
+  color: #fff;
+}
+#homeMatches:not(:empty) {
+  margin-top: 8px;
+  padding: 5px 12px;
+  background: #13151a;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+#homeMatches button {
+  width: 100%;
+  min-height: 46px;
+  color: var(--text);
+  border: 0;
+  background: none;
+  border-radius: 0;
+  text-align: left;
+  padding: 10px 2px;
+}
+#homeMatches button + button {
+  border-top: 1px solid var(--line);
+}
+#homeMatches button.jump {
+  color: var(--lime);
+}
+#homeMatches span {
+  flex-shrink: 0;
+  max-width: 43%;
+  text-align: right;
+}
+.findPlayer:has(#homeMatches:not(:empty)) + .report {
+  display: none;
+}
+.report {
+  border-radius: 18px;
+  background: linear-gradient(111deg, #191a1e 5%, #131416 54%, #312715);
+  border-color: #ffcf702e;
+  box-shadow: inset 0 1px #fff1;
+  margin-top: 14px;
+}
+.report:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url(assets/route.svg) no-repeat right center;
+  background-size: auto 100%;
+  pointer-events: none;
+}
+[data-league="NBA"] .report:after {
+  background-image: url(assets/court.svg);
+}
+.heroCopy {
+  padding: 20px 5%;
+}
+.heroCopy .eyebrow {
+  font-size: 10px;
+  gap: 8px;
+  letter-spacing: 0.17em;
+  font-weight: 800;
+}
+.heroCopy i {
+  height: 9px;
+  width: 24px;
+}
+.report h1 {
+  font-size: clamp(43px, 10.5vw, 72px);
+  letter-spacing: -0.025em;
+  margin: 7px 0 0;
+  line-height: 1;
+}
+.heroCopy p {
+  font-size: 13px;
+  margin: 8px 0 16px;
+  color: #c1c4cb;
+}
+.report .btn {
+  padding: 11px 15px;
+  min-height: 44px;
+  font-size: 14px;
+  gap: 18px;
+  border-radius: 11px;
+}
+#boardHint {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border: none;
+  border-block: 1px solid var(--line);
+  background: none;
+  border-radius: 0;
+  margin-top: 18px;
+}
+#boardHint[hidden] {
+  display: none;
+}
+#boardHint h2 {
+  white-space: nowrap;
+  font-size: 20px;
+}
+#boardHint p {
+  font-size: 12px;
+  margin: 0;
+}
+#gamePreview {
+  padding: 2px 0;
+  gap: 10px;
+}
+#gamePreview button,
+#teamGrid button,
+.slateGame,
+.watchCard,
+.pulseCard {
+  background: var(--surface);
+  border: 1px solid #ffffff17;
+  box-shadow: inset 0 1px #ffffff06;
+}
+#gamePreview small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+#gamePreview small:after {
+  content: "›";
+  font: 20px/0.7 var(--face);
+  color: var(--lime);
+}
+#gamePreview strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  margin-top: 10px;
+  line-height: 1.15;
+  font-weight: 750;
+  overflow-wrap: normal;
+}
+.clubCode {
+  font: 700 16px/1 var(--display);
+  color: var(--lime);
+  text-align: center;
+  letter-spacing: 0.03em;
+  min-width: 35px;
+  border: 1px solid #ffd48524;
+  border-radius: 7px;
+  background: #ffce710a;
+  padding: 6px 3px;
+}
+#gamePreview .clubCode {
+  font-size: 14px;
+  min-width: 28px;
+  padding: 4px 1px;
+  border: 0;
+  border-left: 2px solid #edbc68;
+  border-radius: 2px;
+}
+#gamePreview strong + strong .clubCode {
+  color: #ccd1dc;
+  background: #ffffff08;
+  border-color: #adb4c4;
+}
+@media (min-width: 760px) {
+  #gamePreview {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #gamePreview button {
+    padding: 18px;
+  }
+  #gamePreview strong {
+    font-size: 16px;
+  }
+  .report:after {
+    right: 24%;
+    background-size: auto 130%;
+  }
+  .heroCopy {
+    padding: 24px 4%;
+  }
+}
+@media (max-width: 759px) {
+  .report:after {
+    right: -18px;
+    opacity: 0.85;
+    mask-image: linear-gradient(90deg, transparent 33%, black 76%);
+  }
+  .heroCopy {
+    padding: 17px;
+  }
+  .heroCopy p {
+    display: none;
+  }
+  .report .btn {
+    margin-top: 16px;
+  }
+  .report h1 {
+    font-size: clamp(38px, 11vw, 54px);
+  }
+  #gamePreview button {
+    padding: 11px;
+  }
 }
 /* Player finder and lineup controls */
-.findRow{flex-direction:row;align-items:center;gap:10px}
-.findRow .filterRow{flex:0 1 35%;min-width:0}
-#research .pageHead{margin:6px 0 14px}
-#research #playerSearch{padding-left:45px}
-#research #historyTeam{width:100%;flex:1;margin:0}
-#research .filterRow{display:flex;gap:8px}
-#research #lineLab{background:transparent;border:0;border-radius:0;margin:6px 0;padding:0;box-shadow:none}
-#lineLab>summary{display:flex;gap:8px;align-items:center;min-height:40px;color:var(--lime);font-weight:750;font-size:13px;list-style:none}
-summary::-webkit-details-marker{display:none}
-#lineLab>summary:before{content:"⇄";font-size:20px}
-#lineLab>summary:after{content:"+";margin-left:auto;font-size:20px}
-#lineLab[open]>summary:after{content:"−"}
-#teamMatches{display:flex;flex-wrap:wrap;gap:8px}
-#teamMatches .jump{min-height:40px;background:#ffcf7310;padding:8px 12px;border-radius:10px;margin:8px 0}
-#teamGrid button{gap:10px;justify-content:flex-start;padding:12px;border-radius:12px;min-height:58px}
-#teamGrid strong{font-size:14px;line-height:1.2;letter-spacing:-.015em}
-#teamGrid span{font-size:20px;margin-left:auto;color:#888f9e}
-#teamBrowse h3{font-size:16px}
-#research #rosterControls{margin-top:6px}
-#roleTabs,#unitTabs{gap:3px}
-#roleTabs button,#unitTabs button{font-size:13px;font-weight:750;padding:3px 4px;line-height:1.25}
-#roleTabs button:first-child{flex:1.18}
-#roleTabs button:last-child{flex:.64}
-#unitTabs [aria-pressed=true]{color:#ffdb96;border-color:#ffcf7555;background:#ffcf7512}
-#nflResults.teamRows{border-block:1px solid var(--line);overflow:hidden;background:linear-gradient(120deg,#15171c,#101114);border-radius:16px;padding:0 12px}
-#nflResults:empty{display:none}
-#nflResults.teamRows button{min-height:66px;gap:10px}
-#nflResults button:before{font:800 13px var(--face);letter-spacing:.02em;color:#d4d8df;background:#282b32;border:1px solid #414550}
-#nflResults button strong{font-size:15px;letter-spacing:-.02em;font-weight:750}
-#nflResults .rosterRole strong{display:inline-block;padding:5px 8px;font:700 16px/1 var(--display);background:#ffcf7410;border:1px solid #ffcf741f;border-radius:6px;letter-spacing:.035em}
-#nflResults .rosterRole small{display:block;font-size:11px;margin-top:3px}
-#nflResults button:after{color:#959aa6}
-.matchPlayers .filterRow{display:flex;gap:8px}
-.matchPlayers .filterRow select{flex:1;max-width:50%}
-#profileTabs button[aria-pressed=true]{color:var(--lime);background:linear-gradient(transparent,#ffce7112)}
-#profileBody .featureLinks button{font-weight:750;border-color:#ffce7140;background:linear-gradient(#282319,#1d1b18)}
-#profileBody .marketRow{min-height:52px;font-size:14px}
-#profileBody .marketRow[aria-expanded=true]{background:#ffce710b}
-#profileBody .marketDetail{border-radius:14px;border:1px solid var(--line);background:#121419;padding:12px}
-#profileBody .propColumns span:first-child{letter-spacing:-.015em}
-#profileBody .lastRecorded{font-size:12px}
-.tapOffer[aria-pressed=true] small{color:#24190a}
-@media(max-width:680px){
- .findRow{align-items:stretch;flex-direction:column;gap:9px}
- .findRow .filterRow{flex:auto}
- #teamGrid button{gap:8px;padding:10px;min-height:56px}
- #teamGrid strong{font-size:13px}
- #teamGrid .clubCode{min-width:32px}
- .tabs{height:64px}
- #research .pageHead{margin-top:0}
- #research #rosterControls .filterRow{margin-top:5px}
- #unitTabs{margin:5px 0}
- #nflResults.teamRows button{padding:9px 0}
- #homeMatches .playerLink{font-size:14px}
+.findRow {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
 }
-@media(max-width:370px){
- #teamGrid span{display:none}
- #teamGrid button{gap:5px;padding:7px}
- #teamGrid strong{font-size:12px}
- #gamePreview button{padding:10px 7px}
- #gamePreview strong{font-size:12px;gap:5px}
- #gamePreview small{font-size:10px}
- #roleTabs button,#unitTabs button{font-size:12px;padding:2px}
- #nflResults button strong{font-size:14px}
- #nflResults.teamRows button{gap:6px}
- #profileBody .marketDetail{padding:8px}
- .lineLink{font-size:11px}
- .tabs .tab{padding-inline:11px}
- #playerTitle{font-size:22px}
+.findRow .filterRow {
+  flex: 0 1 35%;
+  min-width: 0;
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#research .pageHead {
+  margin: 6px 0 14px;
+}
+#research #playerSearch {
+  padding-left: 45px;
+}
+#research #historyTeam {
+  width: 100%;
+  flex: 1;
+  margin: 0;
+}
+#research .filterRow {
+  display: flex;
+  gap: 8px;
+}
+#research #lineLab {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin: 6px 0;
+  padding: 0;
+  box-shadow: none;
+}
+#lineLab > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  color: var(--lime);
+  font-weight: 750;
+  font-size: 13px;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+#lineLab > summary:before {
+  content: "⇄";
+  font-size: 20px;
+}
+#lineLab > summary:after {
+  content: "+";
+  margin-left: auto;
+  font-size: 20px;
+}
+#lineLab[open] > summary:after {
+  content: "−";
+}
+#teamMatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#teamMatches .jump {
+  min-height: 40px;
+  background: #ffcf7310;
+  padding: 8px 12px;
+  border-radius: 10px;
+  margin: 8px 0;
+}
+#teamGrid button {
+  gap: 10px;
+  justify-content: flex-start;
+  padding: 12px;
+  border-radius: 12px;
+  min-height: 58px;
+}
+#teamGrid strong {
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+#teamGrid span {
+  font-size: 20px;
+  margin-left: auto;
+  color: #888f9e;
+}
+#teamBrowse h3 {
+  font-size: 16px;
+}
+#research #rosterControls {
+  margin-top: 6px;
+}
+#roleTabs,
+#unitTabs {
+  gap: 3px;
+}
+#roleTabs button,
+#unitTabs button {
+  font-size: 13px;
+  font-weight: 750;
+  padding: 3px 4px;
+  line-height: 1.25;
+}
+#roleTabs button:first-child {
+  flex: 1.18;
+}
+#roleTabs button:last-child {
+  flex: 0.64;
+}
+#unitTabs [aria-pressed="true"] {
+  color: #ffdb96;
+  border-color: #ffcf7555;
+  background: #ffcf7512;
+}
+#nflResults.teamRows {
+  border-block: 1px solid var(--line);
+  overflow: hidden;
+  background: linear-gradient(120deg, #15171c, #101114);
+  border-radius: 16px;
+  padding: 0 12px;
+}
+#nflResults:empty {
+  display: none;
+}
+#nflResults.teamRows button {
+  min-height: 66px;
+  gap: 10px;
+}
+#nflResults button:before {
+  font: 800 13px var(--face);
+  letter-spacing: 0.02em;
+  color: #d4d8df;
+  background: #282b32;
+  border: 1px solid #414550;
+}
+#nflResults button strong {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  font-weight: 750;
+}
+#nflResults .rosterRole strong {
+  display: inline-block;
+  padding: 5px 8px;
+  font: 700 16px/1 var(--display);
+  background: #ffcf7410;
+  border: 1px solid #ffcf741f;
+  border-radius: 6px;
+  letter-spacing: 0.035em;
+}
+#nflResults .rosterRole small {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+}
+#nflResults button:after {
+  color: #959aa6;
+}
+.matchPlayers .filterRow {
+  display: flex;
+  gap: 8px;
+}
+.matchPlayers .filterRow select {
+  flex: 1;
+  max-width: 50%;
+}
+#profileTabs button[aria-pressed="true"] {
+  color: var(--lime);
+  background: linear-gradient(transparent, #ffce7112);
+}
+#profileBody .featureLinks button {
+  font-weight: 750;
+  border-color: #ffce7140;
+  background: linear-gradient(#282319, #1d1b18);
+}
+#profileBody .marketRow {
+  min-height: 52px;
+  font-size: 14px;
+}
+#profileBody .marketRow[aria-expanded="true"] {
+  background: #ffce710b;
+}
+#profileBody .marketDetail {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #121419;
+  padding: 12px;
+}
+#profileBody .propColumns span:first-child {
+  letter-spacing: -0.015em;
+}
+#profileBody .lastRecorded {
+  font-size: 12px;
+}
+.tapOffer[aria-pressed="true"] small {
+  color: #24190a;
+}
+@media (max-width: 680px) {
+  .findRow {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .findRow .filterRow {
+    flex: auto;
+  }
+  #teamGrid button {
+    gap: 8px;
+    padding: 10px;
+    min-height: 56px;
+  }
+  #teamGrid strong {
+    font-size: 13px;
+  }
+  #teamGrid .clubCode {
+    min-width: 32px;
+  }
+  .tabs {
+    height: 64px;
+  }
+  #research .pageHead {
+    margin-top: 0;
+  }
+  #research #rosterControls .filterRow {
+    margin-top: 5px;
+  }
+  #unitTabs {
+    margin: 5px 0;
+  }
+  #nflResults.teamRows button {
+    padding: 9px 0;
+  }
+  #homeMatches .playerLink {
+    font-size: 14px;
+  }
+}
+@media (max-width: 370px) {
+  #teamGrid span {
+    display: none;
+  }
+  #teamGrid button {
+    gap: 5px;
+    padding: 7px;
+  }
+  #teamGrid strong {
+    font-size: 12px;
+  }
+  #gamePreview button {
+    padding: 10px 7px;
+  }
+  #gamePreview strong {
+    font-size: 12px;
+    gap: 5px;
+  }
+  #gamePreview small {
+    font-size: 10px;
+  }
+  #roleTabs button,
+  #unitTabs button {
+    font-size: 12px;
+    padding: 2px;
+  }
+  #nflResults button strong {
+    font-size: 14px;
+  }
+  #nflResults.teamRows button {
+    gap: 6px;
+  }
+  #profileBody .marketDetail {
+    padding: 8px;
+  }
+  .lineLink {
+    font-size: 11px;
+  }
+  .tabs .tab {
+    padding-inline: 11px;
+  }
+  #playerTitle {
+    font-size: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
 /* Use the selected team as the roster heading and switcher. */
-#research.hasTeam #playerTitle{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-#research.hasTeam .pageHead>.filterRow{flex:1;min-width:0}
-#research.hasTeam .pageHead #historyTeam{font-size:17px;font-weight:800;letter-spacing:-.02em}
-#research.hasTeam .pageHead{gap:10px;margin-bottom:10px}
-#research.hasTeam #playerSearch{width:100%}
-#research.hasTeam .pageHead .jump{padding:0;min-height:44px}
-#research.hasTeam .pageHead .star{flex-shrink:0}
-#research.hasTeam .pageHead #historyTeam{max-width:420px}
-@media(max-width:680px){
- #research.hasTeam .pageHead #historyTeam{font-size:15px;padding-left:10px}
- #research.hasTeam .pageHead{gap:7px}
- #research.hasTeam .pageHead .filterRow{gap:6px}
- #research.hasTeam .pageHead .jump{font-size:12px}
- #research.hasTeam .pageHead #resetRoster{font-size:0;width:30px}
- #research.hasTeam .pageHead #resetRoster:after{content:"↺";font-size:24px}
+#research.hasTeam #playerTitle {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
-@media(max-width:370px){
- #research.hasTeam .pageHead #teamBack{font-size:0;width:26px}
- #research.hasTeam .pageHead #teamBack:after{content:"←";font-size:20px}
- #research.hasTeam .pageHead #historyTeam{font-size:14px}
+#research.hasTeam .pageHead > .filterRow {
+  flex: 1;
+  min-width: 0;
+}
+#research.hasTeam .pageHead #historyTeam {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+#research.hasTeam .pageHead {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#research.hasTeam #playerSearch {
+  width: 100%;
+}
+#research.hasTeam .pageHead .jump {
+  padding: 0;
+  min-height: 44px;
+}
+#research.hasTeam .pageHead .star {
+  flex-shrink: 0;
+}
+#research.hasTeam .pageHead #historyTeam {
+  max-width: 420px;
+}
+@media (max-width: 680px) {
+  #research.hasTeam .pageHead #historyTeam {
+    font-size: 15px;
+    padding-left: 10px;
+  }
+  #research.hasTeam .pageHead {
+    gap: 7px;
+  }
+  #research.hasTeam .pageHead .filterRow {
+    gap: 6px;
+  }
+  #research.hasTeam .pageHead .jump {
+    font-size: 12px;
+  }
+  #research.hasTeam .pageHead #resetRoster {
+    font-size: 0;
+    width: 30px;
+  }
+  #research.hasTeam .pageHead #resetRoster:after {
+    content: "↺";
+    font-size: 24px;
+  }
+}
+@media (max-width: 370px) {
+  #research.hasTeam .pageHead #teamBack {
+    font-size: 0;
+    width: 26px;
+  }
+  #research.hasTeam .pageHead #teamBack:after {
+    content: "←";
+    font-size: 20px;
+  }
+  #research.hasTeam .pageHead #historyTeam {
+    font-size: 14px;
+  }
+}
+@media (max-width: 520px) {
+  #profileBody .propColumns {
+    grid-template-columns: minmax(0, 1fr) repeat(4, 15.5%);
+    padding-inline: 4px;
+  }
+  #profileBody .marketRow > :not(:first-child) {
+    font-size: clamp(12px, 3.5vw, 14px);
+    letter-spacing: -0.025em;
+  }
+  #profileBody .marketRow > :first-child {
+    font-size: 13px;
+  }
+  #parlayGames .slateHead .search {
+    font-size: 14px;
+    min-height: 44px;
+    padding-inline: 9px 26px;
+  }
+  #parlayGames .slateHead strong {
+    font-size: 19px;
+  }
+  #parlayGames .slateHead .slateAll[aria-pressed="true"] {
+    display: none;
+  }
+  #parlayGames .slateHead .slateAll[aria-pressed="false"] {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  #parlayGames .slateHead {
+    gap: 6px;
+  }
+  #homeMatches .playerLink span {
+    font-size: 11px;
+    line-height: 1.5;
+    max-width: 50%;
+  }
 }

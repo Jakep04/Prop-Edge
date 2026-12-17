@@ -107,3 +107,33 @@ test("search handles initials, punctuation and team aliases", async ({
   ]);
   expect(names.every(Boolean)).toBe(true);
 });
+test("builder narrows the player list by team and recorded role", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#nbaLoad").click();
+  await page.evaluate(() => {
+    const root = document.createElement("div");
+    root.id = "fixtureList";
+    root.append(
+      matchupPlayers({
+        league: "NBA",
+        away: "Lakers",
+        home: "Celtics",
+        date: "2026-12-16",
+      }),
+    );
+    document.body.prepend(root);
+  });
+  const panel = page.locator("#fixtureList");
+  await panel.locator("summary").click();
+  await panel.getByLabel("Matchup team").selectOption("Lakers");
+  await panel.getByLabel("Matchup lineup").selectOption("first");
+  const players = panel.locator(".matchPlayer");
+  await expect(players).toHaveCount(5);
+  for (const text of await players.allTextContents())
+    expect(text).toMatch(/Lakers.*Starter/);
+  await panel.getByLabel("Matchup lineup").selectOption("bench");
+  await expect(players.first()).toContainText("Bench");
+  await expect(panel.locator(".matchPlayerList")).not.toContainText("Starter");
+});
