@@ -197,7 +197,7 @@ export async function collect(
   if (!key) throw Error("no key");
   const res = await fetcher(oddsURL(ctx.league), {
     headers: { "X-API-Key": key },
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(25000),
   });
   const left = Number(res.headers.get("X-Daily-Remaining"));

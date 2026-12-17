@@ -253,3 +253,10 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Four focused browser cases passed on desktop Chromium and iPhone WebKit emulation. The prior checkpoint passed all 134 Playwright cases. See PR checks for current results.
 - [x] Documented operation, licensing, limits and rollback in worker/README.md.
 - [ ] Confirm ownership, deployment and live snapshot behavior on the actual Cloudflare Worker before enabling the Pages client. The authorized account returned zero scripts.
+
+## Worker deployment and verification
+- [x] Verified the correct Cloudflare account, starter script, existing encrypted binding and workers.dev route. Deployed to propedge-api-sky-f722 without touching DNS or setting up a paid service. See worker/README.md.
+- [x] Fixed the redirect option rejected by workerd. Confirmed simulated scheduled refresh and deduplication in Miniflare and validated a deployed cron refresh on 2026-12-17 at 21:45 UTC. The filtered index contained 178 player listings across nine NFL games and 62 across five NBA games. Checked one player's offers per sport, including alternates.
+- [x] Exercised the branch using the Pages origin with local branch assets and actual Worker responses. Chromium used a certificate-validating curl relay for Worker responses due to a local test-browser trust error. iPhone 13 WebKit emulation used the Worker directly. Both added and removed an exact live pregame quote from each league and fit the viewport. No sportsbook session or wager.
+- [x] Eight Worker unit tests and four focused browser cases including dual-source deduplication, exact alternates and provider failure passed. See GitHub checks for the full regression suite.
+- [ ] Check production Pages after approved merge and verify on a physical iPhone. Billing history was outside the scoped OAuth grant. Keep monitoring Cloudflare Free quotas.

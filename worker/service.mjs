@@ -11,12 +11,22 @@ export function claim(prior, now) {
   return { day, slot, count: current.count + 2 };
 }
 async function published(path) {
-  const r = await fetch(origin + "/Prop-Edge/data/" + path + ".json", {
-    redirect: "error",
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) throw Error("schedule");
-  return r.json();
+  for (const base of [
+    origin + "/Prop-Edge/data/",
+    "https://raw.githubusercontent.com/PropEdgeCo/Prop-Edge/main/data/",
+  ]) {
+    try {
+      const r = await fetch(base + path + ".json", {
+        redirect: "manual",
+        signal: AbortSignal.timeout(8000),
+        headers: { "User-Agent": "PropEdge-Worker/1.0" },
+      });
+      if (r.ok) return await r.json();
+    } catch {
+      /* Only retry against the second fixed public origin. */
+    }
+  }
+  throw Error("schedule");
 }
 export async function refresh(
   store,
@@ -32,27 +42,38 @@ export async function refresh(
   store.reserve(budget);
   for (const league of ["NFL", "NBA"]) {
     if (budget.blocked) break;
+    let state = "schedule";
+    store.record?.(league, now, "checking");
     try {
       const nfl = league === "NFL";
       const roster = await read(nfl ? "nfl/roster" : "nba/index");
       const fixtures = nfl
         ? (await read("nfl/context")).fixtures
         : roster.fixtures;
+      state = "connection";
       const games = await collect(
         indexRoster(league, roster, fixtures),
         key,
         provider,
         now,
         (meta) => {
+          state = meta.blocked
+            ? "paused"
+            : meta.status === 200
+              ? "processing"
+              : "provider";
           if (meta.blocked) {
             budget.blocked = true;
             store.reserve(budget);
           }
         },
       );
+      state = "storage";
       store.publish(league, now, games);
+      store.record?.(league, now, "ok");
     } catch {
       // Preserve the previous snapshot only through its original expiry.
+      store.record?.(league, now, state);
       console.warn(league + " refresh unavailable");
     }
   }
@@ -106,7 +127,7 @@ export async function route(request, env) {
   const reply = (status, body) => Response.json(body, { headers, status });
   if (request.method !== "GET") return reply(405, { error: "method" });
   if (url.pathname === "/health" && !url.search)
-    return reply(200, { service: "propedge-api", version: 1 });
+    return reply(200, { service: "propedge-api-sky-f722", version: 1 });
   if (request.headers.get("Origin") !== origin)
     return reply(403, { error: "origin" });
   headers["Access-Control-Allow-Origin"] = origin;

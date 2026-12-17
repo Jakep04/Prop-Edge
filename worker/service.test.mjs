@@ -58,7 +58,7 @@ test("API key confined to header on a fixed host, no redirects", async () => {
       assert.equal(url.origin, "https://api.prop-line.com");
       assert.equal(url.pathname, "/v1/sports/basketball_nba/odds");
       assert.equal(opts.headers["X-API-Key"], "private");
-      assert.equal(opts.redirect, "error");
+      assert.equal(opts.redirect, "manual");
       assert.ok(opts.signal);
       assert.ok(!url.href.includes("private"));
       return ok();

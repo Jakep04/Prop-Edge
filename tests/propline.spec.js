@@ -44,7 +44,7 @@ for (const league of ["NBA", "NFL"])
             )
             .replace(
               /const propLineHost = ".*?";/,
-              'const propLineHost = "https://propedge-api.fixture.workers.dev";',
+              'const propLineHost = "https://propedge-api-sky-f722.fixture.workers.dev";',
             ),
         }),
       );
@@ -60,38 +60,41 @@ for (const league of ["NBA", "NFL"])
         r.fulfill({ json: [[...fixture, null, null]] }),
       );
       let failed = false;
-      await page.route("https://propedge-api.fixture.workers.dev/**", (r) => {
-        const path = new URL(r.request().url()).pathname;
-        const headers = { "Access-Control-Allow-Origin": "*" };
-        if (failed) return r.fulfill({ status: 503, headers });
-        const detail = {
-          ...game,
-          player: player.id,
-          offers: [false, true].map((alternate, i) => ({
-            book: "DraftKings",
-            bookId: "draftkings",
-            side: "Over",
-            price: -110,
-            market,
-            line: 20.5 + i,
-            alternate,
-            updatedAt: new Date(Date.now() - 3000).toISOString(),
-          })),
-        };
-        return r.fulfill({
-          headers,
-          json: {
-            at: Date.now() - 100,
-            status: "current",
-            games:
-              path === "/v1/" + league
-                ? [{ ...game, ids: [player.id] }]
-                : path === "/v1/" + league + "/" + player.id
-                  ? [detail]
-                  : [],
-          },
-        });
-      });
+      await page.route(
+        "https://propedge-api-sky-f722.fixture.workers.dev/**",
+        (r) => {
+          const path = new URL(r.request().url()).pathname;
+          const headers = { "Access-Control-Allow-Origin": "*" };
+          if (failed) return r.fulfill({ status: 503, headers });
+          const detail = {
+            ...game,
+            player: player.id,
+            offers: [false, true].map((alternate, i) => ({
+              book: "DraftKings",
+              bookId: "draftkings",
+              side: "Over",
+              price: -110,
+              market,
+              line: 20.5 + i,
+              alternate,
+              updatedAt: new Date(Date.now() - 3000).toISOString(),
+            })),
+          };
+          return r.fulfill({
+            headers,
+            json: {
+              at: Date.now() - 100,
+              status: "current",
+              games:
+                path === "/v1/" + league
+                  ? [{ ...game, ids: [player.id] }]
+                  : path === "/v1/" + league + "/" + player.id
+                    ? [detail]
+                    : [],
+            },
+          });
+        },
+      );
       await page.goto("/");
       if (nba) await page.locator("#nbaLoad").click();
       await page.locator("#homeSearch").fill(player.name);
@@ -120,7 +123,36 @@ for (const league of ["NBA", "NFL"])
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(320);
+      const primary = await page.evaluate(() => {
+        const e = bookEvents().find((g) =>
+          g.offers.some((q) => q.source === "PropLine"),
+        );
+        const q = e.offers.find((q) => !q.alternate);
+        const id = "e".repeat(32);
+        return {
+          ...e,
+          id,
+          offers: [
+            {
+              ...q,
+              event: id,
+              source: "The Odds API",
+              price: -105,
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+        };
+      });
+      const merged = await page.evaluate((e) => propLine.sync([e]), primary);
+      expect(merged).toHaveLength(1);
+      expect(merged[0].offers.map((q) => [q.line, q.price, q.event])).toEqual([
+        [20.5, -105, primary.id],
+        [21.5, -110, primary.id],
+      ]);
       failed = true;
+      expect(await page.evaluate((e) => propLine.sync([e]), primary)).toEqual([
+        primary,
+      ]);
       await page.evaluate(() => loadBooks(true));
       expect(await page.evaluate(() => liveBooks().length)).toBe(0);
       await expect(page.locator("#slipSize")).toHaveText("1");

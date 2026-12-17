@@ -8,6 +8,17 @@ export class Board extends DurableObject {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY,v TEXT NOT NULL)",
     );
+    // Prime a new namespace once while the cron registration propagates.
+    // Persist the marker with the alarm. Restarts and public reads cannot rearm it.
+    if (!this.budget() && !this.read("initialized")) {
+      ctx.blockConcurrencyWhile(async () => {
+        await ctx.storage.setAlarm(Date.now() + 1500);
+        this.write("initialized", true);
+      });
+    }
+  }
+  async alarm() {
+    if (!this.budget()) await this.tick();
   }
   read(k) {
     const row = this.sql.exec("SELECT v FROM cache WHERE k=?", k).toArray()[0];
@@ -26,6 +37,9 @@ export class Board extends DurableObject {
   reserve(budget) {
     this.write("quota", budget);
   }
+  record(league, at, state) {
+    this.write("refresh-" + league, { at, state });
+  }
   publish(league, at, games) {
     this.ctx.storage.transactionSync(() => {
       const old = this.read(league);
@@ -43,14 +57,15 @@ export class Board extends DurableObject {
   }
   lookup(league, id) {
     const info = this.read(league);
-    if (!info) return select(null);
+    const last = this.read("refresh-" + league);
+    if (!info) return { ...select(null), last };
     const games = info.index.flatMap((ids, i) =>
       !id || ids.includes(id) ? [this.read(league + i)] : [],
     );
-    return select({ at: info.at, games }, id);
+    return { ...select({ at: info.at, games }, id), last };
   }
   async tick() {
-    await refresh(this, this.env.PROPLINE_API_KEY);
+    await refresh(this, this.env["Propline-api"]);
   }
 }
 export default {

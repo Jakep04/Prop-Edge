@@ -12,7 +12,7 @@ The league route returns fixture and player identifiers only. A player route ret
 
 ## Verify, deploy and roll back
 
-1. Confirm the account has Workers Free, the existing propedge-api service and encrypted PROPLINE_API_KEY. Use Wrangler device login with account:read and workers_scripts:write. Keep credentials outside the repository. Confirm the workers.dev route is enabled. Inspect current code, bindings, migrations, triggers and deployment version. Record prior settings privately. Stop on an unrelated service or a conflicting route. No DNS permission is needed.
+1. Confirm the account has Workers Free, the existing propedge-api-sky-f722 service and encrypted Propline-api binding. Use Wrangler device login with account:read and workers_scripts:write. Keep credentials outside the repository. Confirm the workers.dev route is enabled. Inspect current code, bindings, migrations, triggers and deployment version. Record prior settings privately. Stop on an unrelated service or a conflicting route. No DNS permission is needed.
 2. Run the commands below from the root with Wrangler 4.176.0. The manual Verify PropLine coverage action uses the separate GitHub secret and prints only aggregate checks. Never upload raw payloads or traces from authenticated sessions.
 3. Deploy only after reconciling existing settings. Use `wrangler deploy --config worker/wrangler.jsonc`. Check /health, then /v1/NFL and /v1/NBA with the actual Pages Origin after a scheduled tick. Use only an identifier returned by the relevant index to verify one player, checking timestamps, fields and absence of credentials. Test wrong origins and unsupported requests. Inspect the next refresh and quota usage. Confirm no paid resources were enabled.
 4. Set the verified public origin in propline.js, increment the client and service worker versions together, test and request review. Never merge as part of Worker rollout.
@@ -23,3 +23,11 @@ node --test worker/service.test.mjs
 npx playwright test
 wrangler deploy --config worker/wrangler.jsonc --dry-run
 ```
+
+## Deployed service
+
+The existing Worker is [propedge-api-sky-f722](https://propedge-api-sky-f722.db59th5d46.workers.dev/health). The original deployment was the Cloudflare Hello World starter without scheduled triggers. The Worker binding is named `Propline-api` and the separate GitHub Actions credential is `PROPLINE_API_KEY`. Both stay encrypted. No Cloudflare deployment token is required in GitHub. Use Wrangler device authorization with the owning Cloudflare login.
+
+A new empty SQLite namespace arms one initialization alarm. It uses the same slot reservation as the cron and cannot run again after a reservation. The Worker reads roster and schedule files from Pages with a fallback to the same public repository on main. Redirects are rejected without forwarding credentials. The latest refresh status is returned without upstream error text. A delayed or failed refresh cannot extend the life of a price. The Worker serves only filtered player selections. Never treat a successful health response as proof of odds coverage.
+
+The branch references the production host only on the Pages origin. Local development and CI use isolated test data. Recheck the production Pages origin after merge. A client running on another origin needs an explicit change to both origin checks.
