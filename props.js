@@ -126,7 +126,7 @@ function grades(games, key, line) {
 }
 // Player offers are separate from the game moneylines.
 // A provider adapter must normalize player, event, market and expiration upstream.
-function currentOffers(d, now = Date.now(), ingest = false) {
+function currentOffers(d, now = Date.now(), ingest = false, research = false) {
   const event = d.propEvent;
   if (
     !event?.id ||
@@ -148,7 +148,7 @@ function currentOffers(d, now = Date.now(), ingest = false) {
       !Number.isFinite(q.line) ||
       !Number.isInteger(q.price) ||
       Math.abs(q.price) < 100 ||
-      !(Date.parse(q.updatedAt) <= now && now < Date.parse(q.expiresAt))
+      !(Date.parse(q.updatedAt) <= now && (now < Date.parse(q.expiresAt) || (research && now - Date.parse(q.updatedAt) <= 86400000)))
     )
       continue;
     const key = JSON.stringify([q.bookId || q.book, q.market, q.line, q.side]);
@@ -170,11 +170,11 @@ function renderMarkets(profile, root) {
   clearTimeout(expiryTimer);
   const d = profile.nflData;
   const logs = d.games.filter((g) => g.season_type === "REG");
-  const quotes = currentOffers(d);
+  const quotes = currentOffers(d, Date.now(), false, true);
   if (quotes.length) {
     const deadline = Math.min(
       Date.parse(d.propEvent.startsAt),
-      ...quotes.map((q) => Date.parse(q.expiresAt)),
+      ...quotes.map((q) => Date.parse(q.expiresAt)).filter(t => t > Date.now()),
     );
     expiryTimer = setTimeout(
       () => {
@@ -233,7 +233,7 @@ function renderMarkets(profile, root) {
     node(
       "small",
       quotes.length
-        ? "Book lines · historical hits"
+        ? (quotes.some(q => Date.parse(q.expiresAt) <= Date.now()) ? "Last verified lines · historical hits" : "Book lines · historical hits")
         : "Averages · no book lines",
     ),
   );
@@ -275,7 +275,7 @@ function renderMarkets(profile, root) {
           name.append(
             node(
               "small",
-              quote.book +
+              (Date.parse(quote.expiresAt) <= Date.now() ? "Last verified" : quote.book) +
                 " · " +
                 quote.side +
                 (quote.alternate ? " · Alt" : ""),
@@ -379,15 +379,12 @@ function renderMarkets(profile, root) {
 }
 function quoteLabel(q) {
   return (
-    q.book +
+    (Date.parse(q.expiresAt) <= Date.now() ? q.book + " · last verified" : q.book) +
     " · " +
     q.side +
     " " +
     q.line +
-    " (" +
-    (q.price > 0 ? "+" : "") +
-    q.price +
-    ")"
+    (Date.parse(q.expiresAt) <= Date.now() ? "" : " (" + (q.price > 0 ? "+" : "") + q.price + ")")
   );
 }
 function marketDetail(d, key, logs, offers, detail, paint, reference) {
@@ -635,6 +632,11 @@ function tapLines(offers, choose, initial = offers[0]) {
                   selectionKey(x) === selectionKey(q) &&
                   !!x.alternate === !!q.alternate,
               );
+              if (Date.parse(q.expiresAt) <= Date.now()) {
+                toggleResearchPick(q);
+                choose(q);
+                return;
+              }
               if (!live || !(Date.parse(q.expiresAt) > Date.now())) {
                 stamp.textContent = "Offer changed · refresh";
                 button.disabled = true;
@@ -646,7 +648,8 @@ function tapLines(offers, choose, initial = offers[0]) {
             "tapOffer",
           );
           button.quote = q;
-          button.append(node("strong"), node("small", priceText(q.price)));
+          button.researchOnly = Date.parse(q.expiresAt) <= Date.now();
+          button.append(node("strong"), node("small", button.researchOnly ? "Last verified" : priceText(q.price)));
           if (q.previous)
             button.append(node("small", movementLabel(q), "accent"));
           grid.append(button);
