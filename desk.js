@@ -358,6 +358,9 @@ function fillLegs(target, picks, editable) {
           "muted",
         ),
       );
+    const report = legReport(p);
+    if (report && report.status !== "Out")
+      info.append(node("small", report.status + " · check injuries", "accent"));
     const status = legStatus(p);
     if (status) info.append(node("small", status, "accent"));
     if (p.n)
@@ -499,7 +502,7 @@ function pickText() {
         (p.side || "Over") + " " + p.line,
         p.book,
         priceText(p.price),
-        legStatus(p),
+        legStatus(p) || legReport(p)?.status,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -564,7 +567,9 @@ function handoffHint() {
   );
 }
 function currentHandoff() {
-  return legs.length >= 2 ? fanDuelParlay(legs, liveBooks()) : null;
+  return legs.length >= 2 && !legs.some((p) => legReport(p)?.status === "Out")
+    ? fanDuelParlay(legs, liveBooks())
+    : null;
 }
 let handoffExpiry;
 function resetHandoff() {
@@ -602,7 +607,7 @@ async function prepareHandoff() {
   $("copyPicks").disabled = true;
   button.textContent = "Checking lines…";
   try {
-    await loadBooks(true);
+    await Promise.all([loadBooks(true), checkReports(true)]);
     const url = currentHandoff();
     if (!url || before !== url) {
       resetHandoff();
@@ -666,3 +671,12 @@ renderLegs();
 renderSaved();
 updatePulse();
 renderBoard();
+
+updateReports();
+checkReports();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkReports();
+});
+setInterval(() => {
+  if (!document.hidden) checkReports();
+}, 60000);

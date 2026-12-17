@@ -234,3 +234,10 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Respect the top safe area in edge-to-edge mode. Move favorites and recent players into the scrollable navigation menu and remove the empty Home prompt.
 - [x] Add simulated 59px status-area coverage for both sports and exercise saved favorites through the drawer.
 - [ ] Verify on a physical iPhone in standalone mode.
+
+## Game availability and shared research layout
+- [x] Shared injury panels on Games, Players, profiles and Parlay. Both sports have Compare Lines and position group controls.
+- [x] Checked all ten SF at LAC game designations against the official Week 15 report on 2026-12-17. Three Out and seven Questionable matched. This checks one game only.
+- [x] Check NFL releases on scheduled non-score-only snapshot runs. Recheck the published file during foreground use and before handoff. Preserve legs, flag Doubtful and Questionable, disable matching Out offers and handoff.
+- [x] Two offline importer tests and six targeted browser cases passed in Chromium and iPhone WebKit emulation. See PR checks for the complete regression suite.
+- [ ] Automatic NBA designations and in-game exits for either sport need verified redistribution rights and coverage. Verify scheduled publication after merge and test on physical iPhone.

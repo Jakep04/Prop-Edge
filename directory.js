@@ -254,7 +254,8 @@ async function localJSON(path) {
 }
 
 async function openDirectory(league) {
-  $("lineLab").hidden = league !== "NFL";
+  drawBooks($("lineLab"), liveBooks());
+  showAvailability($("teamReports"), league);
   loadBooks();
   const token = ++request;
   directory = null;
@@ -352,6 +353,8 @@ function inGroup(p) {
 }
 function inUnit(p) {
   if (unit === "All") return true;
+  if (directory.league === "NBA")
+    return p.position?.split(" / ").includes(unit);
   if (group === "first")
     return roles(p).some((r) => r[0] === unit && r[2] === 1);
   return unitFor(p) === unit || roles(p).some((r) => r[0] === unit);
@@ -416,7 +419,12 @@ function rosterOptions(players, nba) {
     positionFilter.value = "";
   });
   const units = nba
-    ? []
+    ? [
+        ["All", "All"],
+        ["guard", "Guards"],
+        ["forward", "Forwards"],
+        ["center", "Centers"],
+      ]
     : ["All", "Offense", "Defense", "Special"].map((x) => [x, x]);
   makeTabs("unitTabs", units, unit, (x) => {
     unit = x;
@@ -429,6 +437,7 @@ function rosterOptions(players, nba) {
         .flatMap((p) => p.position?.split(" / ") || []),
     ),
   ].sort();
+  positionFilter.hidden = nba;
   const existing = positionFilter.value;
   positionFilter.replaceChildren(new Option("All positions", ""));
   for (const pos of positions)
@@ -541,6 +550,7 @@ function drawDirectory(more = false) {
   );
   rosterOptions(players, nba);
   syncTeamStar(league, team);
+  showAvailability($("teamReports"), league, { team });
   const q = normalize($("playerSearch").value.trim());
   const showTeams =
     !team &&
@@ -672,6 +682,7 @@ function drawDirectory(more = false) {
       .filter(Boolean)
       .join(" · ");
     b.dataset.id = listingId(p);
+    b.dataset.team = p.last_recorded_team;
     b.dataset.mark = p.name
       .split(" ")
       .map((x) => x[0])
@@ -889,6 +900,7 @@ function drawDirectory(more = false) {
     };
     results.append(b);
   }
+  showRosterAlerts();
 }
 $("morePlayers").onclick = () => drawDirectory(true);
 $("recentOnly").onchange = () => drawDirectory();
@@ -1102,6 +1114,15 @@ document
   .forEach((b) => b.addEventListener("click", renderBoard));
 
 function setPage(page) {
+  if (
+    page === "profile" ||
+    page === "games" ||
+    page === "parlay" ||
+    page === "research"
+  ) {
+    updateReports();
+    checkReports();
+  }
   if (page === "games") updateGameTracker();
   if (page === "parlay" || page === "profile") checkLineRevision();
   if (page === "parlay") {
