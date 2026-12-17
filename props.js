@@ -126,7 +126,7 @@ function grades(games, key, line) {
 }
 // Player offers are separate from the game moneylines.
 // A provider adapter must normalize player, event, market and expiration upstream.
-function currentOffers(d, now = Date.now()) {
+function currentOffers(d, now = Date.now(), ingest = false) {
   const event = d.propEvent;
   if (
     !event?.id ||
@@ -140,6 +140,7 @@ function currentOffers(d, now = Date.now()) {
       !q ||
       q.event !== event.id ||
       q.player !== d.id ||
+      (!ingest && unavailableOffer(q, event)) ||
       !q.book ||
       typeof q.book !== "string" ||
       !/^[a-z0-9_]+$/.test(q.market || "") ||

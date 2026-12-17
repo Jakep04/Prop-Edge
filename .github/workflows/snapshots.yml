@@ -61,10 +61,16 @@ jobs:
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: node scripts/nba-props.mjs --card
+      - name: Check nflverse game designations
+        if: env.SCORES_ONLY != 'true'
+        continue-on-error: true
+        id: reports
+        run: python3 scripts/injuries.py
       - name: Publish only rendered cards
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "${{ steps.reports.outcome }}" = success ]; then git add data/nfl/injuries.json; fi
           for card in data/{nfl,nba}-{score,odds}.html data/{nfl,nba}-lines.html; do
             if [ -f "$card" ]; then git add -- "$card"; fi
           done

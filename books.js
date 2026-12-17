@@ -247,7 +247,7 @@ function readBookCard(card, roster, context, league) {
   }
   const event = { id, league, startsAt, date, away, home, offers };
   event.offers = [...new Set(offers.map((q) => q.player))].flatMap((id) =>
-    currentOffers({ id, propEvent: event }),
+    currentOffers({ id, propEvent: event }, Date.now(), true),
   );
   return event;
 }
@@ -256,7 +256,10 @@ function liveBooks() {
   return bookEvents().flatMap((e) =>
     Date.parse(e.startsAt) > now
       ? e.offers.filter(
-          (q) => q.event === e.id && Date.parse(q.expiresAt) > now,
+          (q) =>
+            q.event === e.id &&
+            Date.parse(q.expiresAt) > now &&
+            !unavailableOffer(q, e),
         )
       : [],
   );
@@ -326,9 +329,17 @@ function setupLab(panel) {
 }
 function drawBooks(panel, offers, restoring = false) {
   const builder = panel.id === "builderLab";
-  offers = offers.filter(
-    (q) => (q.league || "NFL") === (builder ? sport : "NFL"),
-  );
+  if (!builder) {
+    panel.querySelector("summary").textContent = "Compare lines · " + sport;
+    if (panel.dataset.league !== sport) {
+      panel.dataset.league = sport;
+      const input = panel.querySelector("input");
+      if (input) input.value = "";
+      for (const el of panel.querySelectorAll(".bookFilters select"))
+        el.replaceChildren();
+    }
+  }
+  offers = offers.filter((q) => (q.league || "NFL") === sport);
   panel.classList.toggle("gameSelected", builder && !!chosenGame);
   if (builder && chosenGame)
     offers = offers.filter((q) => matchGame(quoteEvent(q), chosenGame));
@@ -426,6 +437,8 @@ function drawBooks(panel, offers, restoring = false) {
         (events.length > 1 ? eventLabel(quoteEvent(first)) : first.team) +
         " · " +
         marketLabel(first.market);
+    const warning = designation(first.player, first.team, quoteEvent(first));
+    const offerTitle = title + (warning ? " · " + warning.status : "");
     if (builder && chosenGame) {
       const entry = node("article", null, "gameMarket");
       const heading = node("div", null, "tapHead");
@@ -441,7 +454,7 @@ function drawBooks(panel, offers, restoring = false) {
       );
       research.offer = current;
       research.setAttribute("aria-label", "Chart " + title);
-      heading.append(node("strong", title), research);
+      heading.append(node("strong", offerTitle), research);
       entry.append(
         heading,
         tapLines(
@@ -458,7 +471,7 @@ function drawBooks(panel, offers, restoring = false) {
     }
     const count = new Set(qs.map((q) => q.book)).size;
     const group = disclosure(
-      title + " · " + count + (count === 1 ? " book" : " books"),
+      offerTitle + " · " + count + (count === 1 ? " book" : " books"),
     );
     group.offerKey = JSON.stringify([first.event, first.player, first.market]);
     const previous = expanded.get(group.offerKey);
@@ -725,6 +738,7 @@ function priceText(price) {
   return Number.isFinite(price) ? (price > 0 ? "+" : "") + price : "";
 }
 function legStatus(p) {
+  if (legReport(p)?.status === "Out") return "Reported out · review pick";
   if (!p.book) return "No verified sportsbook offer";
   if (!(Date.parse(p.expiresAt) > Date.now())) return "Stale · check book";
   const offers = liveBooks().filter(
@@ -922,6 +936,10 @@ function drawSchedule() {
   const priced = (g) => [...live].some((e) => matchGame(e, g));
   const days = [...new Set(games.map((g) => g.date))];
   slateDate = selectedDay || games.find(priced)?.date || days[0];
+  showAvailability($("slipReports"), sport, {
+    game: chosenGame,
+    day: slateDate,
+  });
   const head = node("div", null, "slateHead");
   const day = node("select", null, "search");
   day.setAttribute("aria-label", "Schedule date (Eastern)");
@@ -1089,6 +1107,8 @@ function drawSchedule() {
 document.querySelectorAll(".tab").forEach((b) =>
   b.addEventListener("click", () => {
     chosenGame = null;
+    updateReports();
+    drawBooks($("lineLab"), liveBooks());
     selectedDay = slateDate = null;
     if ($("parlay").classList.contains("active")) selectMatch(null);
   }),
