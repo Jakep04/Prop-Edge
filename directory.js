@@ -779,6 +779,7 @@ function drawDirectory(more = false) {
               stats.points_rebounds_assists = sum(points, rebounds, assists);
               stats.points_assists = sum(points, assists);
               stats.points_rebounds = sum(points, rebounds);
+              stats.rebounds_assists = sum(rebounds, assists);
               stats.steals_blocks = sum(stats.steals, stats.blocks);
               if (
                 fga > 0 &&
