@@ -2961,3 +2961,32 @@ summary::-webkit-details-marker {
 }
 .reportRows span {font-size:12px; color:var(--muted)}
 .reportRows b {grid-column:2;grid-row:1/3;color:var(--lime)}
+
+/* Player picks */
+.allLines {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #f1bd5c;
+  border-radius: 12px;
+  background: linear-gradient(125deg,#ffe4a2,#f6bc56);
+  color: #14100b;
+  font: 800 14px Manrope, sans-serif;
+  cursor: pointer;
+}
+.allLines[aria-pressed=true] { background:#241e12; color:#ffda89; }
+.pickHint, .noPicks small { display:block; color:#bbbcc5; font-size:12px; }
+.noPicks {
+  display:grid;
+  justify-items:start;
+  gap:5px;
+  background:#15161b;
+  padding:12px;
+  border:1px solid #35363c;
+  border-radius:12px;
+  font-size:14px;
+}
+.profileLines .tapLines { padding-top:10px; }
+.profileLines .tapLines + .tapLines { border-top:1px solid #343437; }
+.profileLines .tapOffer { flex-wrap:wrap; min-height:48px; }
+.profileLines .tapOffer:active { transform:scale(.98); }
+.profileLines .tapLines details .tapGrid { max-height:none; }

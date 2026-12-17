@@ -241,3 +241,8 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Check NFL releases on scheduled non-score-only snapshot runs. Recheck the published file during foreground use and before handoff. Preserve legs, flag Doubtful and Questionable, disable matching Out offers and handoff.
 - [x] Two offline importer tests and six targeted browser cases passed in Chromium and iPhone WebKit emulation. See PR checks for the complete regression suite.
 - [ ] Automatic NBA designations and in-game exits for either sport need verified redistribution rights and coverage. Verify scheduled publication after merge and test on physical iPhone.
+
+## Player profile picks
+- [x] Put every quoted market before history-only rows. Show direct picks and an All lines control for all published books and alternates on the selected matchup. Preserve exact offer checks, change and remove actions, and chart access.
+- [x] Show the next matchup and a shortcut to priced games when available. Never use averages as lines. Keep valid offers visible even without game history.
+- [x] Local Chromium profile tests covered Luka Doncic and Josh Allen with isolated provider fixtures. See PR checks for both browser projects. The Dec 17 snapshot had no Lakers quotes. Verify with a current Lakers market when published.

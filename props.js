@@ -212,21 +212,13 @@ function renderMarkets(profile, root) {
   const order = [
     ...new Set([...quotes.map((q) => q.market), ...priority, ...keys]),
   ].filter((k) => keys.includes(k));
-  const featuredKeys = order
-    .filter(
-      (k) =>
-        quotes.some((q) => q.market === k) ||
-        logs
-          .slice(0, 15)
-          .some((g) => Number.isFinite(g.stats[k]) && g.stats[k] !== 0),
-    )
-    .slice(0, 3);
   const groups = node("select");
   fillMarkets(groups, order);
   const rows = new Map();
   let opened = null;
-  const feature = node("div", null, "featureLinks");
-  if (featuredKeys.length) root.append(node("h3", "Featured props"), feature);
+  const hasPicks = quotes.some((q) => q.bookId && q.playerName);
+  const lineViews = [];
+  let expanded = false;
   const head = node("div", null, "marketTitle");
   head.append(
     node("h3", "All props"),
@@ -255,14 +247,67 @@ function renderMarkets(profile, root) {
     },
     "jump refreshLines",
   );
+  if (hasPicks) {
+    const toggle = action(
+      "All lines",
+      () => {
+        expanded = !expanded;
+        toggle.textContent = expanded ? "Main view" : "All lines";
+        toggle.setAttribute("aria-pressed", String(expanded));
+        for (const draw of lineViews) draw();
+        updateBookButtons();
+      },
+      "allLines",
+    );
+    toggle.setAttribute("aria-pressed", "false");
+    head.querySelector("small").replaceWith(toggle);
+  }
   head.append(refresh);
   root.append(head);
+  if (hasPicks) {
+    root.append(
+      node(
+        "small",
+        "Tap a line to add to parlay · Tap a stat for history",
+        "pickHint",
+      ),
+    );
+  } else if (!quotes.length) {
+    const empty = node("div", null, "noPicks");
+    const match = nextMatchup(d);
+    const out =
+      profile.league === "NFL" &&
+      designation(d.id, d.lastTeam, d.selectedGame || d.propEvent)?.status ===
+        "Out";
+    empty.append(
+      node(
+        "strong",
+        out ? "Reported out" : "No current offers for " + profile.name,
+      ),
+    );
+    if (match !== "Historical records") empty.append(node("small", match));
+    if (liveBooks().some((q) => (q.league || "NFL") === profile.league))
+      empty.append(
+        action(
+          "Games with lines →",
+          () => {
+            switchTab("parlay");
+            selectMatch(null);
+          },
+          "jump",
+        ),
+      );
+    root.append(empty);
+  }
+  // Keep every quoted market above the historical-only rows, even across groups.
+  const history = document.createDocumentFragment();
+  const historyHeaders = new Set();
+
   for (const group of groups.children) {
     const header = node("div", null, "propColumns groupLabel");
     header.append(
       ...[group.label, "Line", "L5", "L10", "L15"].map((x) => node("span", x)),
     );
-    root.append(header);
     for (const option of group.children) {
       const key = option.value,
         offers = quotes.filter((q) => q.market === key);
@@ -311,7 +356,16 @@ function renderMarkets(profile, root) {
       paint(initial);
       const state = { row, offers, paint, preferred: initial };
       rows.set(key, state);
-      root.append(row);
+      if (offers.length) {
+        if (!header.isConnected) root.append(header);
+        root.append(row);
+      } else {
+        if (!historyHeaders.has(group)) {
+          historyHeaders.add(group);
+          history.append(header.cloneNode(true));
+        }
+        history.append(row);
+      }
       if (offers.length) {
         const compare = action(
           "Compare Books",
@@ -326,19 +380,29 @@ function renderMarkets(profile, root) {
           "Compare books for " + option.textContent,
         );
         if (offers.some((q) => q.bookId && q.playerName)) {
-          const buttons = tapLines(
-            offers,
-            (quote) => {
-              state.preferred = quote;
-              paint(quote);
-              if (opened === key) {
-                const ref = root.querySelector(".marketDetail select");
-                ref.value = String(offers.indexOf(quote));
-                ref.onchange();
-              }
-            },
-            initial,
-          );
+          const buttons = node("div", null, "profileLines");
+          function choose(quote) {
+            state.preferred = quote;
+            paint(quote);
+            if (opened === key) {
+              const ref = root.querySelector(".marketDetail select");
+              ref.value = String(offers.indexOf(quote));
+              ref.onchange();
+            }
+          }
+          function drawLines() {
+            buttons.replaceChildren();
+            if (!expanded) {
+              buttons.append(tapLines(offers, choose, state.preferred));
+              return;
+            }
+            for (const book of new Set(offers.map((q) => q.book))) {
+              const subset = offers.filter((q) => q.book === book);
+              buttons.append(tapLines(subset, choose, subset[0], true));
+            }
+          }
+          lineViews.push(drawLines);
+          drawLines();
           root.append(buttons);
           state.buttons = buttons;
         }
@@ -346,6 +410,7 @@ function renderMarkets(profile, root) {
       }
     }
   }
+  root.append(history);
   updateBookButtons();
   function expand(key, shortcut = false) {
     const { row, offers, paint } = rows.get(key);
@@ -374,8 +439,6 @@ function renderMarkets(profile, root) {
     delete row.referenceOffer;
     row.scrollIntoView({ block: "start" });
   }
-  for (const key of featuredKeys)
-    feature.append(action(marketLabel(key), () => expand(key, true)));
 }
 function quoteLabel(q) {
   return (
@@ -583,7 +646,7 @@ function bestPrice(q, offers) {
   );
 }
 // Use only published offers. Each button carries its own exact side, book and price.
-function tapLines(offers, choose, initial = offers[0]) {
+function tapLines(offers, choose, initial = offers[0], showAll = false) {
   const box = node("div", null, "tapLines");
   const books = [...new Set(offers.map((q) => q.book))];
   const head = node("div", null, "tapHead");
@@ -662,6 +725,14 @@ function tapLines(offers, choose, initial = offers[0]) {
           if (more.open) fill();
         };
         listing.append(more);
+        if (
+          showAll ||
+          !quotes.some((q) => !q.alternate) ||
+          subset.some((q) => legs.some((p) => samePick(p, q)))
+        ) {
+          more.open = true;
+          fill();
+        }
       } else {
         listing.append(grid);
         fill();

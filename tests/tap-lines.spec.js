@@ -136,6 +136,9 @@ for (const league of ["NBA", "NFL"])
         .first()
         .click();
       const lines = page.locator(".tapLines").first();
+      await page.locator("#profile .allLines").click();
+      await expect(page.locator("#profile .tapOffer:visible")).toHaveCount(4);
+      await page.locator("#profile .allLines").click();
       const main = lines.getByRole("button", { name: /Add .*Over 21.5/ });
       await main.click();
       await expect(page.locator("#slipSize")).toHaveText("1");

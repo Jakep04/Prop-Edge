@@ -271,7 +271,7 @@ function playerFacts(p, league) {
   return fields;
 }
 function emptyListing(p, league, d) {
-  if (!d.games.length) {
+  if (!d.games.length && !currentOffers(d).length) {
     $("profileTabs").replaceChildren();
     const msg = document.createElement("p");
     msg.textContent = "No verified regular-season games.";

@@ -144,3 +144,54 @@ test("Back returns to the same long roster and scroll offset", async ({
   );
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(offset);
 });
+
+test("All lines exposes both books and their alternate picks without opening a chart", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 670 });
+  await page.route("**/data/*-lines.html", (r) => r.fulfill({ body: "" }));
+  await findPlayer(page);
+  await expect(page.locator(".noPicks")).toContainText("No current offers");
+  await expect(page.locator(".allLines")).toHaveCount(0);
+  await page.evaluate(async () => {
+    await loadBooks();
+  });
+  await offers(
+    page,
+    ["fanduel", "draftkings"].flatMap((bookId, i) =>
+      [false, true].map((alternate) => ({
+        bookId,
+        book: i ? "DraftKings" : "FanDuel",
+        alternate,
+        playerName: "Josh Allen",
+        team: "BUF",
+        line: alternate ? 240.5 : 225.5,
+        side: alternate ? "Under" : "Over",
+      })),
+    ),
+  );
+  await page.evaluate(() => {
+    bookEvent = Object.assign(selectedProfile.nflData.propEvent, {
+      league: "NFL",
+      away: "CHI",
+      home: "BUF",
+      date: "2030-01-01",
+    });
+  });
+  const lines = page.locator("#profile .profileLines");
+  await expect(lines.locator(".tapOffer:visible")).toHaveCount(1);
+  await page.getByRole("button", { name: "All lines", exact: true }).click();
+  await expect(lines.locator(".tapOffer:visible")).toHaveCount(4);
+  await lines
+    .getByRole("button", { name: /Add .*DraftKings .*Under 240.5/ })
+    .click();
+  expect(
+    await page.evaluate(() => legs.map((p) => [p.bookId, p.line, p.side])),
+  ).toEqual([["draftkings", 240.5, "Under"]]);
+  await expect(page.locator(".marketDetail")).toHaveCount(0);
+  await page.locator(".allLines").click();
+  await expect(lines.locator("[aria-pressed=true]")).toBeVisible();
+  await lines.getByRole("button", { name: /Remove .*Under 240.5/ }).click();
+  await expect(page.locator("#slipSize")).toHaveText("0");
+  await fits(page);
+});
