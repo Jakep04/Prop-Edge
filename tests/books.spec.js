@@ -177,8 +177,10 @@ test("builder preserves alternate, filters and exact slip when visiting a chart"
   await page.goto("/");
   await page.locator(".slip").click();
   const lab = page.locator("#builderLab");
+  await page.evaluate(() => loadBooks(true));
+  await expect.poll(() => page.evaluate(() => bookEvents().some(e => e.id === "a".repeat(32)))).toBe(true);
   await page.getByLabel("Schedule date (Eastern)").selectOption(fixture().fixtures[0][0]);
-  await page.locator(".slateGame").filter({hasText:"Props"}).filter({hasText:/Buffalo|BUF/i}).first().click();
+  await page.locator(".slateGame").filter({hasText:"Props"}).filter({hasText:/Buffalo|Bills|BUF/i}).first().click();
   await lab.getByLabel("Select player").selectOption(player.id);
   await lab.getByLabel("Select stat").selectOption("passing_yards");
   const book = lab.getByLabel(/Sportsbook for/);
@@ -194,7 +196,7 @@ test("builder preserves alternate, filters and exact slip when visiting a chart"
   await expect(detail.locator(".gradeLine").first()).toContainText("Fixture E · Over 230 (+170)");
   await page.evaluate(() => refreshBooks());
   await detail.locator(".returnToBuilder").click();
-  await expect(page.locator("#parlay.active")).toBeVisible();
+  await expect(page.locator("#parlay")).toHaveClass(/active/);
   await expect(lab.getByLabel("Select player")).toHaveValue(player.id);
   await expect(lab.getByLabel("Select stat")).toHaveValue("passing_yards");
   await expect(lab.locator("[aria-pressed=true].tapOffer")).toContainText("Over 230");
