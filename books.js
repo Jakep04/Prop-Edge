@@ -362,7 +362,28 @@ function drawBooks(panel, offers, restoring = false) {
   panel.querySelector("small").textContent = offers.length
     ? "The Odds API · Check prices before use"
     : "No current player lines. Player history is still available.";
-  if (!offers.length) return;
+  if (!offers.length) {
+    if (builder && chosenGame) {
+      const now = Date.now();
+      const prior = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > now).flatMap(e => e.offers.filter(q => Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && now - Date.parse(q.updatedAt) <= 86400000 && !unavailableOffer(q, e)));
+      if (prior.length) {
+        list.append(node("h3", "Last verified lines · expired", "muted"));
+        list.append(node("small", "Research only. These prices may have changed and cannot be added to a parlay."));
+        const groups = new Map();
+        for (const q of prior) {
+          const key = q.team + ":" + q.player;
+          if (!groups.has(key)) {
+            const section = node("section", null, "propPlayerGroup");
+            section.append(node("h4", q.playerName + " · " + q.team));
+            groups.set(key, section);
+            list.append(section);
+          }
+          groups.get(key).append(node("p", marketLabel(q.market) + " · " + q.side + " " + q.line + " · " + priceText(q.price) + " · " + q.book + " · " + new Date(q.updatedAt).toLocaleString(), "muted"));
+        }
+      }
+    }
+    return;
+  }
   function options(el, labels, first) {
     const before = el.value;
     const choices = [...new Set(labels)]
