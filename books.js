@@ -910,9 +910,40 @@ function selectMatch(game, date = game?.date) {
   drawSchedule();
   drawBooks(lab, liveBooks());
 }
+// Display-only published moneyline summaries; never create a selectable quote.
+const matchupSnapshots = new Map();
+const matchupRequests = new Map();
+function matchupOdds(g) {
+  const snapshot = matchupSnapshots.get(g.league);
+  if (!snapshot || !(Date.now() - snapshot.stamp >= 0 && Date.now() - snapshot.stamp < 21600000)) return null;
+  const names = [teamNames[g.away], teamNames[g.home]];
+  if (names.some(n => !n)) return null;
+  return snapshot.rows.find(r => r.date === g.date && names.every(n => r.teams.includes(n))) || null;
+}
+function refreshMatchupOdds(league) {
+  if (!["NFL", "NBA"].includes(league) || Date.now() - (matchupRequests.get(league) || 0) < 60000) return;
+  matchupRequests.set(league, Date.now());
+  fetch("./data/" + league.toLowerCase() + "-odds.html", {cache:"no-store", signal:AbortSignal.timeout(8000)})
+    .then(r => { if (!r.ok) throw Error(); return r.text(); })
+    .then(html => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const stamp = Date.parse(doc.querySelector("section time")?.textContent);
+      const rows = [];
+      for (const p of doc.querySelectorAll("section p")) {
+        const m = p.textContent.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC · (.+?) ([+-]\d+) \(([^)]+)\) \/ (.+?) ([+-]\d+) \(([^)]+)\) · \d+ books$/);
+        if (!m || ![m[3],m[6]].every(v => Math.abs(Number(v)) >= 100)) continue;
+        const start = Date.parse(m[1].replace(" ", "T") + ":00Z");
+        if (!(start > Date.now())) continue;
+        rows.push({date:new Date(start).toLocaleDateString("sv-SE",{timeZone:"America/New_York"}),teams:[m[2],m[5]],label:m[2]+" "+m[3]+" ("+m[4]+") / "+m[5]+" "+m[6]+" ("+m[7]+")"});
+      }
+      matchupSnapshots.set(league,{stamp,rows});
+    }).catch(() => matchupSnapshots.delete(league))
+    .finally(() => {if (sport === league) drawSchedule();});
+}
 function drawSchedule() {
   const root = $("parlayGames");
   if (!root || !$("parlay").classList.contains("active")) return;
+  refreshMatchupOdds(sport);
   if (chosenGame?.league !== sport) chosenGame = null;
   const today = new Date().toLocaleDateString("sv-SE", {
     timeZone: "America/New_York",
@@ -1086,6 +1117,9 @@ function drawSchedule() {
         priced(g) ? "accent" : "muted",
       ),
     );
+    const odds = matchupOdds(g);
+    card.append(node("small", odds ? "ML · " + odds.label : "Moneyline unavailable", "muted"),
+      node("small", "Spread unavailable" + (odds ? " · Snapshot " + new Date(matchupSnapshots.get(g.league).stamp).toLocaleString() : ""), "muted"));
     list.append(card);
   }
   if (chosenGame) {
