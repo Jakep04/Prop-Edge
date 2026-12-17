@@ -80,7 +80,9 @@ for (const league of ["NFL", "NBA"])
       if (nba) await page.locator("#nbaLoad").click();
       await page.locator(".slip").click();
       await expect(page.locator(".slateGame")).toHaveCount(3);
-      await page.locator(".slateChoices").selectOption("0");
+      await expect(page.locator(".slateGame .guidedTeam")).toHaveCount(6);
+      await expect(page.locator(".slateGame .guidedGameFooter")).toHaveCount(3);
+      await page.locator(".slateGame").first().click();
       await expect(page.locator(".slateGame")).toHaveCount(0);
       await expect(page.locator(".matchPlayers")).not.toHaveAttribute("open", "");
       await page.locator(".matchPlayers summary").click();
