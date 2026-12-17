@@ -342,6 +342,23 @@ function renderMarkets(profile, root) {
           root.append(buttons);
           state.buttons = buttons;
         }
+        const alternate = [...new Set(offers.filter(q => q.alternate).map(q => q.line))].sort((a,b) => a-b);
+        if (alternate.length) {
+          const menu = node("select", null, "search");
+          menu.setAttribute("aria-label", "Alternate lines for " + option.textContent);
+          menu.add(new Option("Alt lines · " + alternate.length, ""));
+          for (const line of alternate) menu.add(new Option(String(line), String(line)));
+          menu.onchange = () => {
+            if (!menu.value) return;
+            const quote = offers.find(q => q.alternate && q.line === Number(menu.value) && q.side === state.preferred?.side) || offers.find(q => q.alternate && q.line === Number(menu.value));
+            if (!quote) return;
+            state.preferred = quote;
+            paint(quote);
+            row.referenceOffer = quote;
+            expand(key, true);
+          };
+          root.append(menu);
+        }
         root.append(compare);
       }
     }
