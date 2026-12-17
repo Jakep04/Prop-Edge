@@ -1199,24 +1199,16 @@ function drawSchedule() {
     );
     const selected = !!chosenGame && matchGame(chosenGame, g);
     card.setAttribute("aria-pressed", String(selected));
-    card.append(
-      node(
-        "strong",
-        (teamNames[g.away] || g.away) + " @ " + (teamNames[g.home] || g.home),
-      ),
-      node(
-        "small",
-        selected
-          ? "Selected · Change game"
-          : priced(g)
-            ? "Props ›"
-            : g.score || "Research ›",
-        priced(g) ? "accent" : "muted",
-      ),
-    );
-    const odds = matchupOdds(g);
-    card.append(node("small", odds ? "ML · " + odds.label : "Moneyline unavailable", "muted"),
-      node("small", "Spread unavailable" + (odds ? " · Snapshot " + new Date(matchupSnapshots.get(g.league).stamp).toLocaleString() : ""), "muted"));
+    const matchup = node("div",null,"guidedMatchup");
+    for (const [team,role] of [[g.away,"Away"],[g.home,"Home"]]) {
+      const side = node("div",null,"guidedTeam");
+      side.append(node("span",team,"guidedTeamCode"),node("strong",teamNames[team]||team),node("small",role));
+      matchup.append(side);
+    }
+    const count = new Set(activeOffers.filter(q=>matchGame(quoteEvent(q),g)).map(q=>q.player)).size;
+    const footer = node("div",null,"guidedGameFooter");
+    footer.append(node("small",selected?"Selected · Change game":priced(g)?"Props ›":g.score||"Research ›",priced(g)?"accent":"muted"),node("small",count?count+" players with lines":"Player profiles available"));
+    card.append(matchup,footer);
     list.append(card);
   }
   if (chosenGame) {
