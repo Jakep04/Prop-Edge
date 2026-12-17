@@ -341,8 +341,10 @@ function drawBooks(panel, offers, restoring = false) {
   }
   offers = offers.filter((q) => (q.league || "NFL") === sport);
   panel.classList.toggle("gameSelected", builder && !!chosenGame);
-  if (builder && chosenGame)
-    offers = offers.filter((q) => matchGame(quoteEvent(q), chosenGame));
+  if (builder && chosenGame) {
+    // Research board includes every verified threshold, even when only some prices are fresh.
+    offers = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > Date.now()).flatMap(e => e.offers.filter(q => !unavailableOffer(q,e) && Date.parse(q.updatedAt) <= Date.now()));
+  }
   if (builder && slateDate && !chosenGame)
     offers = offers.filter((q) => quoteEvent(q).date === slateDate);
   const filters = panel.querySelector(".bookFilters");
@@ -486,7 +488,7 @@ function drawBooks(panel, offers, restoring = false) {
       );
       research.offer = current;
       research.setAttribute("aria-label", "Chart " + title);
-      heading.append(node("strong", offerTitle), research);
+      heading.append(node("strong", marketLabel(first.market) + (warning ? " · " + warning.status : "")), research);
       entry.append(
         heading,
         tapLines(
@@ -507,7 +509,7 @@ function drawBooks(panel, offers, restoring = false) {
       const playerKey = first.team + ":" + first.player;
       if (!playerSections.has(playerKey)) {
         const section = node("section", null, "propPlayerGroup");
-        section.append(node("h4", first.playerName));
+        section.append(node("h4", first.playerName), node("small", teamNames[first.team] || first.team, "muted"));
         playerSections.set(playerKey, section);
         teamSections.get(first.team).append(section);
       }
