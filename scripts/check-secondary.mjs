@@ -1,7 +1,7 @@
 // Private capability check only. Never persist provider data or print account fields.
 import { pathToFileURL } from "node:url";
 const base = "https://api.sportsgameodds.com/v2/";
-export async function probe(league, key, request = fetch) {
+export async function freeClient(league, key, request = fetch) {
   if (!["NFL", "NBA"].includes(league) || !key)
     throw Error("Missing configuration");
   async function get(path) {
@@ -28,6 +28,10 @@ export async function probe(league, key, request = fetch) {
     max - used < 2
   )
     throw Error();
+  return { get, remaining: max - used };
+}
+export async function probe(league, key, request = fetch) {
+  const { get } = await freeClient(league, key, request);
   const payload = await get(
     "events/?leagueID=" +
       league +

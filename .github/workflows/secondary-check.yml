@@ -4,9 +4,14 @@ on:
     inputs:
       league:
         type: choice
-        description: Check one in-progress game without publishing it
+        description: League to check
         options: [NFL, NBA]
         required: true
+      mode:
+        type: choice
+        description: Count records only, without publishing
+        options: [live, pregame]
+        default: live
 permissions:
   contents: read
 jobs:
@@ -22,7 +27,15 @@ jobs:
         with:
           node-version: '22'
       - name: Check free plan and count records
+        if: inputs.mode != 'pregame'
         env:
           SGO_API_KEY: ${{ secrets.SGO_API_KEY }}
           LEAGUE: ${{ inputs.league }}
         run: node scripts/check-secondary.mjs "$LEAGUE"
+      - name: Measure additional pregame coverage
+        if: inputs.mode == 'pregame'
+        env:
+          SGO_API_KEY: ${{ secrets.SGO_API_KEY }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          LEAGUE: ${{ inputs.league }}
+        run: node scripts/check-gaps.mjs

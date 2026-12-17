@@ -32,7 +32,7 @@ export async function nbaProps(
   const { body, remaining: balance } = await get("");
   if (
     !Number.isInteger(balance) ||
-    balance < reserve(now) + (fullDay ? 2 : markets.length)
+    balance < reserve(now) + (fullDay ? 1 : markets.length)
   ) {
     console.log("Insufficient or unknown free balance");
     return;
