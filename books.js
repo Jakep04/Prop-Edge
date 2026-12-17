@@ -426,22 +426,26 @@ function drawBooks(panel, offers, restoring = false) {
     offers.map((q) => q.market),
     "All props",
   );
-  if (panel.id === "builderLab") {
-    for (const [key, label] of [
-      ["points", "Points"],
-      ["rebounds", "Rebounds"],
-      ["assists", "Assists"],
-      ["passing_yards", "Pass yds"],
-      ["rushing_yards", "Rush yds"],
-      ["receiving_yards", "Rec yds"],
-    ]) {
-      if (!offers.some((q) => q.market === key)) continue;
-      const b = action(label, () => {
-        market.value = market.value === key ? "" : key;
-        drawBooks(panel, liveBooks());
-      });
-      b.setAttribute("aria-pressed", String(market.value === key));
-      quick.append(b);
+  if (builder && chosenGame) {
+    const players = [...new Map(offers.map(q => [q.player, q])).values()].sort((a,b)=>a.playerName.localeCompare(b.playerName));
+    const playerMenu = node("select", null, "search");
+    playerMenu.setAttribute("aria-label", "Select player");
+    playerMenu.add(new Option("Choose a player", ""));
+    for (const q of players) playerMenu.add(new Option(q.playerName + " · " + q.team, q.player));
+    if (panel.dataset.playerGame !== eventLabel(events[0])) {
+      panel.dataset.playerGame = eventLabel(events[0]);
+      panel.dataset.playerChoice = "";
+    }
+    playerMenu.value = panel.dataset.playerChoice || "";
+    playerMenu.onchange = () => {
+      panel.dataset.playerChoice = playerMenu.value;
+      market.value = "";
+      drawBooks(panel, liveBooks());
+    };
+    quick.append(playerMenu);
+    if (playerMenu.value) {
+      offers = offers.filter(q => q.player === playerMenu.value);
+      options(market, offers.map(q=>q.market), "All available stats");
     }
   }
   const findQuote = playerFinder(input.value);
