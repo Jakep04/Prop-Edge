@@ -165,11 +165,14 @@ for (const league of ["NBA", "NFL"])
       await page.locator(".slateGame").filter({ hasText: "Research" }).click();
       await expect(page.locator("#builderLab .tapOffer")).toHaveCount(0);
       await expect(page.locator(".slateTeams button")).toHaveCount(2);
-      // Game-first navigation keeps every matchup visible after selection.
-      await page.getByRole("button", { name: "All games", exact: true }).click();
+      // Dedicated matchup view returns to the full slate via Back to games.
+      await expect(page.locator(".slateGame")).toHaveCount(0);
+      await page.getByRole("button", { name: /Back to games/ }).click();
+      await expect(page.locator(".slateGame")).toHaveCount(2);
       await expect(page.locator(".slateGame[aria-pressed=true]")).toHaveCount(0);
       await page.locator(".slateGame").filter({ hasText: "Props" }).click();
-      await expect(page.locator(".slateGame[aria-pressed=true]")).toHaveCount(1);
+      await expect(page.locator(".slateGame")).toHaveCount(0);
+      await expect(page.locator(".matchPlayers")).toHaveAttribute("open", "");
       const market = page.locator("#builderLab .gameMarket").first();
       await market.getByRole("button", { name: /Add .*Under 21.5/ }).click();
       await expect(page.locator("#slipSize")).toHaveText("1");
