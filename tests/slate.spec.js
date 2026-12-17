@@ -82,6 +82,8 @@ for (const league of ["NFL", "NBA"])
       await expect(page.locator(".slateGame")).toHaveCount(3);
       await page.locator(".slateChoices").selectOption("0");
       await expect(page.locator(".slateGame")).toHaveCount(0);
+      await expect(page.locator(".matchPlayers")).not.toHaveAttribute("open", "");
+      await page.locator(".matchPlayers summary").click();
       await expect(page.locator(".matchPlayers")).toHaveAttribute("open", "");
       const input = page.locator(".matchPlayers input");
       await input.fill(player);
