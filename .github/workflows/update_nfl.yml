@@ -26,6 +26,7 @@ jobs:
       - run: python3 scripts/build_nfl_profiles.py
       - run: python3 scripts/context.py
       - run: python3 scripts/roster.py
+      - run: python3 scripts/audit-history.py nfl
       - uses: actions/upload-artifact@v4
         with:
           name: validated-nfl-weekly
