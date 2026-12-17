@@ -74,7 +74,7 @@ jobs:
           fi
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Refresh rendered sports comparisons"
-          git push origin HEAD:main
+          bash scripts/publish-data.sh
       - if: steps.cards.outcome == 'failure' || steps.lines.outcome == 'failure' || steps.nba.outcome == 'failure'
         run: exit 1
   nfl-pilot:
