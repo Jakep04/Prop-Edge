@@ -2975,3 +2975,15 @@ summary::-webkit-details-marker {
 .propPlayerGroup h4 {color:#fff;font-size:15px;margin:0 0 6px;overflow-wrap:anywhere;}
 .propPlayerGroup .tapHead {min-width:0;}
 .propPlayerGroup .tapHead strong {overflow-wrap:anywhere;}
+
+/* Game-first research board: compact player cards and readable thresholds. */
+#builderLab.gameSelected .propTeamGroup {margin:16px 0;min-width:0;}
+#builderLab.gameSelected .propPlayerGroup {background:#17171b;border-color:#484034;padding:12px;margin:10px 0;}
+#builderLab.gameSelected .propPlayerGroup h4 {font-size:17px;margin-bottom:2px;}
+#builderLab.gameSelected .gameMarket {margin-top:10px;padding:10px 0 2px;}
+#builderLab.gameSelected .tapOffer {min-height:52px;flex-wrap:wrap;justify-content:space-between;}
+#builderLab.gameSelected .tapOffer small {font-size:11px;}
+#builderLab.gameSelected .tapHead {flex-wrap:wrap;}
+#builderLab.gameSelected .tapHead select {min-width:0;max-width:100%;}
+#builderLab.gameSelected .tapLines details .tapGrid {max-height:280px;overscroll-behavior:contain;}
+@media(max-width:390px){#builderLab.gameSelected .propPlayerGroup{padding:8px;}#builderLab.gameSelected .tapOffer{padding:7px;gap:3px;}}
