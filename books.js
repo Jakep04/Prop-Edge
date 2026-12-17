@@ -436,13 +436,21 @@ function drawBooks(panel, offers, restoring = false) {
       panel.dataset.playerGame = eventLabel(events[0]);
       panel.dataset.playerChoice = "";
     }
-    playerMenu.value = panel.dataset.playerChoice || "";
+    playerMenu.value = panel.dataset.playerChoice || (players.length === 1 ? players[0].player : "");
     playerMenu.onchange = () => {
       panel.dataset.playerChoice = playerMenu.value;
       market.value = "";
       drawBooks(panel, liveBooks());
     };
     quick.append(playerMenu);
+    const statMenu = node("select", null, "search");
+    statMenu.setAttribute("aria-label", "Select stat");
+    statMenu.add(new Option("All available stats", ""));
+    for (const key of [...new Set(offers.filter(q => !playerMenu.value || q.player === playerMenu.value).map(q => q.market))].sort()) statMenu.add(new Option(marketLabel(key), key));
+    statMenu.value = market.value;
+    statMenu.onchange = () => { market.value = statMenu.value; drawBooks(panel, liveBooks()); };
+    quick.append(statMenu);
+    if (!playerMenu.value) { list.append(node("small", "Select a player to see their lines.")); return; }
     if (playerMenu.value) {
       offers = offers.filter(q => q.player === playerMenu.value);
       options(market, offers.map(q=>q.market), "All available stats");
