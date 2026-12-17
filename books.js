@@ -481,26 +481,8 @@ function drawBooks(panel, offers, restoring = false) {
         qs.find((q) => !q.alternate && q.bookId === "fanduel") ||
         qs.find((q) => !q.alternate) ||
         first;
-      const research = action(
-        "Chart ›",
-        () => openOfferChart(current, research, false),
-        "jump bookChart",
-      );
-      research.offer = current;
-      research.setAttribute("aria-label", "Chart " + title);
-      heading.append(node("strong", marketLabel(first.market) + (warning ? " · " + warning.status : "")), research);
-      entry.append(
-        heading,
-        tapLines(
-          qs,
-          (q) => {
-            current = q;
-            research.offer = q;
-          },
-          current,
-          true,
-        ),
-      );
+      heading.append(node("strong", marketLabel(first.market) + (warning ? " · " + warning.status : "")));
+      entry.append(heading, tapLines(qs, q => { current = q; }, current, true));
       if (!teamSections.has(first.team)) {
         const section = node("section", null, "propTeamGroup");
         section.append(node("h3", teamNames[first.team] || first.team));
