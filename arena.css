@@ -2966,3 +2966,12 @@ summary::-webkit-details-marker {
 #parlayGames, #parlayGames .slateList { min-width: 0; max-width: 100%; }
 #parlayGames .slateGame { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; box-sizing: border-box; }
 #parlayGames .slateGame > * { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+/* Dedicated matchup: team sections with compact player cards. */
+.gameSelected .bookRows {display:block;}
+.propTeamGroup {min-width:0;margin:12px 0;}
+.propTeamGroup h3 {color:#ffda88;font-size:16px;margin:12px 0 8px;}
+.propPlayerGroup {min-width:0;border:1px solid #36363c;border-radius:12px;padding:10px;margin:8px 0;}
+.propPlayerGroup h4 {color:#fff;font-size:15px;margin:0 0 6px;overflow-wrap:anywhere;}
+.propPlayerGroup .tapHead {min-width:0;}
+.propPlayerGroup .tapHead strong {overflow-wrap:anywhere;}

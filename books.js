@@ -429,7 +429,11 @@ function drawBooks(panel, offers, restoring = false) {
     groups.get(key).push(q);
   }
   if (!groups.size) list.append(node("p", "No matching lines."));
-  for (const qs of groups.values()) {
+  const teamSections = new Map(), playerSections = new Map();
+  const orderedGroups = [...groups.values()];
+  if (builder && chosenGame) orderedGroups.sort((a, b) =>
+    [chosenGame.away, chosenGame.home].indexOf(a[0].team) - [chosenGame.away, chosenGame.home].indexOf(b[0].team) || a[0].playerName.localeCompare(b[0].playerName));
+  for (const qs of orderedGroups) {
     const first = qs[0],
       title =
         first.playerName +
@@ -466,7 +470,20 @@ function drawBooks(panel, offers, restoring = false) {
           current,
         ),
       );
-      list.append(entry);
+      if (!teamSections.has(first.team)) {
+        const section = node("section", null, "propTeamGroup");
+        section.append(node("h3", teamNames[first.team] || first.team));
+        teamSections.set(first.team, section);
+        list.append(section);
+      }
+      const playerKey = first.team + ":" + first.player;
+      if (!playerSections.has(playerKey)) {
+        const section = node("section", null, "propPlayerGroup");
+        section.append(node("h4", first.playerName));
+        playerSections.set(playerKey, section);
+        teamSections.get(first.team).append(section);
+      }
+      playerSections.get(playerKey).append(entry);
       continue;
     }
     const count = new Set(qs.map((q) => q.book)).size;
