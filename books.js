@@ -403,13 +403,14 @@ function drawBooks(panel, offers, restoring = false) {
       quick.append(b);
     }
   }
+  const findQuote = playerFinder(input.value);
   const groups = new Map();
   for (const q of offers) {
     if (
       (team.value && team.value !== q.team) ||
       (book.value && book.value !== q.book) ||
       (market.value && market.value !== q.market) ||
-      !normalize(q.playerName).includes(normalize(input.value.trim()))
+      !findQuote({ name: q.playerName, last_recorded_team: q.team })
     )
       continue;
     const key = q.event + ":" + q.player + ":" + q.market;
@@ -1116,14 +1117,31 @@ function matchupPlayers(game) {
         for (const p of roster.players)
           players.set(listingId(p), { ...players.get(listingId(p)), ...p });
       }
-      const pool = [...players.values()]
-        .filter((p) => [away, home].includes(p.last_recorded_team))
-        .sort(
-          (a, b) =>
-            Number(!!b.confirmed) - Number(!!a.confirmed) ||
-            (b.last_date || "").localeCompare(a.last_date || "") ||
-            a.name.localeCompare(b.name),
-        );
+      const pool = [...players.values()].filter((p) =>
+        [away, home].includes(p.last_recorded_team),
+      );
+      if (nba) lineupIndex(pool);
+      pool.sort(
+        (a, b) =>
+          Number(!!firstTeam(b)) - Number(!!firstTeam(a)) ||
+          Number(reserveRole(b)) - Number(reserveRole(a)) ||
+          rankOrder(a) - rankOrder(b) ||
+          a.name.localeCompare(b.name),
+      );
+      const filters = node("div", null, "filterRow");
+      const side = node("select", null, "search"),
+        role = node("select", null, "search");
+      side.setAttribute("aria-label", "Matchup team");
+      role.setAttribute("aria-label", "Matchup lineup");
+      side.add(new Option("Both teams", ""));
+      for (const id of [away, home])
+        side.add(new Option(teamNames[id] || id, id));
+      role.add(new Option("All players", ""));
+      if (pool.some(firstTeam))
+        role.add(new Option(nba ? "Starters" : "First team", "first"));
+      if (pool.some((p) => reserveRole(p)))
+        role.add(new Option(nba ? "Bench" : "Backups", "bench"));
+      filters.append(side, role);
       const input = node("input", null, "search");
       input.type = "search";
       input.placeholder = "Search both teams";
@@ -1132,10 +1150,13 @@ function matchupPlayers(game) {
       const count = node("small");
       function draw() {
         list.replaceChildren();
-        const hits = pool.filter((p) =>
-          normalize(
-            p.name + " " + p.last_recorded_team + " " + (p.position || ""),
-          ).includes(normalize(input.value.trim())),
+        const find = playerFinder(input.value);
+        const hits = pool.filter(
+          (p) =>
+            (!side.value || p.last_recorded_team === side.value) &&
+            (!role.value ||
+              (role.value === "first" ? firstTeam(p) : reserveRole(p))) &&
+            find(p),
         );
         count.textContent = hits.length + " · Last listed team";
         for (const p of hits) {
@@ -1161,14 +1182,29 @@ function matchupPlayers(game) {
             node("strong", p.name),
             node(
               "small",
-              [p.last_recorded_team, p.position].filter(Boolean).join(" · "),
+              [
+                p.last_recorded_team,
+                p.position,
+                firstTeam(p)
+                  ? nba
+                    ? "Starter"
+                    : "First team"
+                  : reserveRole(p)
+                    ? nba
+                      ? "Bench"
+                      : "Backup"
+                    : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
             ),
           );
           list.append(button);
         }
       }
       input.oninput = draw;
-      body.replaceChildren(input, count, list);
+      side.onchange = role.onchange = draw;
+      body.replaceChildren(input, filters, count, list);
       draw();
     } catch {
       body.textContent = "Roster unavailable. Try the team links.";

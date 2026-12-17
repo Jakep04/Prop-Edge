@@ -223,3 +223,9 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] NFL audit passed but publication lost a race to the NBA update after PR #13. A fresh NFL run on main succeeded (50068712751).
 - [x] Route historical, snapshot and forecast writes through a bounded retry with a normal push. Tested with three concurrent shallow clones in a temporary repository. Both independent commits survived and a stale write to the same file was rejected.
 - [x] PR #13 local browser suite passed 111 initially, with the remaining WebKit 1280px case passing in isolation. GitHub branch browser job passed.
+
+## Player finder and mobile design
+- [x] Apply self-hosted Manrope and Barlow Condensed, original play diagrams, high-contrast native dropdowns and reduced-motion feedback.
+- [x] Search by name, team, city, position and combined terms. Preserve explicit lineup filters while typing and offer a separate action for out-of-filter matches.
+- [x] Use published NFL depth ranks within each unit and a full NBA starting five. NBA Bench requires the latest team listing and a recorded appearance on that date. Other listings remain available.
+- [x] Share lineup filters with the matchup player list and keep all historical research accessible.
