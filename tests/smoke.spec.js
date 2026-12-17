@@ -33,3 +33,23 @@ test('mobile layout fits viewport',async({page})=>{
  await expect(page.locator('#research')).toBeVisible();
  await expect(page.locator('#drawer')).not.toHaveClass(/open/);
 });
+
+test('header clears the iPhone status area and Home goes straight to games',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/arena.css*',async route=>{
+   const response=await route.fetch();
+   const css=(await response.text()).replaceAll('env(safe-area-inset-top, 0px)','59px');
+   await route.fulfill({response,body:css});
+ });
+ await page.goto('/');
+ for(const id of ['nflLoad','nbaLoad']){
+   await page.locator('#'+id).click();
+   for(const selector of ['#menuToggle','.brand','.slip']){
+     const box=await page.locator(selector).boundingBox();
+     expect(box.y).toBeGreaterThanOrEqual(59);
+     expect(box.x+box.width).toBeLessThanOrEqual(390);
+   }
+   await expect(page.locator('#home #myBoard,#boardHint')).toHaveCount(0);
+   await expect(page.locator('#home .report + .trendsHead')).toContainText('Upcoming games');
+ }
+});
