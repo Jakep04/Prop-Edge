@@ -247,3 +247,9 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Worker bundled locally. Four focused profile-to-slip Playwright cases passed with isolated test data in Chromium and iPhone WebKit. Keep propLineHost empty until deployment verification.
 - [ ] Resume via Wrangler device login to the account that owns propedge-api. The first account had zero Workers. Inspect the existing script, encrypted binding, free plan and triggers before deploying. No DNS changes.
 - [ ] Finish Worker tests, security and licensing checks, rollout and rollback documentation, deployed validation, full regression run and PR. No production deployment or merge at this checkpoint.
+
+## PropLine verification
+- [x] Eight Worker unit tests for authentication, streaming, normalization, quote age and restriction checks, quota reservation, failure isolation, CORS and rate limiting. Added these to CI.
+- [x] Four focused browser cases passed on desktop Chromium and iPhone WebKit emulation. The prior checkpoint passed all 134 Playwright cases. See PR checks for current results.
+- [x] Documented operation, licensing, limits and rollback in worker/README.md.
+- [ ] Confirm ownership, deployment and live snapshot behavior on the actual Cloudflare Worker before enabling the Pages client. The authorized account returned zero scripts.

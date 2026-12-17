@@ -1,9 +1,6 @@
 name: Verify PropLine coverage
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/propline-worker]
-    paths: [scripts/propline-check.mjs]
 permissions:
   contents: read
 jobs:

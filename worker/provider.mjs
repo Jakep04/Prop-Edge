@@ -208,7 +208,7 @@ export async function collect(
     (res.ok &&
       (Number(res.headers.get("X-Daily-Limit")) !== 1000 ||
         !Number.isInteger(left) ||
-        left < 100));
+        left <= 100));
   observe({ status: res.status, blocked, remaining: left });
   if (!res.ok || blocked) throw Error("provider");
   const games = new Map();

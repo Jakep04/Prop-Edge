@@ -257,6 +257,8 @@ function renderMarkets(profile, root) {
   );
   head.append(refresh);
   root.append(head);
+  const feedStatus = propLine.status(profile.league, d.id);
+  if (feedStatus) root.append(node("small", feedStatus, "muted"));
   for (const group of groups.children) {
     const header = node("div", null, "propColumns groupLabel");
     header.append(
@@ -615,8 +617,9 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
   let threshold = initial.line;
   function draw() {
     const quotes = offers.filter((q) => q.book === select.value);
+    const pl = quotes.filter(q=>q.source === "PropLine");
     stamp.textContent =
-      (quotes.some(q => q.source === "PropLine") ? "PropLine · " : "") +
+      (pl.length ? (pl.length === quotes.length ? "PropLine" : "Mixed sources") + (pl.some(q=>Date.now()-Date.parse(q.updatedAt)>=300000) ? " · delayed · " : " · ") : "") +
       "Updated " +
       new Date(
         Math.min(...quotes.map((q) => Date.parse(q.updatedAt))),

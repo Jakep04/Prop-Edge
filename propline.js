@@ -1,9 +1,10 @@
 // Set only after verifying the existing Worker on its account's workers.dev host.
 const propLineHost = "";
 const propLine = (() => {
-  const enabled = /^https:\/\/propedge-api\.[a-z0-9-]+\.workers\.dev$/.test(
-    propLineHost,
-  );
+  const enabled =
+    location.origin === "https://propedgeco.github.io" &&
+    /^https:\/\/propedge-api\.[a-z0-9-]+\.workers\.dev$/.test(propLineHost);
+  const states = new Map();
   const pending = new Map(),
     asked = new Set(),
     boards = new Map();
@@ -67,6 +68,7 @@ const propLine = (() => {
       const id = leg.playerId?.replace?.(/^([A-Z]{3})-/, "$1/");
       if (/^(NBA\/\d{1,10}|NFL\/\d{2}-\d{7})$/.test(id)) wanted.add(id);
     }
+    const reports = new Map();
     const next = new Map(),
       events = primary.map((e) => ({ ...e, offers: [...e.offers] }));
     await Promise.all(
@@ -77,6 +79,8 @@ const propLine = (() => {
         const [catalog, ...results] = await Promise.all(
           [league, ...paths].map(get),
         );
+        reports.set(league, catalog.status);
+        paths.forEach((path, i) => reports.set(path, results[i].status));
         if (!catalog.games.length) return;
         const nba = league === "NBA";
         const roster = await localJSON(nba ? "nba/index" : "nfl/roster");
@@ -226,6 +230,8 @@ const propLine = (() => {
       }),
     );
     if (serial === generation) {
+      states.clear();
+      for (const [k, v] of reports) states.set(k, v);
       boards.clear();
       for (const [k, v] of next) boards.set(k, v);
     }
@@ -264,7 +270,15 @@ const propLine = (() => {
     };
     panel.querySelector(".bookFilters").before(menu);
   }
-  return { enabled, sync, want, board, players, chooser };
+  function status(league, player) {
+    if (!enabled) return "";
+    const state =
+      states.get(league) === "current"
+        ? states.get(league + "/" + player) || "current"
+        : states.get(league);
+    return state && state !== "current" ? "PropLine · " + state : "";
+  }
+  return { enabled, sync, want, board, players, chooser, status };
 })();
 
 // The lab uses a sportsbook threshold only as a reference for the user's sample.

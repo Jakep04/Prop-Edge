@@ -39,6 +39,10 @@ for (const league of ["NBA", "NFL"])
           body: fs
             .readFileSync("propline.js", "utf8")
             .replace(
+              'location.origin === "https://propedgeco.github.io"',
+              "true",
+            )
+            .replace(
               /const propLineHost = ".*?";/,
               'const propLineHost = "https://propedge-api.fixture.workers.dev";',
             ),
