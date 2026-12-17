@@ -1,0 +1,124 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+test.use({ serviceWorkers: "block" });
+for (const league of ["NBA", "NFL"])
+  test(
+    league + " PropLine player to slip, comparison, baseline and outage",
+    async ({ page }) => {
+      const nba = league === "NBA";
+      const index = require(
+        nba ? "../data/nba/index.json" : "../data/nfl/roster.json",
+      );
+      const player = index.players.find(
+        (p) =>
+          p.name === (nba ? "Luka Doncic" : "Josh Allen") &&
+          p.last_recorded_team === (nba ? "Lakers" : "BUF"),
+      );
+      const context = nba ? index : require("../data/nfl/context.json");
+      const startsAt = new Date(Date.now() + 3600000).toISOString();
+      const date = new Date(startsAt).toLocaleDateString("sv-SE", {
+        timeZone: "America/New_York",
+      });
+      const fixture = [
+        date,
+        nba ? "Celtics" : "CHI",
+        player.last_recorded_team,
+      ];
+      const game = {
+        league,
+        date,
+        away: fixture[1],
+        home: fixture[2],
+        startsAt,
+      };
+      const market = nba ? "points" : "passing_yards";
+      await page.setViewportSize({ width: 320, height: 670 });
+      await page.route("**/propline.js*", (r) =>
+        r.fulfill({
+          contentType: "application/javascript",
+          body: fs
+            .readFileSync("propline.js", "utf8")
+            .replace(
+              /const propLineHost = ".*?";/,
+              'const propLineHost = "https://propedge-api.fixture.workers.dev";',
+            ),
+        }),
+      );
+      await page.route("**/data/*-lines.html", (r) => r.fulfill({ body: "" }));
+      await page.route(
+        "**/data/" + (nba ? "nba/index" : "nfl/context") + ".json",
+        (r) =>
+          r.fulfill({
+            json: { ...context, fixtures: [...context.fixtures, fixture] },
+          }),
+      );
+      await page.route("**/data/" + league.toLowerCase() + "/board.json", (r) =>
+        r.fulfill({ json: [[...fixture, null, null]] }),
+      );
+      let failed = false;
+      await page.route("https://propedge-api.fixture.workers.dev/**", (r) => {
+        const path = new URL(r.request().url()).pathname;
+        const headers = { "Access-Control-Allow-Origin": "*" };
+        if (failed) return r.fulfill({ status: 503, headers });
+        const detail = {
+          ...game,
+          player: player.id,
+          offers: [false, true].map((alternate, i) => ({
+            book: "DraftKings",
+            bookId: "draftkings",
+            side: "Over",
+            price: -110,
+            market,
+            line: 20.5 + i,
+            alternate,
+            updatedAt: new Date(Date.now() - 3000).toISOString(),
+          })),
+        };
+        return r.fulfill({
+          headers,
+          json: {
+            at: Date.now() - 100,
+            status: "current",
+            games:
+              path === "/v1/" + league
+                ? [{ ...game, ids: [player.id] }]
+                : path === "/v1/" + league + "/" + player.id
+                  ? [detail]
+                  : [],
+          },
+        });
+      });
+      await page.goto("/");
+      if (nba) await page.locator("#nbaLoad").click();
+      await page.locator("#homeSearch").fill(player.name);
+      await page
+        .locator("#homeMatches button")
+        .filter({ hasText: player.name })
+        .first()
+        .click();
+      const lines = page.locator("#profile .tapLines").first();
+      await expect(lines).toContainText("PropLine");
+      await lines.locator(".tapOffer").first().click();
+      await expect(page.locator("#slipSize")).toHaveText("1");
+      expect(await page.evaluate(() => legs[0].line)).toBe(20.5);
+      await page.evaluate(() => switchTab("projections"));
+      await page.locator("#labQuotes select").selectOption("0");
+      await expect(page.locator("#line")).toHaveValue("20.5");
+      await expect(page.locator("#result")).toBeEmpty();
+      await page.locator(".slip").click();
+      await page
+        .locator(".slateGame")
+        .filter({ hasText: "Props" })
+        .first()
+        .click();
+      await page.locator("#builderLab .plPlayers").selectOption(player.id);
+      await expect(page.locator("#builderLab .tapOffer").first()).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(320);
+      failed = true;
+      await page.evaluate(() => loadBooks(true));
+      expect(await page.evaluate(() => liveBooks().length)).toBe(0);
+      await expect(page.locator("#slipSize")).toHaveText("1");
+    },
+  );

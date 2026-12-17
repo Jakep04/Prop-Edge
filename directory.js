@@ -823,7 +823,7 @@ function drawDirectory(more = false) {
         d.selectedGame = origin?.game;
         d.selectedEvent = origin?.quote?.event;
         {
-          const events = bookEvents(await loadBooks());
+          const events = bookEvents(await loadBooks(propLine.want(league, p.id)));
           const event = events.find(
             (e) =>
               (e.league || "NFL") === league &&
@@ -1125,6 +1125,7 @@ function setPage(page) {
     checkReports();
   }
   if (page === "games") updateGameTracker();
+  if (page === "projections" && propLine.enabled) { drawLabQuotes(); loadBooks(); }
   if (page === "parlay" || page === "profile") checkLineRevision();
   if (page === "parlay") {
     drawSchedule();

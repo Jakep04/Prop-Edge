@@ -241,3 +241,9 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Check NFL releases on scheduled non-score-only snapshot runs. Recheck the published file during foreground use and before handoff. Preserve legs, flag Doubtful and Questionable, disable matching Out offers and handoff.
 - [x] Two offline importer tests and six targeted browser cases passed in Chromium and iPhone WebKit emulation. See PR checks for the complete regression suite.
 - [ ] Automatic NBA designations and in-game exits for either sport need verified redistribution rights and coverage. Verify scheduled publication after merge and test on physical iPhone.
+
+## PropLine checkpoint · 2026-12-17
+- [x] Reviewed provider docs, pricing, OpenAPI and terms. Authenticated counts-only checks used four requests. Filtered sample in Actions run 50158451496 matched 9 NFL and 4 NBA fixtures. Results vary by time.
+- [x] Worker bundled locally. Four focused profile-to-slip Playwright cases passed with isolated test data in Chromium and iPhone WebKit. Keep propLineHost empty until deployment verification.
+- [ ] Resume via Wrangler device login to the account that owns propedge-api. The first account had zero Workers. Inspect the existing script, encrypted binding, free plan and triggers before deploying. No DNS changes.
+- [ ] Finish Worker tests, security and licensing checks, rollout and rollback documentation, deployed validation, full regression run and PR. No production deployment or merge at this checkpoint.

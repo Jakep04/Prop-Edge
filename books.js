@@ -91,10 +91,9 @@ async function loadBooks(force = false) {
         }),
       ),
     )
-      .then((results) => {
-        const [first, ...additional] = results.flatMap((result) =>
-          bookEvents(result),
-        );
+      .then(async (results) => {
+        const primary = results.flatMap(result => bookEvents(result));
+        const [first, ...additional] = await propLine.sync(primary).catch(() => primary);
         if (
           !first ||
           new Set([first, ...additional].map((e) => e.id)).size !==
@@ -265,6 +264,7 @@ function liveBooks() {
   );
 }
 function refreshBooks() {
+  if (propLine.enabled) drawLabQuotes();
   clearTimeout(expiryWatch);
   drawSchedule();
   const offers = liveBooks();
@@ -360,9 +360,15 @@ function drawBooks(panel, offers, restoring = false) {
   const quick = panel.querySelector(".commonProps");
   quick.replaceChildren();
   filters.hidden = !offers.length;
+  if (!builder || chosenGame) propLine.chooser(panel, builder ? chosenGame : null);
+  else panel.querySelector(".plPlayers")?.remove();
   panel.querySelector("small").textContent = offers.length
-    ? "The Odds API · Check prices before use"
+    ? [...new Set(offers.map(q => q.source || "The Odds API"))].join(" + ") + " · Check prices before use"
     : "No current player lines. Player history is still available.";
+  if (!offers.length && panel.querySelector(".plPlayers")) {
+    panel.querySelector("small").textContent="Select a player to load PropLine prices.";
+    return;
+  }
   if (!offers.length) {
     if (builder && !chosenGame) { list.append(node("small", "Choose a matchup above to start.")); return; }
     if (builder && chosenGame) {
@@ -1064,7 +1070,7 @@ function drawSchedule() {
       games.push({ date: e.date, away: e.away, home: e.home, league: sport });
   }
   games.sort((a, b) => a.date.localeCompare(b.date));
-  const priced = (g) => [...live].some((e) => matchGame(e, g));
+  const priced = (g) => [...live].some((e) => matchGame(e, g)) || propLine.players(g).length > 0;
   const days = [...new Set(games.map((g) => g.date))];
   slateDate = days.includes(selectedDay) ? selectedDay : days[0];
   if (chosenGame && !games.some((g) => matchGame(chosenGame, g) && g.date === slateDate)) chosenGame = null;
@@ -1177,7 +1183,7 @@ function drawSchedule() {
     status.append(
       node(
         "small",
-        chosenGame?.score
+        chosenGame && propLine.players(chosenGame).length ? "PropLine · Choose a player for prices" : chosenGame?.score
           ? "Final · Player history available"
           : "No current lines · Player history available",
       ),
@@ -1208,7 +1214,7 @@ function drawSchedule() {
       side.append(node("span",team,"guidedTeamCode"),node("strong",teamNames[team]||team),node("small",role));
       matchup.append(side);
     }
-    const count = new Set(activeOffers.filter(q=>matchGame(quoteEvent(q),g)).map(q=>q.player)).size;
+    const count = new Set([...activeOffers.filter(q=>matchGame(quoteEvent(q),g)), ...propLine.players(g)].map(q=>q.player)).size;
     const footer = node("div",null,"guidedGameFooter");
     footer.append(node("small",selected?"Selected · Change game":priced(g)?"Props ›":g.score||"Research ›",priced(g)?"accent":"muted"),node("small",count?count+" players with lines":"Player profiles available"));
     card.append(matchup,footer);
@@ -1374,7 +1380,7 @@ async function checkLineRevision() {
     const revision = await readRevision();
     if (!revision) return;
     if (pendingBooks) await pendingBooks;
-    if (lineRevision === revision) return;
+    if (lineRevision === revision && !(propLine.enabled && Date.now() >= nextFetch)) return;
     const events = bookEvents(await loadBooks(true));
     if (!document.querySelector("#profile.active .marketTitle")) return;
     const d = selectedProfile.nflData;

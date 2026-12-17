@@ -397,7 +397,7 @@ function renderMarkets(profile, root) {
 function quoteLabel(q) {
   return (
     (Date.parse(q.expiresAt) <= Date.now() ? q.book + " · last verified" : q.book) +
-    " · " +
+    (q.source === "PropLine" ? " · PropLine · " : " · ") +
     q.side +
     " " +
     q.line +
@@ -616,6 +616,7 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
   function draw() {
     const quotes = offers.filter((q) => q.book === select.value);
     stamp.textContent =
+      (quotes.some(q => q.source === "PropLine") ? "PropLine · " : "") +
       "Updated " +
       new Date(
         Math.min(...quotes.map((q) => Date.parse(q.updatedAt))),
