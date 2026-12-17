@@ -1,7 +1,7 @@
 name: Update score and odds cards
 on:
   schedule:
-    - cron: '0 0,4,5,10,11,16,17,20,21 * * *'
+    - cron: '0 0,1,4,5,10,11,16,17,20,21 * * *'
     - cron: '10,20,30,40,50 * * * *'
   workflow_dispatch:
     inputs:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      SCORES_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '0 0,4,5,10,11,16,17,20,21 * * *' }}
+      SCORES_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '0 0,1,4,5,10,11,16,17,20,21 * * *' }}
       AUTO_LINES: ${{ github.event_name != 'workflow_dispatch' }}
       PREGAME_ONLY: 'false'
       FIVE_REFRESH: 'true'
