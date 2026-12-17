@@ -2961,3 +2961,8 @@ summary::-webkit-details-marker {
 }
 .reportRows span {font-size:12px; color:var(--muted)}
 .reportRows b {grid-column:2;grid-row:1/3;color:var(--lime)}
+
+/* Matchup cards contain multiple odds labels; keep them within narrow viewports. */
+#parlayGames, #parlayGames .slateList { min-width: 0; max-width: 100%; }
+#parlayGames .slateGame { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; box-sizing: border-box; }
+#parlayGames .slateGame > * { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
