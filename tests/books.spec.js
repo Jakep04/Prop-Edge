@@ -177,7 +177,8 @@ test("builder preserves alternate, filters and exact slip when visiting a chart"
   await page.goto("/");
   await page.locator(".slip").click();
   const lab = page.locator("#builderLab");
-  await page.locator(".slateGame").filter({hasText:"Props"}).filter({hasText:"BUF"}).first().click();
+  await page.getByLabel("Schedule date (Eastern)").selectOption(fixture().fixtures[0][0]);
+  await page.locator(".slateGame").filter({hasText:"Props"}).filter({hasText:/Buffalo|BUF/i}).first().click();
   await lab.getByLabel("Select player").selectOption(player.id);
   await lab.getByLabel("Select stat").selectOption("passing_yards");
   const book = lab.getByLabel(/Sportsbook for/);
