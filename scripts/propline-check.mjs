@@ -1,18 +1,50 @@
-// Counts only. Never print URLs, headers, provider bodies or exceptions.
-import { oddsURL, sports, markets } from "../worker/catalog.mjs";
-const key=process.env.PROPLINE_API_KEY;
-if(!key){console.error("Missing PropLine secret"); process.exit(1);}
-for(const league of Object.keys(sports)){
+// Never print URLs, headers, provider bodies, player names, prices or exceptions.
+import { readFileSync } from "node:fs";
+import { collect, indexRoster } from "../worker/provider.mjs";
+import { sports } from "../worker/catalog.mjs";
+const key = process.env.PROPLINE_API_KEY;
+if (!key) {
+  console.error("Missing PropLine secret");
+  process.exit(1);
+}
+const read = (name) => JSON.parse(readFileSync("data/" + name + ".json"));
+for (const league of Object.keys(sports)) {
   try {
-    const r=await fetch(oddsURL(league),{headers:{"X-API-Key":key},redirect:"error",signal:AbortSignal.timeout(20000)});
-    const limit=Number(r.headers.get("x-daily-limit")),remaining=Number(r.headers.get("x-daily-remaining"));
-    console.log({league,status:r.status,limit,remaining});
-    if(!r.ok||limit!==1000||remaining<100) throw Error();
-    const raw=await r.arrayBuffer();
-    const events=JSON.parse(new TextDecoder().decode(raw));
-    if(!Array.isArray(events)||events.some(e=>e.sport_key!==sports[league]||!Array.isArray(e.bookmakers))) throw Error();
-    const rows=events.flatMap(e=>e.bookmakers.flatMap(b=>b.markets));
-    const categories=Object.keys(markets[league]).filter(k=>rows.some(m=>m.key==="player_"+k));
-    console.log({league,bytes:raw.byteLength,games:events.length,categories,alternates:rows.filter(m=>m.line_type==="alternate").length});
-  } catch {console.error("No verified results for "+league);process.exitCode=1;break;}
+    const nba = league === "NBA";
+    const roster = read(nba ? "nba/index" : "nfl/roster");
+    const games = await collect(
+      indexRoster(
+        league,
+        roster,
+        nba ? roster.fixtures : read("nfl/context").fixtures,
+      ),
+      key,
+      fetch,
+      Date.now(),
+      (meta) => console.log({ league, ...meta }),
+    );
+    const players = games.flatMap((g) => Object.values(g.players));
+    const rows = players.flat();
+    const distinct = (i) =>
+      [...new Set(rows.map((q) => q[i]))].sort().join(",");
+    console.log(
+      JSON.stringify({
+        league,
+        games: games.length,
+        players: players.length,
+        quotes: rows.length,
+        alts: rows.filter((q) => q[6]).length,
+        markets: distinct(0),
+        books: distinct(1),
+        maxGameBytes: Math.max(
+          0,
+          ...games.map((g) => JSON.stringify(g).length),
+        ),
+      }),
+    );
+  } catch {
+    console.error("No verified results for " + league);
+    process.exitCode = 1;
+    break;
+  }
 }
