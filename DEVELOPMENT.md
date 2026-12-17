@@ -205,3 +205,9 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Keep the current bookmaker feed until a replacement works. Display changes between observed main lines and identical alternate thresholds in the active page.
 - [x] 24 focused Playwright checks passed on desktop Chromium and mobile WebKit, including 13 games, midnight rollover, expiry and price separation. No physical iPhone used in this run.
 - [ ] Verify production score timing during actual games after merge. Check the optional free secondary source in the manual Check secondary game coverage workflow if a free key is available. Player box scores and sportsbook replacement remain unverified.
+
+## Slate coverage handoff
+- [x] Spread the regular scheduled budget across more games while preserving reserves and paired pregame retries. Four credits now attempt four separate main markets on a 13-game test slate.
+- [x] Add an optional, counts-only pregame comparison for NFL and NBA. The existing site stays on The Odds API.
+- [ ] After merge and only with a free SGO_API_KEY, run **Check secondary game coverage** in pregame mode for each league. Check results against source examples and confirm public display rights before considering publication. No live secondary coverage verified.
+- [x] 36/36 focused Playwright cases passed with retries disabled across Chromium and iPhone 13 WebKit emulation (odds-service, slate, tracker, tap-lines, handoff). Secondary responses were fixtures. No physical device test.

@@ -318,17 +318,24 @@ export async function fetchDay({
     [games[0], games[index]] = [games[index], games[0]];
   }
   const cards = [];
+  const spread = automatic && !pregame && !retry;
   for (const [i, game] of games.entries()) {
-    if (!Number.isInteger(remaining) || remaining - floor < 2) break;
-    // Prefer a main + alternate pair for every game before adding more markets.
+    if (!Number.isInteger(remaining) || remaining - floor < (spread ? 1 : 2))
+      break;
+    // Regular scheduled runs cover one main market per game before alternates.
     const available = remaining - floor;
-    const count = Math.max(
-      2,
-      Math.min(
-        keys.length,
-        2 * Math.floor((available - 2 * (games.length - i - 1)) / 2),
-      ),
-    );
+    const count =
+      spread && available < 2 * (games.length - i)
+        ? available > games.length - i
+          ? 2
+          : 1
+        : Math.max(
+            2,
+            Math.min(
+              keys.length,
+              2 * Math.floor((available - 2 * (games.length - i - 1)) / 2),
+            ),
+          );
     const result = await get("/" + game.id + "/odds", {
       bookmakers,
       markets: keys.slice(0, count).join(","),
