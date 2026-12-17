@@ -109,7 +109,7 @@ for (const league of ["NFL", "NBA"])
 test("pregame updates spend only surplus on imminent games across UTC midnight", async () => {
   const { fetchDay, reserve } = await import("../scripts/prop-pilot.mjs");
   const now = Date.parse("2026-12-31T00:11:00Z");
-  const events = [10, 40, 40, 90].map((mins, i) => ({
+  const events = [4, 40, 40, 90].map((mins, i) => ({
     id: String(i).repeat(32),
     sport_key: "basketball_nba",
     commence_time: new Date(now + mins * 60000).toISOString(),
@@ -146,4 +146,14 @@ test("pregame updates spend only surplus on imminent games across UTC midnight",
       ).toBe(true);
     }
   }
+});
+
+ test("pregame refresh can publish ten minutes before start but not inside five", async () => {
+  const { fetchDay, reserve } = await import("../scripts/prop-pilot.mjs");
+  const now = Date.parse("2026-12-31T00:11:00Z");
+  const events = [4, 10].map((mins, i) => ({id: String(i).repeat(32), sport_key: "basketball_nba", commence_time: new Date(now + mins * 60000).toISOString(), away_team: "City Away" + i, home_team: "City Home" + i}));
+  const fixtures = events.map((_, i) => ["2026-12-30", "Away" + i, "Home" + i]);
+  const calls = [];
+  await fetchDay({events, fixtures, now, automatic: true, pregame: true, remaining: reserve(now, "surplus") + 100, league: "NBA", roster: {players: []}, keys: ["points", "alt"], get: async (path) => {calls.push(path); return {body: events[1], remaining: 500};}});
+  expect(calls).toEqual(["/" + events[1].id + "/odds"]);
 });
