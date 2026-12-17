@@ -211,3 +211,10 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Add an optional, counts-only pregame comparison for NFL and NBA. The existing site stays on The Odds API.
 - [ ] After merge and only with a free SGO_API_KEY, run **Check secondary game coverage** in pregame mode for each league. Check results against source examples and confirm public display rights before considering publication. No live secondary coverage verified.
 - [x] 36/36 focused Playwright cases passed with retries disabled across Chromium and iPhone 13 WebKit emulation (odds-service, slate, tracker, tap-lines, handoff). Secondary responses were fixtures. No physical device test.
+
+## Research and slip accuracy
+- [x] Check the published revision while NFL Compare Lines is open and retry failed card reads. The 20-second check only detects new Pages publications. It does not request new sportsbook prices.
+- [x] Show the latest eligible game date for the chart stat. Show old and new odds for a price-only change and require explicit acceptance. Keep selection changes in Edit pick.
+- [x] Run `python3 scripts/audit-history.py` before historical publication and in CI. The checked snapshot contained 14,405 NFL player games and 35,083 NBA player games. All 208 completed NFL games matched team passing and receiving aggregates, and player scoring matched both team totals for 382 completed NBA games. These are internal consistency checks, not independent source verification.
+- [x] Four publication gate tests passed, including corrupted totals, duplicate dates and a missing team.
+- [ ] Secondary coverage remains off. Signup required a payment card. No trial or account linking. Review live player stat rights, market coverage, costs and update delay before changing sources.

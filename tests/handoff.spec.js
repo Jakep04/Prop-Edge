@@ -167,6 +167,11 @@ for (const same of [false, true])
       await page.locator("#makeParlay").click();
       await expect(page.locator("#legs")).toContainText("Price changed");
       await expect(page.locator("#fdActions")).toBeHidden();
+      const accept = page.locator("#legs .acceptPrice");
+      await expect(accept).toContainText("→ +140");
+      await accept.click();
+      await expect(page.locator("#legs")).not.toContainText("Price changed");
+      expect(await page.evaluate(() => legs[0].price)).toBe(140);
     },
   );
 

@@ -228,3 +228,29 @@ test("builder preserves alternate, filters and exact slip when visiting a chart"
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
+test("open Research refreshes changed cards and retries a failed fetch without another revision", async ({
+  page,
+}) => {
+  let revision = "one";
+  await mockCard(page);
+  await page.route("**/data/lines-version.json", (r) =>
+    r.fulfill({ body: revision }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Explore players" }).click();
+  const lab = page.locator("#lineLab");
+  await lab.locator("summary").first().click();
+  await expect(lab.locator(".bookRows summary")).toHaveCount(1);
+  await page.waitForFunction(() => !checkingRevision);
+  revision = "two";
+  await page.route(
+    "**/data/nfl-lines.html",
+    (r) => r.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  await page.evaluate(() => checkLineRevision());
+  await expect(lab.locator(".bookRows summary")).toHaveCount(0);
+  await page.evaluate(() => checkLineRevision());
+  await expect(lab.locator(".bookRows summary")).toHaveCount(1);
+  expect(await page.evaluate(() => lineRevision)).toBe("two");
+});

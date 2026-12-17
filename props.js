@@ -461,6 +461,11 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
       ),
     );
     metrics.append(caption);
+    const last = eligible[0].date;
+    if (last)
+      metrics.append(
+        node("small", "Last recorded game · " + last, "muted lastRecorded"),
+      );
     if (!ref)
       metrics.append(
         node("small", "No sportsbook line · hit rates unavailable"),
@@ -609,7 +614,9 @@ function tapLines(offers, choose, initial = offers[0]) {
                   x.book === q.book &&
                   x.side === q.side &&
                   x.line === q.line &&
-                  x.price === q.price,
+                  x.price === q.price &&
+                  selectionKey(x) === selectionKey(q) &&
+                  !!x.alternate === !!q.alternate,
               );
               if (!live || !(Date.parse(q.expiresAt) > Date.now())) {
                 stamp.textContent = "Offer changed · refresh";

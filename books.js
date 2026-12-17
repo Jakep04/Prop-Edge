@@ -81,8 +81,15 @@ function movementLabel(q) {
 async function loadBooks(force = false) {
   if (force || !pendingBooks || Date.now() >= nextFetch) {
     nextFetch = Date.now() + 60000;
+    const baseline = readRevision().catch(() => null);
+    let failed = false;
     const request = Promise.all(
-      ["NFL", "NBA"].map((league) => readBooks(league).catch(() => null)),
+      ["NFL", "NBA"].map((league) =>
+        readBooks(league).catch(() => {
+          failed = true;
+          return null;
+        }),
+      ),
     )
       .then((results) => {
         const [first, ...additional] = results.flatMap((result) =>
@@ -97,8 +104,11 @@ async function loadBooks(force = false) {
         return { ...first, additional };
       })
       .catch(() => null)
-      .then((event) => {
+      .then(async (event) => {
+        const revision = await baseline;
         if (pendingBooks !== request) return pendingBooks;
+        if (!failed && revision) lineRevision = revision;
+        if (failed) lineRevision = null;
         trackPrices(bookEvents(event));
         bookEvent = event;
         refreshBooks();
@@ -116,7 +126,7 @@ async function readBooks(league = "NFL") {
       signal: AbortSignal.timeout(15000),
     },
   );
-  if (!response.ok) return null;
+  if (!response.ok) throw Error("Line snapshot unavailable");
   const cards = new DOMParser()
     .parseFromString(await response.text(), "text/html")
     .querySelectorAll("section[data-id]");
@@ -307,7 +317,10 @@ function setupLab(panel) {
   panel.append(intro, filters, quick, rows);
   filters.oninput = () => drawBooks(panel, liveBooks());
   panel.ontoggle = () => {
-    if (panel.open) loadBooks();
+    if (panel.open) {
+      loadBooks();
+      if (panel.id === "lineLab") checkLineRevision();
+    }
   };
   drawBooks(panel, liveBooks());
 }
@@ -777,6 +790,38 @@ function reviewActions(info, p, index) {
     chart.pick = p;
     info.append(chart);
   }
+  // A price-only change can be accepted without rebuilding a researched pick.
+  // Different selections and thresholds still require the full editor.
+  const updates = liveBooks().filter(
+    (q) =>
+      p.bookId &&
+      p.bookId === q.bookId &&
+      q.price !== p.price &&
+      samePick({ ...p, price: q.price }, q),
+  );
+  if (updates.length === 1 && legStatus(p) === "Price changed · review") {
+    const q = updates[0],
+      offeredPrice = q.price;
+    const accept = action(
+      "Accept " + priceText(p.price) + " → " + priceText(q.price),
+      () => {
+        if (
+          legs[index] !== p ||
+          q.price !== offeredPrice ||
+          !liveBooks().includes(q) ||
+          legStatus(p) !== "Price changed · review" ||
+          !samePick({ ...p, price: q.price }, q)
+        ) {
+          renderLegs();
+          return;
+        }
+        legs[index] = { ...p, ...bookedLeg(q), name: p.name, mean: p.mean };
+        renderLegs();
+      },
+      "jump acceptPrice",
+    );
+    info.append(accept);
+  }
   const alternatives = liveBooks().filter(
     (q) => legMatch(p, q) && (!samePick(p, q) || legStatus(p)),
   );
@@ -1132,29 +1177,32 @@ function matchupPlayers(game) {
   return panel;
 }
 
-// Only poll a tiny static revision file while the builder or profile is visible.
-let lineRevision;
+// Poll the published revision while Research, Props or the builder shows lines.
+let lineRevision,
+  checkingRevision = false;
+async function readRevision() {
+  const response = await fetch("./data/lines-version.json", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(3000),
+  });
+  return response.ok ? (await response.text()).trim() : null;
+}
 async function checkLineRevision() {
   if (
     document.hidden ||
-    !document.querySelector("#parlay.active,#profile.active")
+    checkingRevision ||
+    !document.querySelector(
+      "#parlay.active,#profile.active,#research.active #lineLab[open]:not([hidden])",
+    )
   )
     return;
   try {
-    const response = await fetch("./data/lines-version.json", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return;
-    const revision = await response.text();
-    if (!lineRevision) {
-      lineRevision = revision;
-      return;
-    }
+    checkingRevision = true;
+    const revision = await readRevision();
+    if (!revision) return;
+    if (pendingBooks) await pendingBooks;
     if (lineRevision === revision) return;
     const events = bookEvents(await loadBooks(true));
-
-    lineRevision = revision;
     if (!document.querySelector("#profile.active .marketTitle")) return;
     const d = selectedProfile.nflData;
     const event = events.find(
@@ -1164,12 +1212,14 @@ async function checkLineRevision() {
         (!d.selectedEvent || d.selectedEvent === e.id) &&
         e.offers.some((q) => q.player === d.id && q.team === d.lastTeam),
     );
-    if (event || d.propEvent) {
+    if (JSON.stringify(event) !== JSON.stringify(d.propEvent)) {
       d.propEvent = event;
       renderProfile("Props");
     }
   } catch {
     /* Existing expiry timers remain authoritative offline. */
+  } finally {
+    checkingRevision = false;
   }
 }
 setInterval(checkLineRevision, 20000);
