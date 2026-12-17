@@ -345,8 +345,7 @@ function drawBooks(panel, offers, restoring = false) {
     // Research board includes every verified threshold, even when only some prices are fresh.
     offers = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > Date.now()).flatMap(e => e.offers.filter(q => !unavailableOffer(q,e) && Date.parse(q.updatedAt) <= Date.now()));
   }
-  if (builder && slateDate && !chosenGame)
-    offers = offers.filter((q) => quoteEvent(q).date === slateDate);
+  if (builder && !chosenGame) offers = [];
   const filters = panel.querySelector(".bookFilters");
   if (!filters) return;
   const [input, game, team, book, market] = filters.children;
@@ -365,6 +364,7 @@ function drawBooks(panel, offers, restoring = false) {
     ? "The Odds API · Check prices before use"
     : "No current player lines. Player history is still available.";
   if (!offers.length) {
+    if (builder && !chosenGame) { list.append(node("small", "Choose a matchup above to start.")); return; }
     if (builder && chosenGame) {
       const now = Date.now();
       const prior = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > now).flatMap(e => e.offers.filter(q => Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && !unavailableOffer(q, e)));
@@ -1013,7 +1013,7 @@ function drawSchedule() {
       league: sport,
       score: Number.isFinite(a) && Number.isFinite(h) ? a + "–" + h : null,
     }));
-  const activeOffers = liveBooks().filter((q) => (q.league || "NFL") === sport);
+  const activeOffers = bookEvents().filter(e => (e.league || "NFL") === sport && Date.parse(e.startsAt) > Date.now()).flatMap(e => e.offers.filter(q => !unavailableOffer(q,e) && Date.parse(q.updatedAt) <= Date.now()));
   const live = new Set(activeOffers.map(quoteEvent));
   for (const e of live) {
     if (!games.some((g) => matchGame(e, g)))
@@ -1120,13 +1120,13 @@ function drawSchedule() {
     status.append(
       node(
         "small",
-        "Latest quote " +
+        "Last verified lines " +
           new Date(newest).toLocaleTimeString("en-US", {
             hour: "numeric",
             minute: "2-digit",
             timeZoneName: "short",
           }) +
-          " · Prices expire within 15 min",
+          " · Check current prices before use",
       ),
     );
   } else {
@@ -1192,7 +1192,7 @@ function drawSchedule() {
     const title = node("h2", (teamNames[away] || away) + " @ " + (teamNames[home] || home));
     const back = action("‹ Back to games", () => selectMatch(null, slateDate), "jump");
     const roster = matchupPlayers(chosenGame);
-    roster.open = true;
+    roster.open = false;
     root.replaceChildren(back, title, status, links, roster);
   }
 }
@@ -1210,7 +1210,7 @@ document.querySelectorAll(".tab").forEach((b) =>
 let rosterPanel;
 function matchupPlayers(game) {
   if (rosterPanel && matchGame(rosterPanel.game, game)) return rosterPanel;
-  const panel = disclosure("All players & stats");
+  const panel = disclosure("Browse full roster · player profiles");
   panel.game = game;
   panel.className = "matchPlayers";
   rosterPanel = panel;
