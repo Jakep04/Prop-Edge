@@ -368,7 +368,7 @@ function drawBooks(panel, offers, restoring = false) {
       const prior = bookEvents().filter(e => matchGame(e, chosenGame) && Date.parse(e.startsAt) > now).flatMap(e => e.offers.filter(q => Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && now - Date.parse(q.updatedAt) <= 86400000 && !unavailableOffer(q, e)));
       if (prior.length) {
         list.append(node("h3", "Last verified lines · expired", "muted"));
-        list.append(node("small", "Research only. These prices may have changed and cannot be added to a parlay."));
+        list.append(node("small", "Research only. Select a previously verified threshold without sportsbook odds. Lines may have changed."));
         const groups = new Map();
         for (const q of prior) {
           const key = q.team + ":" + q.player;
@@ -378,8 +378,15 @@ function drawBooks(panel, offers, restoring = false) {
             groups.set(key, section);
             list.append(section);
           }
-          groups.get(key).append(node("p", marketLabel(q.market) + " · " + q.side + " " + q.line + " · " + priceText(q.price) + " · " + q.book + " · " + new Date(q.updatedAt).toLocaleString(), "muted"));
+          const b = action("", () => toggleResearchPick(q), "tapOffer");
+          b.quote = q;
+          b.researchOnly = true;
+          b.append(node("strong"), node("small", marketLabel(q.market) + " · Last verified " + new Date(q.updatedAt).toLocaleString()));
+          groups.get(key).append(b);
         }
+        updateBookButtons();
+        return;
+
       }
     }
     return;
@@ -721,6 +728,21 @@ function bookedLeg(q) {
     expiresAt: q.expiresAt,
   };
 }
+function toggleResearchPick(q) {
+  const now = Date.now(), e = quoteEvent(q);
+  if (!e || !e.offers.includes(q) || !chosenGame || !matchGame(e, chosenGame) || !(Date.parse(e.startsAt) > now && Date.parse(q.updatedAt) <= now && Date.parse(q.expiresAt) <= now && now - Date.parse(q.updatedAt) <= 86400000) || unavailableOffer(q, e)) {
+    refreshBooks();
+    return;
+  }
+  const i = legs.findIndex(p => legMatch(p, q));
+  if (i >= 0 && legs[i].line === q.line && legs[i].side === q.side && !legs[i].book) legs.splice(i, 1);
+  else {
+    const pick = { ...bookedLeg(q), book: null, bookId: null, selectionKey: null, price: null };
+    if (i >= 0) legs[i] = pick;
+    else legs.push(pick);
+  }
+  renderLegs();
+}
 function toggleBookPick(q) {
   if (!liveBooks().includes(q)) {
     refreshBooks();
@@ -753,7 +775,7 @@ function updateBookButtons() {
   for (const b of document.querySelectorAll(".bookToggle,.tapOffer")) {
     const q = b.quote,
       prior = legs.find((p) => legMatch(p, q)),
-      selected = prior && samePick(prior, q);
+      selected = prior && (b.researchOnly ? !prior.book && prior.line === q.line && prior.side === q.side : samePick(prior, q));
     const verb = selected ? "Remove" : prior ? "Replace" : "Add";
     if (b.classList.contains("tapOffer")) {
       b.querySelector("strong").textContent =
