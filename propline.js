@@ -6,7 +6,8 @@ const propLine = (() => {
     /^https:\/\/propedge-api-sky-f722\.[a-z0-9-]+\.workers\.dev$/.test(
       propLineHost,
     );
-  const states = new Map();
+  const states = new Map(),
+    checkedAt = new Map();
   const pending = new Map(),
     asked = new Set(),
     boards = new Map();
@@ -32,7 +33,11 @@ const propLine = (() => {
             )
               return {
                 games: [],
-                status: data.status === "stale" ? "stale" : "unavailable",
+                status:
+                  data.status === "stale" || age >= 600000
+                    ? "stale"
+                    : "unavailable",
+                at: Number.isFinite(data.at) && age >= 0 ? data.at : undefined,
               };
             return data;
           })
@@ -70,7 +75,8 @@ const propLine = (() => {
       const id = leg.playerId?.replace?.(/^([A-Z]{3})-/, "$1/");
       if (/^(NBA\/\d{1,10}|NFL\/\d{2}-\d{7})$/.test(id)) wanted.add(id);
     }
-    const reports = new Map();
+    const reports = new Map(),
+      stamps = new Map();
     const next = new Map(),
       events = primary.map((e) => ({ ...e, offers: [...e.offers] }));
     await Promise.all(
@@ -82,6 +88,7 @@ const propLine = (() => {
           [league, ...paths].map(get),
         );
         reports.set(league, catalog.status);
+        stamps.set(league, catalog.at);
         paths.forEach((path, i) => reports.set(path, results[i].status));
         if (!catalog.games.length) return;
         const nba = league === "NBA";
@@ -269,6 +276,7 @@ const propLine = (() => {
     );
     if (serial === generation) {
       states.clear();
+      for (const [key, stamp] of stamps) checkedAt.set(key, stamp);
       for (const [k, v] of reports) states.set(k, v);
       boards.clear();
       for (const [k, v] of next) boards.set(k, v);
@@ -308,7 +316,23 @@ const propLine = (() => {
         : states.get(league);
     return state && state !== "current" ? "PropLine · " + state : "";
   }
-  return { enabled, sync, want, board, players, chooser, status };
+  function coverage(league) {
+    const at = checkedAt.get(league);
+    const age = Date.now() - at;
+    const state = !enabled
+      ? "disabled"
+      : age >= 600000
+        ? "stale"
+        : states.get(league) || "unavailable";
+    const games = board(league);
+    return {
+      state,
+      at,
+      fixtures: games.length,
+      listings: games.reduce((n, g) => n + players(g).length, 0),
+    };
+  }
+  return { enabled, sync, want, board, players, chooser, status, coverage };
 })();
 
 // The lab uses a sportsbook threshold only as a reference for the user's sample.

@@ -3076,3 +3076,31 @@ body:has(#home.active) .lineLink {margin-left:auto}
  #home .pulseStats small {display:block;margin:2px 0 0}
  #home .pulseCard {grid-template-columns:minmax(0,1fr) 36%}
 }
+.undoPick {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:#ebedf3}
+.undoPick .jump {min-height:44px}
+#savedList summary {overflow-wrap:anywhere}
+#savedList input {margin:10px 0;font-size:16px}
+#legs [data-needs-review] {border-inline-start:2px solid #f8c65b;padding-inline-start:10px}
+.edgeBreakdown {margin:14px 0;padding:0 12px 10px;background:#13151a;border:1px solid #383a40;border-radius:16px;font-size:14px}
+.edgeBreakdown summary {color:#ffda87;font-weight:800;min-height:44px;cursor:pointer;padding-top:12px}
+.edgeTiles {display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.edgeTiles div {display:grid;background:#0b0c10;border-radius:12px;padding:10px;gap:4px;font-variant-numeric:tabular-nums}
+.edgeTiles small {color:#c2c5cc}
+.edgeTiles strong {font-size:19px;color:#ffdb8e}
+#drawer label[for=startSport] {font-size:14px;color:#cfd1d8;margin:14px 0 6px}
+#startSport {min-height:46px;font-size:16px}
+#installApp[hidden] {display:none}
+#profileBody .lastRecorded {display:block;margin:4px 0}
+#homeMatches > small {display:block;padding:8px}
+.workload,.guide3,.coverage3 {margin:12px 0;border:1px solid #39393d;background:#111216;border-radius:16px;padding:0 14px 8px;min-width:0;overflow-wrap:anywhere}
+:is(.workload,.guide3,.coverage3) summary {color:#ffda89;padding:13px 0;min-height:44px;cursor:pointer;font-size:15px;font-weight:800}
+:is(.workload,.guide3,.coverage3) small {display:block;color:#c3c6ce;font-size:13px;line-height:1.5;margin:6px 0}
+.workload .jump {min-height:44px}
+.workload .statTable {width:100%;table-layout:fixed;font-size:13px}
+.workload :is(td,th) {white-space:normal;overflow-wrap:anywhere}
+.mode3 {display:flex;align-items:center;justify-content:space-between;gap:10px;color:#e4e5e7;font-size:14px;font-weight:700;margin:14px 0}
+.mode3 .search {width:auto;max-width:58%;min-height:44px;color:#ffda89;font-size:16px}
+#sourceGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:8px}
+#sourceGrid > div {display:grid;align-content:start;gap:5px;border:1px solid #35363b;background:#0c0d10;border-radius:12px;padding:12px;font-size:14px;color:#d1d4dc}
+#sourceGrid strong {color:#ffda89;font-size:13px}
+.coverage3 .jump {min-height:44px}

@@ -296,13 +296,28 @@ function nbaGameLogs(index,logs) {
     },
   );
 }
+// Share only concurrent directory reads. Each consumer mutates its own copy.
+const indexReads = new Map(), historyDates = new Map();
 async function localJSON(path) {
+  if (!["nba/index","nfl/roster","nfl/profiles/index"].includes(path) || !globalThis.structuredClone)
+    return fetchLocal(path);
+  if(!indexReads.has(path))
+    indexReads.set(path, fetchLocal(path).finally(()=>indexReads.delete(path)));
+  return structuredClone(await indexReads.get(path));
+}
+async function fetchLocal(path) {
   const r = await fetch("./data/" + path + ".json", {
     cache: "no-cache",
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw Error();
-  return r.json();
+  const data=await r.json();
+  if(path==="nba/index" || path==="nfl/profiles/index"){
+    const stamp=path==="nba/index"?data.asof:data.retrieved_at;
+    if(typeof stamp==="string" && Number.isFinite(Date.parse(stamp)))
+      historyDates.set(path,stamp);
+  }
+  return data;
 }
 
 async function openDirectory(league) {
@@ -1140,7 +1155,7 @@ function setPage(page) {
     updateReports();
     checkReports();
   }
-  if (page === "games") updateGameTracker();
+  if (page === "games") { updateGameTracker(); showCoverage(); }
   if (page === "projections") { openLabResearch(); drawLabQuotes(); loadBooks(); }
   if (page === "parlay" || page === "profile") checkLineRevision();
   if (page === "parlay") {
@@ -1181,91 +1196,178 @@ setPage("home");
 
 // Compare only completed games before the slate, including when browsing history.
 function teamForm(games, date, team, limit) {
-  const sample = games.filter(([day,a,h,x,y]) =>
-    day < date && [a,h].includes(team) && Number.isFinite(x) && Number.isFinite(y)
-  ).sort(([a],[b])=>b.localeCompare(a)).slice(0,limit);
+  const sample = games
+    .filter(
+      ([day, a, h, x, y]) =>
+        day < date &&
+        [a, h].includes(team) &&
+        Number.isFinite(x) &&
+        Number.isFinite(y),
+    )
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, limit);
   const n = sample.length;
-  const average = home => n ? sample.reduce((sum,[,a,,x,y])=>
-    sum + ((a === team) === home ? y : x),0) / n : null;
-  const scored=average(false), allowed=average(true);
-  return {team,n,scored,allowed,margin:n?scored-allowed:null};
+  const average = (home) =>
+    n
+      ? sample.reduce(
+          (sum, [, a, , x, y]) => sum + ((a === team) === home ? y : x),
+          0,
+        ) / n
+      : null;
+  const scored = average(false),
+    allowed = average(true);
+  return { team, n, scored, allowed, margin: n ? scored - allowed : null };
 }
 
-function matchupSheet(games,date,teams,league,pair=false) {
-  const panel=disclosure(pair?"Matchup research":"Team cheatsheet");
+function matchupSheet(games, date, teams, league, pair = false) {
+  const panel = disclosure(pair ? "Matchup research" : "Team cheatsheet");
   panel.classList.add("formSheet");
-  if (league==="NFL") return defenseSheet(panel,teams,league);
-  const limit=node("select",null,"search");
-  limit.setAttribute("aria-label","Games per team");
-  for (const n of [5,10,15]) limit.add(new Option("Last "+n+" finals",String(n)));
-  const sort=node("select",null,"search");
-  sort.setAttribute("aria-label","Sort teams");
-  for(const [key,label] of Object.entries({margin:"Margin ↓",scored:"Scored ↓",allowed:"Allowed ↑",team:"Team A–Z"}))
-    sort.add(new Option(label,key));
-  const tools=node("div",null,"sheetTools");
-  tools.append(limit,sort);
-  const table=node("div");
-  function draw(){
-    const key=sort.value;
-    const rows=teams.map(team=>teamForm(games,date,team,Number(limit.value)));
-    rows.sort((a,b)=>{
-      if(key==="team")return a.team.localeCompare(b.team);
-      if(!a.n||!b.n)return Number(!a.n)-Number(!b.n);
-      return key==="allowed"?a[key]-b[key]:b[key]-a[key];
+  if (league === "NFL") return defenseSheet(panel, teams, league);
+  const limit = node("select", null, "search");
+  limit.setAttribute("aria-label", "Games per team");
+  for (const n of [5, 10, 15])
+    limit.add(new Option("Last " + n + " finals", String(n)));
+  const sort = node("select", null, "search");
+  sort.setAttribute("aria-label", "Sort teams");
+  for (const [key, label] of Object.entries({
+    margin: "Margin ↓",
+    scored: "Scored ↓",
+    allowed: "Allowed ↑",
+    team: "Team A–Z",
+  }))
+    sort.add(new Option(label, key));
+  const tools = node("div", null, "sheetTools");
+  tools.append(limit, sort);
+  const table = node("div");
+  function draw() {
+    const key = sort.value;
+    const rows = teams.map((team) =>
+      teamForm(games, date, team, Number(limit.value)),
+    );
+    rows.sort((a, b) => {
+      if (key === "team") return a.team.localeCompare(b.team);
+      if (!a.n || !b.n) return Number(!a.n) - Number(!b.n);
+      return key === "allowed" ? a[key] - b[key] : b[key] - a[key];
     });
-    const value=x=>x===null?"—":x.toFixed(1);
-    const grid=statTable("Team results before "+date,["Team","GP","For","Opp","Diff"],
-      rows.map(r=>[r.team,r.n,value(r.scored),value(r.allowed),value(r.margin)]));
-    rows.forEach(({team},i)=>{
-      const button=action(team,()=>openRef({league,kind:"team",id:team}),"jump");
-      button.setAttribute("aria-label",team+" roster");
+    const value = (x) => (x === null ? "—" : x.toFixed(1));
+    const grid = statTable(
+      "Team results before " + date,
+      ["Team", "GP", "For", "Opp", "Diff"],
+      rows.map((r) => [
+        r.team,
+        r.n,
+        value(r.scored),
+        value(r.allowed),
+        value(r.margin),
+      ]),
+    );
+    rows.forEach(({ team }, i) => {
+      const button = action(
+        team,
+        () => openRef({ league, kind: "team", id: team }),
+        "jump",
+      );
+      button.setAttribute("aria-label", team + " roster");
       grid.tBodies[0].rows[i].cells[0].replaceChildren(button);
     });
     table.replaceChildren(grid);
   }
-  limit.onchange=sort.onchange=draw;
-  panel.ontoggle=()=>{if(panel.open&&!table.children.length)draw()};
-  panel.append(tools,node("small","Before "+date+" · games played, points scored, allowed and margin per game. Regular season only.","muted"),table);
+  limit.onchange = sort.onchange = draw;
+  panel.ontoggle = () => {
+    if (panel.open && !table.children.length) draw();
+  };
+  panel.append(
+    tools,
+    node(
+      "small",
+      "Before " +
+        date +
+        " · games played, points scored, allowed and margin per game. Regular season only.",
+      "muted",
+    ),
+    table,
+  );
   return panel;
 }
 
 // The nflverse team archive contains no date on the defensive rows.
 // Never infer chronology or fold undated data into a historical prediction.
-function defenseSheet(panel,teams,league){
-  let loading=false;
-  panel.ontoggle=async()=>{
-    if(!panel.open||loading)return;
-    loading=true;
-    const message=node("small","Loading team defense…","muted");
+function defenseSheet(panel, teams, league) {
+  let loading = false;
+  panel.ontoggle = async () => {
+    if (!panel.open || loading) return;
+    loading = true;
+    const message = node("small", "Loading team defense…", "muted");
     panel.append(message);
-    try{
+    try {
       supplement ??= localJSON("nfl/context");
-      const {defense,retrieved_at}=await supplement;
-      const stats=teams.map(team=>{
-        const games=defense[team]||[];
-        if(!games.every(([a,b])=>Number.isFinite(a)&&Number.isFinite(b)))throw Error();
-        const n=games.length;
-        const average=i=>n?games.reduce((sum,row)=>sum+row[i],0)/n:null;
-        const pass=average(0),rush=average(1);
-        return {team,n,pass,rush,allowed:n?pass+rush:null};
+      const { defense, retrieved_at } = await supplement;
+      const stats = teams.map((team) => {
+        const games = defense[team] || [];
+        if (!games.every(([a, b]) => Number.isFinite(a) && Number.isFinite(b)))
+          throw Error();
+        const n = games.length;
+        const average = (i) =>
+          n ? games.reduce((sum, row) => sum + row[i], 0) / n : null;
+        const pass = average(0),
+          rush = average(1);
+        return { team, n, pass, rush, allowed: n ? pass + rush : null };
       });
-      message.textContent="Current season · "+retrieved_at.slice(0,10)+" · nflverse. Gross yards allowed per game, including games after earlier slate dates.";
-      const sort=node("select",null,"search");
-      sort.setAttribute("aria-label","Sort teams");
-      for(const key of ["allowed","pass","rush","team"])sort.add(new Option(({allowed:"Total yards ↑",pass:"Passing yards ↑",rush:"Rushing yards ↑",team:"Team A–Z"})[key],key));
-      const target=node("div");
-      sort.onchange=()=>{
-        const k=sort.value;
-        stats.sort((a,b)=>k==="team"?a.team.localeCompare(b.team):(!a.n||!b.n?Number(!a.n)-Number(!b.n):a[k]-b[k]));
-        const table=statTable("Season defense",["Team","GP","Pass","Total","Rush"],stats.map(r=>[r.team,r.n,...[r.pass,r.allowed,r.rush].map(x=>x===null?"—":x.toFixed(1))]));
-        stats.forEach(({team},i)=>table.tBodies[0].rows[i].cells[0].replaceChildren(action(team,()=>openRef({league,kind:"team",id:team}),"jump")));
+      message.textContent =
+        "Current season · " +
+        retrieved_at.slice(0, 10) +
+        " · nflverse. Gross yards allowed per game, including games after earlier slate dates.";
+      const sort = node("select", null, "search");
+      sort.setAttribute("aria-label", "Sort teams");
+      for (const key of ["allowed", "pass", "rush", "team"])
+        sort.add(
+          new Option(
+            {
+              allowed: "Total yards ↑",
+              pass: "Passing yards ↑",
+              rush: "Rushing yards ↑",
+              team: "Team A–Z",
+            }[key],
+            key,
+          ),
+        );
+      const target = node("div");
+      sort.onchange = () => {
+        const k = sort.value;
+        stats.sort((a, b) =>
+          k === "team"
+            ? a.team.localeCompare(b.team)
+            : !a.n || !b.n
+              ? Number(!a.n) - Number(!b.n)
+              : a[k] - b[k],
+        );
+        const table = statTable(
+          "Season defense",
+          ["Team", "GP", "Pass", "Total", "Rush"],
+          stats.map((r) => [
+            r.team,
+            r.n,
+            ...[r.pass, r.allowed, r.rush].map((x) =>
+              x === null ? "—" : x.toFixed(1),
+            ),
+          ]),
+        );
+        stats.forEach(({ team }, i) =>
+          table.tBodies[0].rows[i].cells[0].replaceChildren(
+            action(
+              team,
+              () => openRef({ league, kind: "team", id: team }),
+              "jump",
+            ),
+          ),
+        );
         target.replaceChildren(table);
       };
-      panel.append(sort,target);
+      panel.append(sort, target);
       sort.onchange();
-    }catch{
-      supplement=undefined;
-      message.textContent="Defense unavailable.";
+    } catch {
+      supplement = undefined;
+      message.textContent = "Defense unavailable.";
     }
   };
   return panel;

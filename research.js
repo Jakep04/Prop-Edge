@@ -355,27 +355,40 @@ function researchActions(d, key, out, add, line) {
 if (typeof module !== "undefined") module.exports = { backtest, summarize };
 
 function sideLabel(q) {
-  if(q.format==="binary" || q.format==="milestone") return q.side==="Under"?"No":"Yes";
+  if (q.format === "binary" || q.format === "milestone")
+    return q.side === "Under" ? "No" : "Yes";
   return q.side || "Over";
 }
 function thresholdLabel(q) {
-  return q.format==="binary" ? "Yes / No" : q.format==="milestone" ? (q.line+0.5)+"+" : String(q.line);
+  return q.format === "binary"
+    ? "Yes / No"
+    : q.format === "milestone"
+      ? q.line + 0.5 + "+"
+      : String(q.line);
 }
 function pickLabel(q) {
-  if(q.format==="binary") return sideLabel(q);
-  if(q.format==="milestone") return (q.side==="Under"?"No · ":"")+thresholdLabel(q);
-  return sideLabel(q)+" "+q.line;
+  if (q.format === "binary") return sideLabel(q);
+  if (q.format === "milestone")
+    return (q.side === "Under" ? "No · " : "") + thresholdLabel(q);
+  return sideLabel(q) + " " + q.line;
 }
 function marketLabel(key) {
   const period = key.match(/_(q[1-4]|h[12])$/);
-  if (period) return period[1].toUpperCase()+" · "+marketLabel(key.slice(0,-3));
+  if (period)
+    return period[1].toUpperCase() + " · " + marketLabel(key.slice(0, -3));
   const names = {
-    double_double:"Double-double",triple_double:"Triple-double",
-    first_basket:"First basket",first_field_goal:"First field goal",
-    most_pra:"Most points + rebounds + assists",
-    anytime_td:"Anytime TD", "1st_td":"First TD",last_td:"Last TD",
-    "2plus_td":"2+ TDs","3plus_td":"3+ TDs","4plus_td":"4+ TDs",
-    passing_rushing_receiving_tds:"Passing + rushing + receiving TDs",
+    double_double: "Double-double",
+    triple_double: "Triple-double",
+    first_basket: "First basket",
+    first_field_goal: "First field goal",
+    most_pra: "Most points + rebounds + assists",
+    anytime_td: "Anytime TD",
+    "1st_td": "First TD",
+    last_td: "Last TD",
+    "2plus_td": "2+ TDs",
+    "3plus_td": "3+ TDs",
+    "4plus_td": "4+ TDs",
+    passing_rushing_receiving_tds: "Passing + rushing + receiving TDs",
     passing_tds: "Pass TDs",
     rushing_tds: "Rush TDs",
     receiving_tds: "Receiving TDs",
@@ -427,27 +440,287 @@ function fillMarkets(select, keys) {
 // Apply the split before the lookback. Unknown venues only belong to All.
 function venueFilter(games, change) {
   const group = node("div", null, "splitFilter");
-  group.setAttribute("role","group");
-  group.setAttribute("aria-label","Game location");
-  for (const side of ["All","Home","Away"]) {
-    const sample = games.filter(g=>side==="All" || g.venue_side===side.toLowerCase());
-    const button = action(side,()=>{
-      for(const child of group.children)child.setAttribute("aria-pressed",String(child===button));
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Game location");
+  for (const side of ["All", "Home", "Away"]) {
+    const sample = games.filter(
+      (g) => side === "All" || g.venue_side === side.toLowerCase(),
+    );
+    const button = action(side, () => {
+      for (const child of group.children)
+        child.setAttribute("aria-pressed", String(child === button));
       change(sample);
     });
-    button.disabled=!sample.length;
-    button.setAttribute("aria-pressed",String(side==="All"));
+    button.disabled = !sample.length;
+    button.setAttribute("aria-pressed", String(side === "All"));
     group.append(button);
   }
   return group;
 }
-function filteredLogs(d,k,out){
-  const rows=node("div");
-  function draw(games){
+function filteredLogs(d, k, out) {
+  const rows = node("div");
+  function draw(games) {
     rows.replaceChildren();
-    rows.append(node("small",games.filter(g=>Number.isFinite(g.stats[k])).length+" of "+games.length+" recorded","muted"));
-    gameRows({...d,games},k,rows);
+    rows.append(
+      node(
+        "small",
+        games.filter((g) => Number.isFinite(g.stats[k])).length +
+          " of " +
+          games.length +
+          " recorded",
+        "muted",
+      ),
+    );
+    gameRows({ ...d, games }, k, rows);
   }
-  out.append(venueFilter(d.games,draw),rows);
+  out.append(venueFilter(d.games, draw), rows);
   draw(d.games);
+}
+
+function edgeBreakdown(games, key, quote, windowName, venue) {
+  const rows = games.filter((g) => Number.isFinite(g.stats[key]));
+  const values = rows.map((g) => g.stats[key]).sort((a, b) => a - b);
+  if (!values.length) return null;
+  const n = values.length;
+  const median =
+    (values[Math.floor((n - 1) / 2)] + values[Math.floor(n / 2)]) / 2;
+  const panel = disclosure("Edge breakdown");
+  panel.classList.add("edgeBreakdown");
+  panel.append(
+    node(
+      "p",
+      windowName + " · " + venue + " · " + n + "/" + games.length + " recorded",
+    ),
+  );
+  const tiles = node("div", null, "edgeTiles");
+  for (const [label, value] of [
+    ["Average", average(values)],
+    ["Median", median],
+    ["Low", values[0]],
+    ["High", values[n - 1]],
+  ]) {
+    const tile = node("div");
+    tile.append(node("small", label), node("strong", compactStat(value)));
+    tiles.append(tile);
+  }
+  panel.append(tiles);
+  if (quote) {
+    const { Over, Under, Push } = grades(rows, key, quote.line);
+    const hits = quote.side === "Under" ? Under : Over;
+    panel.append(
+      node(
+        "p",
+        quoteLabel(quote) +
+          " · " +
+          hits +
+          "/" +
+          n +
+          " hits · " +
+          Push +
+          " pushes",
+      ),
+    );
+    if (!quote.format) {
+      const gap = median - quote.line;
+      panel.append(
+        node(
+          "p",
+          "Median vs line · " + (gap > 0 ? "+" : "") + compactStat(gap),
+        ),
+      );
+    }
+  } else panel.append(node("p", "No current line for comparison."));
+  panel.append(
+    node(
+      "small",
+      "Historical sample only. No predictive probability or injury adjustment. Pushes stay in the sample. Missing values are excluded.",
+      "muted",
+    ),
+  );
+  return panel;
+}
+
+// Preserve the market window and report each metric's own eligible sample.
+function researchSample(games, key) {
+  const values = games.map((g) => g.stats[key]).filter(Number.isFinite);
+  return values.length
+    ? average(values).toFixed(1) + " · " + values.length + "/" + games.length
+    : "—";
+}
+
+function contextFixture(d) {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/New_York",
+  });
+  const game = d.selectedGame || d.propEvent;
+  if (d.priorOnly || !d.lastTeam) return;
+  const fixture = d.context?.fixtures?.find(
+    ([date, a, h]) =>
+      date >= today &&
+      [a, h].includes(d.lastTeam) &&
+      (!game || (date === game.date && a === game.away && h === game.home)),
+  );
+  if (!fixture) return;
+  const [date, away, home] = fixture;
+  return { date, away, home, opponent: away === d.lastTeam ? home : away };
+}
+
+function contextStatus(d, league) {
+  const fixture = contextFixture(d);
+  const designationRow =
+    league === "NFL" && fixture && designation(d.id, d.lastTeam, fixture);
+  return designationRow
+    ? designationRow.status + " · " + fixture.date
+    : league === "NBA"
+      ? "Check NBA report"
+      : "Status unconfirmed";
+}
+
+function workloadContext(d, league, key, games, windowName) {
+  const group = disclosure("Workload & matchup");
+  group.classList.add("workload");
+  const nba = league === "NBA";
+  const metrics = nba
+    ? [
+        ["Shot attempts", "field_goal_attempts"],
+        ["Three attempts", "three_attempts"],
+        ["FT attempts", "free_throw_attempts"],
+      ]
+    : [
+        ["Pass attempts", "attempts"],
+        ["Carries", "carries"],
+        ["Targets", "targets"],
+        ["Red-zone carries", "red_zone_carries"],
+      ];
+  const rows = metrics
+    .filter(([, k]) => games.some((g) => Number.isFinite(g.stats[k])))
+    .map(([name, k]) => [name, researchSample(games, k)]);
+  if (rows.length)
+    group.append(
+      statTable(
+        "Workload",
+        ["Per game · " + windowName, "Avg · recorded"],
+        rows,
+      ),
+    );
+  const fixture = contextFixture(d);
+  const split = [
+    ["Home", "home"],
+    ["Away", "away"],
+  ].map(([name, side]) => [
+    name,
+    researchSample(
+      games.filter((g) => g.venue_side === side),
+      key,
+    ),
+  ]);
+  if (fixture) {
+    const opp = fixture.opponent;
+    split.push([
+      "vs " + opp,
+      researchSample(
+        games.filter((g) => g.opponent === opp),
+        key,
+      ),
+    ]);
+    const defense = d.context.defense?.[opp] || [];
+    const categories = nba ? ["Points"] : ["Gross pass yds", "Rush yds"];
+    if (defense.length) {
+      const data = categories.map((title, i) => [
+        title,
+        researchSample(
+          defense.map((row) => ({ stats: row })),
+          i,
+        ),
+      ]);
+      group.append(
+        statTable(
+          opp + " season defense",
+          [opp + " allowed", "Avg · season"],
+          data,
+        ),
+      );
+    }
+    group.append(
+      node(
+        "small",
+        opp +
+          " · " +
+          fixture.date +
+          " · Team defense covers all opponents. It does not measure this player's matchup.",
+        "muted",
+      ),
+    );
+  }
+  group.append(
+    statTable("Player splits", [marketLabel(key), "Avg · recorded"], split),
+  );
+  const check = action(
+    "Review injury report",
+    () => {
+      const reports = $("profileReports");
+      reports.open = true;
+      reports.querySelector("summary")?.focus();
+      reports.scrollIntoView({ block: "center" });
+    },
+    "jump",
+  );
+  group.append(node("small", contextStatus(d, league), "contextStatus"), check);
+  return group;
+}
+
+// Definitions live beside the selected market rather than in a separate route.
+function readingGuide(key, quote) {
+  const definitions = {
+    passing_epa:
+      "Expected points added sums the changes in expected points on pass plays. It is measured in points, not yards.",
+    rushing_epa:
+      "Expected points added sums the changes in expected points on runs.",
+    passing_cpoe:
+      "Completion percentage over expected compares actual completions with the source model’s expectation.",
+    targets:
+      "Recorded passes intended for the player, including incompletions.",
+    carries: "Recorded rushing attempts. A target is not a carry.",
+    receptions: "Completed passes caught by the player.",
+    field_goal_attempts:
+      "Two-point and three-point field goal attempts. Free throws are excluded.",
+    threes: "Made three-point shots, not attempts.",
+    true_shooting_pct:
+      "Scoring efficiency using points, shot attempts and an estimate of free throw possessions.",
+    points_rebounds_assists:
+      "Points, rebounds and assists added within the same game.",
+    points: "Points scored by the player, including made free throws.",
+    passing_yards:
+      "Gross yards from completed passes, including yards after the catch.",
+    receiving_yards:
+      "Yards gained on completed catches, including yards after the catch.",
+    rushing_yards:
+      "Net yards on rushing attempts. Negative values are possible.",
+  };
+  const guide = disclosure("How to read this");
+  guide.classList.add("guide3");
+  if (definitions[key])
+    guide.append(node("p", marketLabel(key) + " · " + definitions[key]));
+  guide.append(
+    node(
+      "p",
+      "L5, L10 and L15 use the latest 5, 10 or 15 regular-season records after the location filter. Each average uses only recorded values. A dash means unavailable.",
+    ),
+  );
+  if (quote)
+    guide.append(
+      node(
+        "p",
+        quote.format
+          ? "Yes and No use this milestone’s threshold. Check the exact market and settlement rules at the book."
+          : "Over means above the line. Under means below. A tie is a push and remains in the sample. The price is the book’s payout quote.",
+      ),
+    );
+  guide.append(
+    node(
+      "p",
+      "A historical hit is a past result at this threshold. It does not predict the next game. Alternate lines are different thresholds, not a timeline. Opening prices are unavailable here.",
+    ),
+  );
+  return guide;
 }

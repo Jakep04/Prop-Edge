@@ -61,7 +61,12 @@ test("review two picks, edit an alternate and block stale or changed destination
     refreshBooks();
   }, ids);
   const lab = page.locator("#builderLab");
-  await page.evaluate(() => selectMatch({league:"NFL",away:"CHI",home:"BUF",date:bookEvent.date},bookEvent.date));
+  await page.evaluate(() =>
+    selectMatch(
+      { league: "NFL", away: "CHI", home: "BUF", date: bookEvent.date },
+      bookEvent.date,
+    ),
+  );
   await lab.getByLabel("Select stat").selectOption("passing_yards");
   await lab.locator(".tapOffer").first().click();
   await lab.getByLabel("Select stat").selectOption("rushing_yards");
@@ -71,7 +76,7 @@ test("review two picks, edit an alternate and block stale or changed destination
   await expect(page.locator("#parlayGames")).toBeHidden();
   await expect(lab).toBeHidden();
   await expect(slip.locator(".leg")).toHaveCount(2);
-  await page.getByRole("button", {name:/Continue building/}).click();
+  await page.getByRole("button", { name: /Continue building/ }).click();
   await expect(lab).toBeVisible();
   await expect(lab.getByLabel("Select player")).toHaveValue("fixture");
   await expect(lab.getByLabel("Select stat")).toHaveValue("rushing_yards");
@@ -180,23 +185,20 @@ test("one destination cannot represent two lines in the rendered NFL card", asyn
   expect(html).toContain("data-links");
   market.outcomes.push({ ...outcome, point: 230.5 });
   expect(render()).not.toContain("data-links");
+  // Install the entire fixture before startup. A pending homepage roster
+  // request is shared with readBooks, so replacing fetch afterward is racy.
+  await page.route("**/data/nfl-lines.html", (route) =>
+    route.fulfill({ contentType: "text/html", body: html }),
+  );
+  await page.route("**/data/nfl/roster.json", (route) =>
+    route.fulfill({ json: roster }),
+  );
+  await page.route("**/data/nfl/context.json", (route) =>
+    route.fulfill({ json: { fixtures } }),
+  );
   await page.goto("/");
   const result = await page.evaluate(
-    async ({ html, roster, fixtures }) => {
-      const original = window.fetch;
-      window.fetch = async (url) => {
-        if (url.endsWith("/nfl-lines.html")) return new Response(html);
-        if (url.endsWith("/roster.json")) return Response.json(roster);
-        if (url.endsWith("/context.json")) return Response.json({ fixtures });
-        return original(url);
-      };
-      try {
-        return (await readBooks()).offers[0].destination;
-      } finally {
-        window.fetch = original;
-      }
-    },
-    { html, roster, fixtures },
+    async () => (await readBooks()).offers[0].destination,
   );
   expect(result).toEqual({ kind: "selection", url: selection });
 });

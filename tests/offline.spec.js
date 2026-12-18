@@ -7,9 +7,7 @@ test("installed Pages shell survives navigation during an origin outage", async 
   page,
   baseURL,
 }) => {
-  let down = false;
   const server = http.createServer(async (req, res) => {
-    if (down) return req.socket.destroy();
     const path = req.url.slice("/Prop-Edge".length);
     if (!req.url.startsWith("/Prop-Edge/")) return res.writeHead(404).end();
     try {
@@ -35,22 +33,50 @@ test("installed Pages shell survives navigation during an origin outage", async 
     await expect
       .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
       .toBeTruthy();
-    down = true;
+    // Isolate cache inspection from WebKit's failing socket pool. Compare
+    // the same installed entries before and after the disconnected interaction.
+    const installedFiles = () =>
+      page.evaluate(async () => {
+        const names = await caches.keys();
+        const name = "prop-edge-v40";
+        if (!names.includes(name)) throw Error("Installed shell missing");
+        const cache = await caches.open(name);
+        return (await cache.keys()).map((r) => r.url).sort();
+      });
+    const before = await installedFiles();
+    expect(before).toContain(origin);
+    expect(
+      before.some(
+        (url) => url.includes("/data/") || url.includes("workers.dev"),
+      ),
+    ).toBe(false);
+    // Shut the listener down cleanly. Resetting each individual socket while
+    // WebKit still has active requests conflates socket errors with storage failure.
+    await page.waitForLoadState("networkidle");
+    await new Promise((resolve) => {
+      server.close(resolve);
+      server.closeIdleConnections();
+    });
+    expect(server.listening).toBe(false);
     await page.goto(origin + "?source=home", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#homeSearch")).toBeVisible();
     await page.locator("#nbaLoad").click();
     await expect(page.locator("#intelSport")).toHaveText("NBA");
-    expect(
-      await page.evaluate(async () => {
-        const cache = await caches.open("prop-edge-v38");
-        return (await cache.keys()).some(
-          (r) => r.url.includes("/data/") || r.url.includes("workers.dev"),
-        );
-      }),
-    ).toBe(false);
     await expect(page.locator(".tapOffer")).toHaveCount(0);
+    await expect(page.locator("#gamePreview")).toContainText(
+      "Schedule unavailable.",
+    );
+    // Check the identical cache while the origin is still completely offline.
+    await page.waitForLoadState("networkidle");
+    const after = await installedFiles();
+    expect(
+      after.some(
+        (url) => url.includes("/data/") || url.includes("workers.dev"),
+      ),
+    ).toBe(false);
+    expect(after).toEqual(before);
   } finally {
-    server.close();
+    if (server.listening) server.close();
     server.closeAllConnections();
   }
 });

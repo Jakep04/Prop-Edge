@@ -362,6 +362,7 @@ function fillLegs(target, picks, editable) {
     if (report && report.status !== "Out")
       info.append(node("small", report.status + " · check injuries", "accent"));
     const status = legStatus(p);
+    if(status)row.dataset.needsReview="true";
     if (status) info.append(node("small", status, "accent"));
     if (p.n && target.id !== "legs" && target.id !== "miniLegs")
       info.append(
@@ -385,8 +386,19 @@ function fillLegs(target, picks, editable) {
       const remove = action(
         "×",
         () => {
-          legs.splice(i, 1);
+          const [removed] = legs.splice(i, 1);
           renderLegs();
+          const remaining = legs.slice();
+          const undo = action("Undo removal", () => {
+            if (remaining.length !== legs.length || remaining.some((leg,j)=>leg!==legs[j])) return;
+            legs.splice(i,0,removed);
+            renderLegs();
+            $("legs").querySelector('[data-remove="'+i+'"]')?.focus();
+          }, "jump");
+          const message = node("div",null,"undoPick");
+          message.append(node("span",removed.name+" removed"),undo);
+          $("undoSlot").replaceChildren(message);
+          if (target.id==="legs") undo.focus();
         },
         "remove",
       );
@@ -398,6 +410,7 @@ function fillLegs(target, picks, editable) {
   });
 }
 function renderLegs() {
+  $("undoSlot").replaceChildren();
   clearTimeout(slipTimer);
   $("legCount").textContent =
     legs.length + (legs.length === 1 ? " LEG" : " LEGS");
@@ -410,6 +423,8 @@ function renderLegs() {
   $("toggleSlip").textContent = "Parlay · " + legs.length + "  ↕";
   fillLegs($("legs"), legs, true);
   fillLegs($("miniLegs"), legs, true);
+  const checks=$("legs").querySelectorAll("[data-needs-review]").length;
+  $("reviewCount").textContent=checks ? checks+" of "+legs.length+" picks need review" : "";
   persist("draft", legs);
   resetHandoff();
   updateBookButtons();
@@ -436,24 +451,23 @@ function renderSaved() {
     status.setAttribute("aria-label", "Manual parlay result");
     for (const value of outcomes) status.add(new Option(value, value));
     status.value = s.outcome;
-    const details = disclosure(
-      s.picks[0].name +
-        " · " +
-        s.picks.length +
-        (s.picks.length === 1 ? " pick · " : " picks · ") +
-        s.outcome,
-      body,
-      status,
-    );
-    status.onchange = () => {
-      s.outcome = status.value;
-      persist("saved", saved);
-      details.firstChild.textContent =
-        s.picks[0].name +
-        " · " +
-        s.picks.length +
-        (s.picks.length === 1 ? " pick · " : " picks · ") +
-        s.outcome;
+    const name = node("input",null,"search");
+    name.type="text";
+    name.maxLength=48;
+    name.placeholder="Name this slip";
+    name.setAttribute("aria-label","Saved slip name");
+    name.value=typeof s.label==="string"?s.label.slice(0,48):"";
+    const details = disclosure("", name, body, status);
+    function title(){
+      details.firstChild.textContent=(name.value.trim() || s.picks[0].name) + " · " + s.picks.length +
+         (s.picks.length===1?" pick · ":" picks · ") + s.outcome;
+    }
+    title();
+    name.oninput=status.onchange=()=>{
+      s.label=name.value.trim();
+      s.outcome=status.value;
+      persist("saved",saved);
+      title();
     };
     const load = action(
       "Load picks",
@@ -671,8 +685,42 @@ $("shareFD").onclick = async () => {
 };
 renderLegs();
 renderSaved();
-updatePulse();
-renderBoard();
+const startSport = $("startSport");
+startSport.value =
+  readList("startSport", (s) => s === "NBA" || s === "NFL")[0] || "NFL";
+startSport.onchange = () => persist("startSport", [startSport.value]);
+if (startSport.value === "NBA") $("nbaLoad").click();
+else {
+  updatePulse();
+  renderBoard();
+}
+
+let installPrompt;
+function installed() {
+  installPrompt = null;
+  $("installApp").hidden = true;
+  $("installHelp").textContent =
+    "Installed · current lines and statistics require a connection.";
+}
+if (navigator.standalone || matchMedia("(display-mode: standalone)").matches)
+  installed();
+window.addEventListener("appinstalled", installed);
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  $("installApp").hidden = false;
+});
+$("installApp").onclick = async () => {
+  if (!installPrompt) return;
+  const event = installPrompt;
+  installPrompt = null;
+  $("installApp").hidden = true;
+  try {
+    await event.prompt();
+  } catch {
+    $("installHelp").focus();
+  }
+};
 
 updateReports();
 checkReports();
