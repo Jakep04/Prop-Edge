@@ -4,6 +4,7 @@ on:
 concurrency: propline-manual-check
 permissions:
   contents: read
+  actions: read
 jobs:
   coverage:
     if: github.repository == 'PropEdgeCo/Prop-Edge' && (github.ref == 'refs/heads/fix/market-visibility' || github.ref == 'refs/heads/main')
@@ -16,6 +17,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Limit operator diagnostics to four dispatches per UTC day
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          count=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/propline-check.yml/runs" -f created="$(date -u +%F)" -f event=workflow_dispatch --jq .total_count)
+          test "$count" -ge 1 && test "$count" -le 4 || exit 1
       - run: node scripts/propline-check.mjs
         env:
           PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
