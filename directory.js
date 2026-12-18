@@ -1046,6 +1046,9 @@ async function renderBoard() {
     days.onchange = () => {
       gameDays[league] = days.value;
       list.replaceChildren();
+      board.querySelector(":scope > .formSheet")?.remove();
+      const teams=[...new Set(games.filter(g=>g[0]===days.value).flatMap(g=>g.slice(1,3)))];
+      controls.after(matchupSheet(games,days.value,teams,league));
       prev.disabled = days.selectedIndex <= 0;
       next.disabled = days.selectedIndex >= dates.length - 1;
 
@@ -1102,6 +1105,7 @@ async function renderBoard() {
               "jump",
             ),
           );
+        row.append(matchupSheet(games,date,[away,home],league,true));
         list.append(row);
       }
     };
@@ -1174,3 +1178,95 @@ document
   .querySelectorAll("[data-page]")
   .forEach((button) => (button.onclick = () => switchTab(button.dataset.page)));
 setPage("home");
+
+// Compare only completed games before the slate, including when browsing history.
+function teamForm(games, date, team, limit) {
+  const sample = games.filter(([day,a,h,x,y]) =>
+    day < date && [a,h].includes(team) && Number.isFinite(x) && Number.isFinite(y)
+  ).sort(([a],[b])=>b.localeCompare(a)).slice(0,limit);
+  const n = sample.length;
+  const average = home => n ? sample.reduce((sum,[,a,,x,y])=>
+    sum + ((a === team) === home ? y : x),0) / n : null;
+  const scored=average(false), allowed=average(true);
+  return {team,n,scored,allowed,margin:n?scored-allowed:null};
+}
+
+function matchupSheet(games,date,teams,league,pair=false) {
+  const panel=disclosure(pair?"Matchup research":"Team cheatsheet");
+  panel.classList.add("formSheet");
+  if (league==="NFL") return defenseSheet(panel,teams,league);
+  const limit=node("select",null,"search");
+  limit.setAttribute("aria-label","Games per team");
+  for (const n of [5,10,15]) limit.add(new Option("Last "+n+" finals",String(n)));
+  const sort=node("select",null,"search");
+  sort.setAttribute("aria-label","Sort teams");
+  for(const [key,label] of Object.entries({margin:"Margin ↓",scored:"Scored ↓",allowed:"Allowed ↑",team:"Team A–Z"}))
+    sort.add(new Option(label,key));
+  const tools=node("div",null,"sheetTools");
+  tools.append(limit,sort);
+  const table=node("div");
+  function draw(){
+    const key=sort.value;
+    const rows=teams.map(team=>teamForm(games,date,team,Number(limit.value)));
+    rows.sort((a,b)=>{
+      if(key==="team")return a.team.localeCompare(b.team);
+      if(!a.n||!b.n)return Number(!a.n)-Number(!b.n);
+      return key==="allowed"?a[key]-b[key]:b[key]-a[key];
+    });
+    const value=x=>x===null?"—":x.toFixed(1);
+    const grid=statTable("Team results before "+date,["Team","GP","For","Opp","Diff"],
+      rows.map(r=>[r.team,r.n,value(r.scored),value(r.allowed),value(r.margin)]));
+    rows.forEach(({team},i)=>{
+      const button=action(team,()=>openRef({league,kind:"team",id:team}),"jump");
+      button.setAttribute("aria-label",team+" roster");
+      grid.tBodies[0].rows[i].cells[0].replaceChildren(button);
+    });
+    table.replaceChildren(grid);
+  }
+  limit.onchange=sort.onchange=draw;
+  panel.ontoggle=()=>{if(panel.open&&!table.children.length)draw()};
+  panel.append(tools,node("small","Before "+date+" · games played, points scored, allowed and margin per game. Regular season only.","muted"),table);
+  return panel;
+}
+
+// The nflverse team archive contains no date on the defensive rows.
+// Never infer chronology or fold undated data into a historical prediction.
+function defenseSheet(panel,teams,league){
+  let loading=false;
+  panel.ontoggle=async()=>{
+    if(!panel.open||loading)return;
+    loading=true;
+    const message=node("small","Loading team defense…","muted");
+    panel.append(message);
+    try{
+      supplement ??= localJSON("nfl/context");
+      const {defense,retrieved_at}=await supplement;
+      const stats=teams.map(team=>{
+        const games=defense[team]||[];
+        if(!games.every(([a,b])=>Number.isFinite(a)&&Number.isFinite(b)))throw Error();
+        const n=games.length;
+        const average=i=>n?games.reduce((sum,row)=>sum+row[i],0)/n:null;
+        const pass=average(0),rush=average(1);
+        return {team,n,pass,rush,allowed:n?pass+rush:null};
+      });
+      message.textContent="Current season · "+retrieved_at.slice(0,10)+" · nflverse. Gross yards allowed per game, including games after earlier slate dates.";
+      const sort=node("select",null,"search");
+      sort.setAttribute("aria-label","Sort teams");
+      for(const key of ["allowed","pass","rush","team"])sort.add(new Option(({allowed:"Total yards ↑",pass:"Passing yards ↑",rush:"Rushing yards ↑",team:"Team A–Z"})[key],key));
+      const target=node("div");
+      sort.onchange=()=>{
+        const k=sort.value;
+        stats.sort((a,b)=>k==="team"?a.team.localeCompare(b.team):(!a.n||!b.n?Number(!a.n)-Number(!b.n):a[k]-b[k]));
+        const table=statTable("Season defense",["Team","GP","Pass","Total","Rush"],stats.map(r=>[r.team,r.n,...[r.pass,r.allowed,r.rush].map(x=>x===null?"—":x.toFixed(1))]));
+        stats.forEach(({team},i)=>table.tBodies[0].rows[i].cells[0].replaceChildren(action(team,()=>openRef({league,kind:"team",id:team}),"jump")));
+        target.replaceChildren(table);
+      };
+      panel.append(sort,target);
+      sort.onchange();
+    }catch{
+      supplement=undefined;
+      message.textContent="Defense unavailable.";
+    }
+  };
+  return panel;
+}

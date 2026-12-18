@@ -267,3 +267,15 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Preserve scorer, milestone and period labels, add automatic research and guard operator quota.
 - [ ] Resolve conflicting NFL team evidence and confirm expanded Worker resource use before release.
 - [ ] Verify the v37 production cache and all live display paths after approved rollout. Verify any future sportsbook handoff on device.
+
+## PropEdge 2.0 audit, 18 December 2026
+
+Production index matched main at 608bd11b (SHA-256 prefix 3fba837827f3). Worker returned current snapshots with 15 NFL and 12 NBA fixtures during the check. A sampled listing per league returned 486 and 1,240 quote rows respectively. A listing is not a guarantee of market coverage. The separate PR 35 Worker rollout was not verified in this audit.
+
+Public product references informed workflow decisions only. [PropFinder](https://propfinder.app/) connects matchup sheets to usage research. [Outlier](https://outlier.bet/) emphasizes rapid filtering. [Props.Cash](https://props.cash/) described multi-sport analytics in public metadata, with interactive details behind JavaScript. [BettingPros](https://www.bettingpros.com/) groups picks and odds by sport and offers skip navigation. The [NBA glossary](https://www.nba.com/stats/help/glossary) shows why definitions matter. Use original controls, visible samples and units. No external records, code or design assets were imported.
+
+- [x] 1. Keep the mobile dock, compact the home card, add keyboard and cross-league directory search. Check at 320px, Pixel 5, iPhone 13 and desktop.
+- [x] 2. Reuse historical plots, alternate comparison, filters and game logs. Apply venue before lookback. Missing observations never count as losses. Correct mixed-source credit.
+- [x] 3. Open Games for a date-specific team sheet or expand a single matchup. NBA uses earlier scored finals from the CC0-declared archive. NFL uses the current nflverse team defense snapshot (CC BY 4.0), even on historical dates. No per-row dates for defensive stats, so no NFL backtest or date-relative defense. No new NFL schedule-derived score metrics. See SOURCES.md for unresolved upstream rights and snap restrictions.
+
+Phase tests live in tests/platform.spec.js. Run npx playwright test platform --retries=0. Mobile projects emulate devices. No purchase, provider change or production deployment.

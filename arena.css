@@ -3029,3 +3029,50 @@ summary::-webkit-details-marker {
   max-width: 100%;
   overflow-wrap: break-word;
 }
+
+/* Research workspace */
+.skipLink {position:fixed;top:-10rem;left:1rem;z-index:100;background:#ffcf69;color:#101014;padding:12px}
+.skipLink:focus {top:env(safe-area-inset-top,0)}
+html {scroll-padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+body :is(button,a,input,select,summary,textarea,[tabindex]):focus-visible {outline:3px solid #ffe397!important;outline-offset:2px}
+#findAnywhere {margin-left:auto;min-width:44px;min-height:44px;color:#ffd276;display:grid;place-items:center;background:#16181d;border:1px solid #44464d;border-radius:50%}
+body:has(#home.active) #findAnywhere {display:none}
+#findAnywhere + .lineLink {margin-left:0}
+body:has(#home.active) .lineLink {margin-left:auto}
+#home .heroCopy {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 5%}
+#home .heroCopy .eyebrow {width:100%}
+#home .report h1 {font-size:clamp(30px,7vw,54px);margin:0 auto 0 0}
+#home .report .btn {min-height:44px;padding:10px 14px;font-size:14px;margin:0}
+#homeSearch {font-size:16px;min-height:52px}
+#homeMatches button {min-height:44px}
+@media(max-width:480px){
+ body:has(#findAnywhere):not(:has(#home.active)) .tabs {gap:5px}
+ body:not(:has(#home.active)) .tabs .tab {padding-inline:9px}
+ .tabs .lineLink {font-size:12px}
+ .tabs .lineLink svg {display:none}
+ #home .report .btn span {display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after {scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+.splitFilter {display:flex;gap:4px;margin:10px 0;padding:4px;border-radius:15px;background:#101116;border:1px solid #34363c}
+.splitFilter button {flex:1;min-height:44px;background:transparent;color:#d5d8df;border:none;font-weight:750;border-radius:11px}
+.splitFilter button[aria-pressed=true] {color:#100e08;background:linear-gradient(115deg,#ffe39a,#f4bd57)}
+.splitFilter button:disabled {color:#96999e}
+.formSheet {min-width:0;margin:10px 0;width:100%;grid-column:1/-1}
+.formSheet summary {font-size:15px;cursor:pointer;min-height:44px;line-height:1.5;padding:10px;color:#ffd581}
+.sheetTools {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.sheetTools select {font-size:16px;min-width:0;width:100%;padding:8px 4px;min-height:44px}
+.formSheet .statTable {width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+.formSheet .statTable :is(td,th) {font-size:12px;padding:6px 1px;overflow-wrap:anywhere;text-align:right}
+.formSheet .statTable :is(td,th):first-child {width:31%;text-align:left}
+.formSheet .statTable :is(td,th):nth-child(2) {width:10%}
+.formSheet .jump {padding:0;min-height:44px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+#seasonBoard article > .jump {min-height:44px;padding:8px}
+#home .pulseStats > div {white-space:nowrap;flex-shrink:0}
+#home .pulseStats svg {min-width:0}
+@media(max-width:560px){
+ #home .pulseStats {gap:6px}
+ #home .pulseStats small {display:block;margin:2px 0 0}
+ #home .pulseCard {grid-template-columns:minmax(0,1fr) 36%}
+}
