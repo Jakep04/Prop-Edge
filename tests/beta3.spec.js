@@ -55,3 +55,18 @@ test("market guide distinguishes historical hits, alternate and opening lines",a
  await expect(page.locator(".guide3")).toContainText("Opening prices are unavailable");
  await expect(page.locator(".guide3")).toContainText("does not predict");
 });
+test("freshness never upgrades missing quotes and switches leagues",async({page})=>{
+ await page.goto("/");
+ await page.locator(".quick [data-page=games]").click();
+ await page.locator("#coverage summary").click();
+ const grid=page.locator("#sourceGrid");
+ await expect(grid).toContainText("NFL · PropLine");
+ await expect(grid).toContainText("Retrieved");
+ await page.locator("#nbaLoad").click();
+ await expect(grid).toContainText("NBA · PropLine");
+ await expect(grid).toContainText("Official link only");
+ await expect(grid).not.toContainText("NFL · PropLine");
+ expect(await page.evaluate(()=>[sourceAge(undefined),sourceAge(100,90),sourceAge(0,600000)])).toEqual(["unknown time","unknown time","10 min ago"]);
+ await page.locator("#seeResults").click();
+ await expect(page.locator("#forwardResults")).toContainText("MAE");
+});

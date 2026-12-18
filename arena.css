@@ -3100,3 +3100,7 @@ body:has(#home.active) .lineLink {margin-left:auto}
 .workload :is(td,th) {white-space:normal;overflow-wrap:anywhere}
 .mode3 {display:flex;align-items:center;justify-content:space-between;gap:10px;color:#e4e5e7;font-size:14px;font-weight:700;margin:14px 0}
 .mode3 .search {width:auto;max-width:58%;min-height:44px;color:#ffda89;font-size:16px}
+#sourceGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:8px}
+#sourceGrid > div {display:grid;align-content:start;gap:5px;border:1px solid #35363b;background:#0c0d10;border-radius:12px;padding:12px;font-size:14px;color:#d1d4dc}
+#sourceGrid strong {color:#ffda89;font-size:13px}
+.coverage3 .jump {min-height:44px}

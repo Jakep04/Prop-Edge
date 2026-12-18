@@ -1149,7 +1149,7 @@ function setPage(page) {
     updateReports();
     checkReports();
   }
-  if (page === "games") updateGameTracker();
+  if (page === "games") { updateGameTracker(); showCoverage(); }
   if (page === "projections") { openLabResearch(); drawLabQuotes(); loadBooks(); }
   if (page === "parlay" || page === "profile") checkLineRevision();
   if (page === "parlay") {

@@ -57,6 +57,10 @@ body{background:var(--bg)}.app{padding:18px 20px 40px;max-width:960px}.top{displ
 </section>
 <section id="games" class="content">
 <div class="pageHead"><h2 id="gamesTitle">NFL games</h2><button class="jump" onclick="allPlayers()">All players →</button></div>
+<details class="coverage3" id="coverage"><summary>Data freshness &amp; coverage</summary>
+<div id="sourceGrid" role="status"></div>
+<small>Pregame only. The catalog lists matched games. Player prices load on demand, so counts reflect this session. No opening-line archive.</small>
+<button id="seeResults" class="jump">Forward results →</button></details>
 <details class="availability" id="gameReports"><summary>Injuries &amp; news</summary></details><section id="gameTracker" aria-label="Game tracker"><div class="trendsHead"><strong>Game tracker</strong><a id="officialGames" rel="noopener noreferrer" target="_blank">League scores ↗</a></div><div id="currentScores"></div></section>
 <div id="seasonBoard" class="panel"></div><details class="panel" id="snapshots"><summary>Scores &amp; odds</summary><div id="scheduledCards" aria-live="polite"></div><h3>Personal refresh</h3>
 <p class="small muted">One request per refresh. Keys stay unsaved. Data may be delayed.</p>

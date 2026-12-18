@@ -294,3 +294,55 @@ document.addEventListener("visibilitychange", updateGameTracker);
 document
   .querySelectorAll(".tab")
   .forEach((b) => b.addEventListener("click", updateGameTracker));
+
+// Read the same verified inventories as the app, with no extra provider polling.
+function sourceAge(value,now=Date.now()){
+  const stamp=typeof value==="number"?value:Date.parse(value);
+  if(!Number.isFinite(stamp)||stamp>now)return "unknown time";
+  const minutes=Math.floor((now-stamp)/60000);
+  if(minutes<1)return "under 1 min ago";
+  if(minutes<60)return minutes+" min ago";
+  return minutes<1440?Math.floor(minutes/60)+" h ago":Math.floor(minutes/1440)+" d ago";
+}
+let coverageRun=0;
+async function showCoverage(){
+  const panel=$("coverage"), league=sport,token=++coverageRun;
+  if(!panel.open||!$("games").classList.contains("active")||document.hidden)return;
+  const grid=$("sourceGrid");
+  if(grid.dataset.league!==league)grid.textContent="Checking "+league+"…";
+  grid.dataset.league=league;
+  const [history]=await Promise.all([
+    localJSON(league==="NFL"?"nfl/profiles/index":"nba/index").catch(()=>null),
+    loadBooks().catch(()=>null),checkReports().catch(()=>null)
+  ]);
+  if(token!==coverageRun||sport!==league||!panel.open)return;
+  const feed=propLine.coverage(league);
+  const fragment=document.createDocumentFragment();
+  function row(title,value){
+    const item=node("div");
+    item.append(node("strong",title),node("span",value));
+    fragment.append(item);
+  }
+  row(league+" · PropLine",feed.state+" · "+sourceAge(feed.at)+" · "+feed.fixtures+" games · "+feed.listings+" player listings");
+  const loaded=liveBooks().filter(q=>(q.league||"NFL")===league&&Date.parse(q.updatedAt)<=Date.now());
+  for(const source of ["PropLine","The Odds API"]){
+    const prices=loaded.filter(q=>(q.source||"The Odds API")===source);
+    row(source+" · loaded",prices.length?new Set(prices.map(q=>q.market)).size+" markets · "+new Set(prices.map(q=>q.book)).size+" books · latest "+sourceAge(Math.max(...prices.map(q=>Date.parse(q.updatedAt)))):"No current quotes loaded");
+  }
+  const timestamp=league==="NFL"?history?.retrieved_at:history?.asof;
+  row("Player stats",timestamp&&Number.isFinite(Date.parse(timestamp))?(league==="NFL"?"Retrieved ":"Games through ")+timestamp.slice(0,10):"Unavailable");
+  const scores=$("currentScores");
+  row("Scores",scores.dataset.sport===league&&scores.querySelector(".scoreRail")?scores.querySelector("small").textContent:"No recent scores loaded");
+  const report=parseReport(availability);
+  row("Injuries",league==="NBA"?"Official link only":report?"Week "+report.week+" · "+sourceAge(report.published):"No recent report");
+  grid.replaceChildren(fragment);
+}
+$("coverage").ontoggle=showCoverage;
+$("seeResults").onclick=()=>{
+  switchTab("projections");
+  $("validation").open=true;
+  $("validation").querySelector("summary").focus();
+};
+document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click",showCoverage));
+document.addEventListener("visibilitychange",showCoverage);
+setInterval(showCoverage,60000);
