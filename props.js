@@ -1,76 +1,124 @@
 // The directory is still the authority for player IDs and profile navigation.
-async function prepareSearch(league, index) {
+function prepareSearch(league, index) {
   const input = $("homeSearch"),
     box = $("homeMatches");
   input.value = "";
   box.replaceChildren();
-  input.oninput = () => (box.textContent = input.value ? "Searching…" : "");
-  try {
-    const { players } = await index;
-    if (sport !== league) return;
-    if (league === "NBA") lineupIndex(players);
-    input.oninput = () => {
-      const q = normalize(input.value.trim());
-      box.replaceChildren();
-      if (!q) return;
-      const find = playerFinder(q);
-      const scores = new Map(players.map((p) => [p, find(p)]));
-      const hits = players
-        .filter((p) => scores.get(p) > 0)
-        .sort(
-          (a, b) =>
-            scores.get(b) - scores.get(a) || a.name.localeCompare(b.name),
-        );
-      for (const id of teamHits(players, q).slice(0, 3))
-        box.append(
-          action(
-            (teamNames[id] || id) + " roster →",
-            () => openRef({ league, kind: "team", id }),
-            "jump",
-          ),
-        );
-      for (const p of hits.slice(0, 6)) {
-        const b = action(
-          "",
-          () =>
-            openRef({ league, kind: "player", name: p.name, id: listingId(p) }),
-          "playerLink",
-        );
-        b.append(
-          node("strong", p.name),
-          node(
-            "span",
-            [p.last_recorded_team, p.position, lineupLabel(p, league)]
-              .filter(Boolean)
-              .join(" · "),
-          ),
-        );
-        box.append(b);
-      }
-      if (!hits.length && !box.children.length)
-        box.textContent = "No player found in " + league;
-      if (hits.length > 6)
-        box.append(
-          action(
-            "View all " + hits.length,
-            () => {
-              $("playerSearch").value = input.value;
-              navigate("research");
-              openDirectory(league);
-            },
-            "jump",
-          ),
-        );
-    };
-    input.onkeydown = (e) => {
-      if (e.key === "Enter" && !e.isComposing)
-        box.querySelector("button")?.click();
-    };
-    input.oninput();
-  } catch {
-    if (sport === league)
-      box.textContent = "Search unavailable. Try Explore players.";
+  const other = league === "NBA" ? "NFL" : "NBA";
+  let secondary;
+  function load(name, promise) {
+    return promise
+      .then(({ players }) => {
+        if (name === "NBA") lineupIndex(players);
+        return players;
+      })
+      .catch(() => null);
   }
+  const primary = load(league, index);
+  function show(name, players, q) {
+    if (!players) {
+      box.append(node("p", name + " search unavailable"));
+      return;
+    }
+    const find = playerFinder(q);
+    const hits = players
+      .map((p) => [p, find(p)])
+      .filter(([, score]) => score > 0)
+      .sort(([a, x], [b, y]) => y - x || a.name.localeCompare(b.name));
+    const teams = teamHits(players, q).slice(0, 3);
+    if (!teams.length && !hits.length) return;
+    const go = (fn) => {
+      if (sport !== name) $(name.toLowerCase() + "Load").click();
+      fn();
+    };
+    for (const id of teams)
+      box.append(
+        action(
+          (teamNames[id] || id) + " roster → " + name,
+          () => go(() => openRef({ league: name, kind: "team", id })),
+          "jump",
+        ),
+      );
+    for (const [p] of hits.slice(0, 6)) {
+      const b = action(
+        "",
+        () =>
+          go(() =>
+            openRef({
+              league: name,
+              kind: "player",
+              name: p.name,
+              id: listingId(p),
+            }),
+          ),
+        "playerLink",
+      );
+      b.append(
+        node("strong", p.name),
+        node(
+          "span",
+          [name, p.last_recorded_team, p.position, lineupLabel(p, name)]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+      );
+      box.append(b);
+    }
+    if (hits.length > 6)
+      box.append(
+        action(
+          "View all " + hits.length + " · " + name,
+          () =>
+            go(() => {
+              $("playerSearch").value = q;
+              navigate("research");
+              openDirectory(name);
+            }),
+          "jump",
+        ),
+      );
+  }
+  const search = async () => {
+    const q = normalize(input.value.trim());
+    box.replaceChildren();
+    if (!q) return;
+    box.textContent = "Searching…";
+    secondary ??= load(
+      other,
+      localJSON(other === "NBA" ? "nba/index" : "nfl/roster"),
+    );
+    const rows = await Promise.all([primary, secondary]);
+    if (input.oninput !== search || normalize(input.value.trim()) !== q) return;
+    box.replaceChildren();
+    show(league, rows[0], q);
+    show(other, rows[1], q);
+    if (!box.children.length)
+      box.textContent = "No matches · try a surname or team";
+  };
+  input.oninput = search;
+  input.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") box.querySelector("button")?.click();
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      box.querySelector("button")?.focus();
+    }
+  };
+  box.parentElement.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      input.value = "";
+      search();
+      input.focus();
+    }
+    if (e.target === input) return;
+    if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      const buttons = [input, ...box.querySelectorAll("button")];
+      buttons[
+        buttons.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1)
+      ]?.focus();
+    }
+  };
 }
 function nextMatchup(d) {
   if (d.propEvent && currentOffers(d).length) return eventLabel(d.propEvent);
@@ -148,7 +196,11 @@ function currentOffers(d, now = Date.now(), ingest = false, research = false) {
       !Number.isFinite(q.line) ||
       !Number.isInteger(q.price) ||
       Math.abs(q.price) < 100 ||
-      !(Date.parse(q.updatedAt) <= now && (now < Date.parse(q.expiresAt) || (research && Date.parse(q.expiresAt) > Date.parse(q.updatedAt))))
+      !(
+        Date.parse(q.updatedAt) <= now &&
+        (now < Date.parse(q.expiresAt) ||
+          (research && Date.parse(q.expiresAt) > Date.parse(q.updatedAt)))
+      )
     )
       continue;
     const key = JSON.stringify([q.bookId || q.book, q.market, q.line, q.side]);
@@ -171,12 +223,17 @@ function renderMarkets(profile, root) {
   const d = profile.nflData;
   const logs = d.games.filter((g) => g.season_type === "REG");
   const now = Date.now();
-  const quotes = currentOffers(d, now, false, true).sort((a,b)=>
-    Number(Date.parse(a.expiresAt)<=now)-Number(Date.parse(b.expiresAt)<=now));
+  const quotes = currentOffers(d, now, false, true).sort(
+    (a, b) =>
+      Number(Date.parse(a.expiresAt) <= now) -
+      Number(Date.parse(b.expiresAt) <= now),
+  );
   if (quotes.length) {
     const deadline = Math.min(
       Date.parse(d.propEvent.startsAt),
-      ...quotes.map((q) => Date.parse(q.expiresAt)).filter(t => t > Date.now()),
+      ...quotes
+        .map((q) => Date.parse(q.expiresAt))
+        .filter((t) => t > Date.now()),
     );
     expiryTimer = setTimeout(
       () => {
@@ -235,7 +292,9 @@ function renderMarkets(profile, root) {
     node(
       "small",
       quotes.length
-        ? (quotes.every(q => Date.parse(q.expiresAt) <= now) ? "Last verified lines · historical hits" : "Book lines · historical hits")
+        ? quotes.every((q) => Date.parse(q.expiresAt) <= now)
+          ? "Last verified lines · historical hits"
+          : "Book lines · historical hits"
         : "Averages · no book lines",
     ),
   );
@@ -244,7 +303,7 @@ function renderMarkets(profile, root) {
     async () => {
       refresh.disabled = true;
       refresh.textContent = "Checking…";
-      propLine.want(profile.league,d.id);
+      propLine.want(profile.league, d.id);
       const events = bookEvents(await loadBooks(true));
       if (selectedProfile !== profile || !head.isConnected) return;
       d.propEvent = events.find(
@@ -261,17 +320,28 @@ function renderMarkets(profile, root) {
   head.append(refresh);
   root.append(head);
   const feedStatus = propLine.status(profile.league, d.id);
-  const activeMarkets = new Set(quotes.filter(q=>Date.parse(q.expiresAt)>now).map(q=>q.market));
+  const activeMarkets = new Set(
+    quotes.filter((q) => Date.parse(q.expiresAt) > now).map((q) => q.market),
+  );
   if (activeMarkets.size) {
     const menu = node("select", null, "search");
-    menu.setAttribute("aria-label","Available prop markets");
-    menu.add(new Option(activeMarkets.size+" priced "+(activeMarkets.size===1?"market":"markets")+" · Jump to stat",""));
-    for(const key of activeMarkets) menu.add(new Option(marketLabel(key),key));
-    menu.onchange=()=>{
-      const key=menu.value;
-      if(!key)return;
-      rows.get(key)?.row.scrollIntoView({block:"center"});
-      menu.value="";
+    menu.setAttribute("aria-label", "Available prop markets");
+    menu.add(
+      new Option(
+        activeMarkets.size +
+          " priced " +
+          (activeMarkets.size === 1 ? "market" : "markets") +
+          " · Jump to stat",
+        "",
+      ),
+    );
+    for (const key of activeMarkets)
+      menu.add(new Option(marketLabel(key), key));
+    menu.onchange = () => {
+      const key = menu.value;
+      if (!key) return;
+      rows.get(key)?.row.scrollIntoView({ block: "center" });
+      menu.value = "";
     };
     root.append(menu);
   }
@@ -294,7 +364,9 @@ function renderMarkets(profile, root) {
           name.append(
             node(
               "small",
-              (Date.parse(quote.expiresAt) <= Date.now() ? "Last verified" : quote.book) +
+              (Date.parse(quote.expiresAt) <= Date.now()
+                ? "Last verified"
+                : quote.book) +
                 " · " +
                 sideLabel(quote) +
                 (quote.alternate ? " · Alt" : ""),
@@ -302,7 +374,14 @@ function renderMarkets(profile, root) {
           );
         row.replaceChildren(
           name,
-          node("span", quote ? (quote.format==="binary"?sideLabel(quote):thresholdLabel(quote)) : "—"),
+          node(
+            "span",
+            quote
+              ? quote.format === "binary"
+                ? sideLabel(quote)
+                : thresholdLabel(quote)
+              : "—",
+          ),
         );
         for (const n of [5, 10, 15]) {
           const games = logs.slice(0, n);
@@ -361,15 +440,35 @@ function renderMarkets(profile, root) {
           root.append(buttons);
           state.buttons = buttons;
         }
-        const alternate = [...new Set(offers.filter(q => q.alternate).map(q => q.line))].sort((a,b) => a-b);
+        const alternate = [
+          ...new Set(offers.filter((q) => q.alternate).map((q) => q.line)),
+        ].sort((a, b) => a - b);
         if (alternate.length) {
           const menu = node("select", null, "search");
-          menu.setAttribute("aria-label", "Alternate lines for " + option.textContent);
+          menu.setAttribute(
+            "aria-label",
+            "Alternate lines for " + option.textContent,
+          );
           menu.add(new Option("Alt lines · " + alternate.length, ""));
-          for (const line of alternate) menu.add(new Option(thresholdLabel(offers.find(q=>q.alternate && q.line===line)), String(line)));
+          for (const line of alternate)
+            menu.add(
+              new Option(
+                thresholdLabel(
+                  offers.find((q) => q.alternate && q.line === line),
+                ),
+                String(line),
+              ),
+            );
           menu.onchange = () => {
             if (!menu.value) return;
-            const quote = offers.find(q => q.alternate && q.line === Number(menu.value) && q.side === state.preferred?.side) || offers.find(q => q.alternate && q.line === Number(menu.value));
+            const quote =
+              offers.find(
+                (q) =>
+                  q.alternate &&
+                  q.line === Number(menu.value) &&
+                  q.side === state.preferred?.side,
+              ) ||
+              offers.find((q) => q.alternate && q.line === Number(menu.value));
             if (!quote) return;
             state.preferred = quote;
             paint(quote);
@@ -415,10 +514,14 @@ function renderMarkets(profile, root) {
 }
 function quoteLabel(q) {
   return (
-    (Date.parse(q.expiresAt) <= Date.now() ? q.book + " · last verified" : q.book) +
+    (Date.parse(q.expiresAt) <= Date.now()
+      ? q.book + " · last verified"
+      : q.book) +
     (q.source === "PropLine" ? " · PropLine · " : " · ") +
     pickLabel(q) +
-    (Date.parse(q.expiresAt) <= Date.now() ? "" : " (" + (q.price > 0 ? "+" : "") + q.price + ")")
+    (Date.parse(q.expiresAt) <= Date.now()
+      ? ""
+      : " (" + (q.price > 0 ? "+" : "") + q.price + ")")
   );
 }
 function marketDetail(d, key, logs, offers, detail, paint, reference) {
@@ -601,11 +704,14 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
 
 function bestPrice(q, offers) {
   const now = Date.now();
-  if (!(Date.parse(q.updatedAt)<=now && now<Date.parse(q.expiresAt))) return false;
+  if (!(Date.parse(q.updatedAt) <= now && now < Date.parse(q.expiresAt)))
+    return false;
   const peers = offers.filter(
     (x) =>
-      Date.parse(x.updatedAt)<=now && now<Date.parse(x.expiresAt) &&
-      x.format === q.format && x.event === q.event &&
+      Date.parse(x.updatedAt) <= now &&
+      now < Date.parse(x.expiresAt) &&
+      x.format === q.format &&
+      x.event === q.event &&
       x.player === q.player &&
       x.market === q.market &&
       x.side === q.side &&
@@ -635,27 +741,55 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
   let threshold = initial.line;
   function draw() {
     const quotes = offers.filter((q) => q.book === select.value);
-    const pl = quotes.filter(q=>q.source === "PropLine");
+    const pl = quotes.filter((q) => q.source === "PropLine");
     stamp.textContent =
-      (pl.length ? (pl.length === quotes.length ? "PropLine" : "Mixed sources") + (pl.some(q=>Date.now()-Date.parse(q.updatedAt)>=300000) ? " · delayed · " : " · ") : "") +
+      (pl.length
+        ? (pl.length === quotes.length ? "PropLine" : "Mixed sources") +
+          (pl.some((q) => Date.now() - Date.parse(q.updatedAt) >= 300000)
+            ? " · delayed · "
+            : " · ")
+        : "") +
       "Updated " +
       new Date(
         Math.min(...quotes.map((q) => Date.parse(q.updatedAt))),
-      ).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      ).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
     listing.replaceChildren();
     if (compact) {
-      const lines = [...new Set(quotes.map(q=>q.line))].sort((a,b)=>a-b);
-      if (!lines.includes(threshold)) threshold = (quotes.find(q=>!q.alternate)||quotes[0]).line;
+      const lines = [...new Set(quotes.map((q) => q.line))].sort(
+        (a, b) => a - b,
+      );
+      if (!lines.includes(threshold))
+        threshold = (quotes.find((q) => !q.alternate) || quotes[0]).line;
       const menu = node("select", null, "search");
-      menu.setAttribute("aria-label","Line for "+marketLabel(offers[0].market));
-      for (const line of lines) menu.add(new Option(thresholdLabel(quotes.find(q=>q.line===line)),String(line)));
-      menu.value=String(threshold);
-      menu.onchange=()=>{threshold=Number(menu.value);draw();choose(quotes.find(q=>q.line===threshold));};
+      menu.setAttribute(
+        "aria-label",
+        "Line for " + marketLabel(offers[0].market),
+      );
+      for (const line of lines)
+        menu.add(
+          new Option(
+            thresholdLabel(quotes.find((q) => q.line === line)),
+            String(line),
+          ),
+        );
+      menu.value = String(threshold);
+      menu.onchange = () => {
+        threshold = Number(menu.value);
+        draw();
+        choose(quotes.find((q) => q.line === threshold));
+      };
       listing.append(menu);
     }
     for (const alt of [false, true]) {
       const subset = quotes
-        .filter((q) => compact ? (!alt && q.line === threshold) : !!q.alternate === alt)
+        .filter((q) =>
+          compact ? !alt && q.line === threshold : !!q.alternate === alt,
+        )
         .sort(
           (a, b) =>
             a.line - b.line ||
@@ -678,7 +812,8 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
                   x.book === q.book &&
                   x.side === q.side &&
                   x.line === q.line &&
-                  x.format === q.format && x.price === q.price &&
+                  x.format === q.format &&
+                  x.price === q.price &&
                   selectionKey(x) === selectionKey(q) &&
                   !!x.alternate === !!q.alternate,
               );
@@ -699,7 +834,13 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
           );
           button.quote = q;
           button.researchOnly = Date.parse(q.expiresAt) <= Date.now();
-          button.append(node("strong"), node("small", button.researchOnly ? "Last verified" : priceText(q.price)));
+          button.append(
+            node("strong"),
+            node(
+              "small",
+              button.researchOnly ? "Last verified" : priceText(q.price),
+            ),
+          );
           if (q.previous)
             button.append(node("small", movementLabel(q), "accent"));
           grid.append(button);

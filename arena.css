@@ -3029,3 +3029,29 @@ summary::-webkit-details-marker {
   max-width: 100%;
   overflow-wrap: break-word;
 }
+
+/* Research workspace */
+.skipLink {position:fixed;top:-10rem;left:1rem;z-index:100;background:#ffcf69;color:#101014;padding:12px}
+.skipLink:focus {top:env(safe-area-inset-top,0)}
+html {scroll-padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+body :is(button,a,input,select,summary,textarea,[tabindex]):focus-visible {outline:3px solid #ffe397!important;outline-offset:2px}
+#findAnywhere {margin-left:auto;min-width:44px;min-height:44px;color:#ffd276;display:grid;place-items:center;background:#16181d;border:1px solid #44464d;border-radius:50%}
+body:has(#home.active) #findAnywhere {display:none}
+#findAnywhere + .lineLink {margin-left:0}
+body:has(#home.active) .lineLink {margin-left:auto}
+#home .heroCopy {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 5%}
+#home .heroCopy .eyebrow {width:100%}
+#home .report h1 {font-size:clamp(30px,7vw,54px);margin:0 auto 0 0}
+#home .report .btn {min-height:44px;padding:10px 14px;font-size:14px;margin:0}
+#homeSearch {font-size:16px;min-height:52px}
+#homeMatches button {min-height:44px}
+@media(max-width:480px){
+ body:has(#findAnywhere):not(:has(#home.active)) .tabs {gap:5px}
+ body:not(:has(#home.active)) .tabs .tab {padding-inline:9px}
+ .tabs .lineLink {font-size:12px}
+ .tabs .lineLink svg {display:none}
+ #home .report .btn span {display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after {scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
