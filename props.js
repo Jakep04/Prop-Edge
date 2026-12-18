@@ -727,6 +727,7 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
       );
     }
     const venue = split.querySelector('[aria-pressed="true"]').textContent;
+    metrics.append(workloadContext(d,selectedProfile.league,key,games,windowName));
     metrics.append(edgeBreakdown(games, key, ref, windowName, venue));
     if (ref) {
       offerActions(

@@ -185,6 +185,8 @@ function updateReports() {
   });
   const p = selectedProfile,
     d = p?.nflData;
+  const context=$("profileBody").querySelector(".contextStatus");
+  if (d && context) context.textContent=contextStatus(d,p.league);
   if (d)
     showAvailability($("profileReports"), p.league, {
       team: d.lastTeam,

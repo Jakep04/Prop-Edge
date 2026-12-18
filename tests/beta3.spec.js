@@ -1,0 +1,24 @@
+const {test,expect}=require("@playwright/test");
+async function open(page,name="Josh Allen",key="passing_yards"){
+ await page.goto("/");
+ await page.locator("#homeSearch").fill(name);
+ await page.locator("#homeMatches .playerLink").first().click();
+ await page.locator('[data-market="'+key+'"]').click();
+}
+test("workload uses independent denominators and exact fixture injuries",async({page})=>{
+ for(const [name,key,metric] of [["Josh Allen","passing_yards","attempts"],["Luka Doncic","points","field_goal_attempts"]]){
+ await open(page,name,key);
+ const panel=page.locator(".workload");
+ await panel.locator("summary").click();
+ const expected=await page.evaluate(metric=>{
+ const games=selectedProfile.nflData.games.filter(g=>g.season_type==="REG").slice(0,5);
+ const values=games.map(g=>g.stats[metric]).filter(Number.isFinite);
+ return (values.reduce((s,x)=>s+x,0)/values.length).toFixed(1)+" · "+values.length+"/"+games.length;
+ },metric);
+ await expect(panel.locator("table").first()).toContainText(expected);
+ expect(await page.evaluate(()=>researchSample([{stats:{a:0}},{stats:{}}],"a"))).toBe("0.0 · 1/2");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await panel.locator("button").click();
+ await expect(page.locator("#profileReports")).toHaveAttribute("open","");
+ }
+});

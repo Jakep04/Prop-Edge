@@ -526,3 +526,60 @@ function edgeBreakdown(games, key, quote, windowName, venue) {
   );
   return panel;
 }
+
+// Preserve the market window and report each metric's own eligible sample.
+function researchSample(games, key) {
+  const values=games.map(g=>g.stats[key]).filter(Number.isFinite);
+  return values.length ? average(values).toFixed(1)+" · "+values.length+"/"+games.length : "—";
+}
+
+function contextFixture(d) {
+  const today=new Date().toLocaleDateString("sv-SE",{timeZone:"America/New_York"});
+  const game=d.selectedGame||d.propEvent;
+  if (d.priorOnly||!d.lastTeam) return;
+  const fixture=d.context?.fixtures?.find(([date,a,h])=>
+    date>=today && [a,h].includes(d.lastTeam) &&
+    (!game || (date===game.date&&a===game.away&&h===game.home)));
+  if(!fixture)return;
+  const [date,away,home]=fixture;
+  return {date,away,home,opponent:away===d.lastTeam?home:away};
+}
+
+function contextStatus(d,league){
+  const fixture=contextFixture(d);
+  const designationRow=league==="NFL"&&fixture&&designation(d.id,d.lastTeam,fixture);
+  return designationRow ? designationRow.status+" · "+fixture.date :
+    league==="NBA"?"Check NBA report":"Status unconfirmed";
+}
+
+function workloadContext(d,league,key,games,windowName){
+  const group=disclosure("Workload & matchup");
+  group.classList.add("workload");
+  const nba=league==="NBA";
+  const metrics=nba?[["Shot attempts","field_goal_attempts"],["Three attempts","three_attempts"],["FT attempts","free_throw_attempts"]]:
+    [["Pass attempts","attempts"],["Carries","carries"],["Targets","targets"],["Red-zone carries","red_zone_carries"]];
+  const rows=metrics.filter(([,k])=>games.some(g=>Number.isFinite(g.stats[k]))).map(([name,k])=>[name,researchSample(games,k)]);
+  if(rows.length)group.append(statTable("Workload",["Per game · "+windowName,"Avg · recorded"],rows));
+  const fixture=contextFixture(d);
+  const split=[["Home","home"],["Away","away"]].map(([name,side])=>[name,researchSample(games.filter(g=>g.venue_side===side),key)]);
+  if(fixture){
+    const opp=fixture.opponent;
+    split.push(["vs "+opp,researchSample(games.filter(g=>g.opponent===opp),key)]);
+    const defense=d.context.defense?.[opp]||[];
+    const categories=nba?["Points"]:["Gross pass yds","Rush yds"];
+    if(defense.length){
+      const data=categories.map((title,i)=>[title,researchSample(defense.map(row=>({stats:row})),i)]);
+      group.append(statTable(opp+" season defense",[opp+" allowed","Avg · season"],data));
+    }
+    group.append(node("small",opp+" · "+fixture.date+" · Team defense covers all opponents. It does not measure this player's matchup.","muted"));
+  }
+  group.append(statTable("Player splits",[marketLabel(key),"Avg · recorded"],split));
+  const check=action("Review injury report",()=>{
+    const reports=$("profileReports");
+    reports.open=true;
+    reports.querySelector("summary")?.focus();
+    reports.scrollIntoView({block:"center"});
+  },"jump");
+  group.append(node("small",contextStatus(d,league),"contextStatus"),check);
+  return group;
+}

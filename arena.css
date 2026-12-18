@@ -3092,3 +3092,9 @@ body:has(#home.active) .lineLink {margin-left:auto}
 #installApp[hidden] {display:none}
 #profileBody .lastRecorded {display:block;margin:4px 0}
 #homeMatches > small {display:block;padding:8px}
+.workload,.guide3,.coverage3 {margin:12px 0;border:1px solid #39393d;background:#111216;border-radius:16px;padding:0 14px 8px;min-width:0;overflow-wrap:anywhere}
+:is(.workload,.guide3,.coverage3) summary {color:#ffda89;padding:13px 0;min-height:44px;cursor:pointer;font-size:15px;font-weight:800}
+:is(.workload,.guide3,.coverage3) small {display:block;color:#c3c6ce;font-size:13px;line-height:1.5;margin:6px 0}
+.workload .jump {min-height:44px}
+.workload .statTable {width:100%;table-layout:fixed;font-size:13px}
+.workload :is(td,th) {white-space:normal;overflow-wrap:anywhere}
