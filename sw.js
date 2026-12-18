@@ -22,7 +22,7 @@ self.addEventListener("install", (e) => {
           "./book-links.js?v=26",
           "./propline.js?v=41",
           "./books.js?v=37",
-          "./availability.js?v=40",
+          "./availability.js?v=41",
           "./desk.js?v=41",
           "./app.js?v=28",
           "./manifest.webmanifest",

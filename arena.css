@@ -3287,3 +3287,11 @@ body:has(#home.active) .lineLink {margin-left:auto}
   font-weight: 800;
   font-size: 18px;
 }
+#games .playerLink {
+  min-height: 48px;
+  scroll-margin-block: 110px;
+}
+.reportRows:focus-visible {
+  outline: 2px solid #ffcf68;
+  outline-offset: 2px;
+}

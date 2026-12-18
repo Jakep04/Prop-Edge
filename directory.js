@@ -1507,3 +1507,13 @@ async function profileHistory(p, league, index) {
     field.focus();
   };
 })();
+
+// A tab stop may be technically in the viewport but behind sticky navigation.
+$("seasonBoard").addEventListener("focusin", ({ target }) => {
+  if (!target.matches(".playerLink:focus-visible")) return;
+  const bounds = target.getBoundingClientRect();
+  const header = document.querySelector(".top").getBoundingClientRect();
+  const nav = document.querySelector(".quick").getBoundingClientRect();
+  if (bounds.top < header.bottom || bounds.bottom > (nav.top > innerHeight / 2 ? nav.top : innerHeight))
+    target.scrollIntoView({ block: "center" });
+});

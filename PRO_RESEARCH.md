@@ -45,3 +45,20 @@ The checked-in 17 December ledger has six cohorts without scored outcomes. [The 
 - Release the decoded event buffer before yielding. Serialize each cache row once and reject over 1,850,000 UTF-8 bytes within the atomic transaction. Load independent NFL roster and schedule files concurrently on the client. No increased polling. 17 local Worker tests passed. No live heap reduction, billing statement, latency percentile or deployment revision inferred from local results.
 - [Private beta](PRIVATE_BETA.md) requires approved deployment and real phones. After approval repeat the asset and migration checks, verify both league paths and inspect Cloudflare CPU, memory failures, SQLite writes, requests and free plan usage. Roll back through a reviewed revert with a fresh shell version and restore the prior Worker version separately. Preserve device data and the frozen ledger.
 - Keep saved preferences local and public research independent of identity. If monetization is approved later, map capabilities to existing boundaries (profile history, comparison, forward summaries and normalized quote reads). Enforce any future restricted capability in an authenticated Worker before retrieval and caching. Pages assets and local preferences cannot enforce access. Isolate private responses from public caches, require explicit consent for any sync, recheck provider commercial rights and run public-path parity and cross-account isolation tests before activation. No accounts, paywalls, analytics SDKs or billing code in this change.
+
+## Extended inspection and ledger rehearsal
+
+Another 54 Chromium observations covered roster, comparison picker and table, shortcuts, coverage, expanded injury reports, snapshots, Lab results and beta help for both sports at 320, 820 and 1440 px. The initial scan found a long report list lacking keyboard access and a partially occluded game link under the sticky header. The report is now a named keyboard region. PageDown advanced the list on Chromium and iPhone WebKit. The repeat scan found no overflow and 53 clean states. A desktop link can still be clipped partway through scrolling while Snapshots is open. The focused-link check moved the affected target from y=45 to y=421 below the 80px header and returned no axe findings. Test real screen reader focus and enlarged text before sign-off.
+
+Ran scripts/forward.js for 18 December on an isolated copy of data/forward.json using the public records in 5d549811. No write to the production ledger. Verified the resulting 12-cohort summary in the candidate Lab. Six markets had no scored observations yet. All 140 scored player-market records were for 17 December. These are correlated observations on a single date and do not demonstrate predictive accuracy. Each error below is in that market’s units.
+
+| Market | Scored | Model MAE | Repeat-last MAE |
+|---|---:|---:|---:|
+| NFL receiving yards | 14 | 22.13 | 27.36 |
+| NFL rushing yards | 7 | 11.46 | 13.43 |
+| NFL passing yards | 2 | 77.50 | 64.50 |
+| NBA points | 40 | 5.15 | 4.95 |
+| NBA rebounds | 39 | 2.12 | 2.51 |
+| NBA assists | 38 | 1.64 | 1.68 |
+
+The manual coverage workflow permits four runs per UTC day. Each full run makes one catalog and one bulk call per league. That is at most 16 additional requests for a combined configured maximum of 592 if both workflows run at their caps. Other uses of the same key are outside this count.
