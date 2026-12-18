@@ -35,20 +35,42 @@ test("installed Pages shell survives navigation during an origin outage", async 
     await expect
       .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))
       .toBeTruthy();
+    // Isolate cache inspection from WebKit's failing socket pool. Compare
+    // the same installed entries before and after the disconnected interaction.
+    const installedFiles = () =>
+      page.evaluate(async () => {
+        const names = await caches.keys();
+        const name = "prop-edge-v39";
+        if (!names.includes(name)) throw Error("Installed shell missing");
+        const cache = await caches.open(name);
+        return (await cache.keys()).map((r) => r.url).sort();
+      });
+    const before = await installedFiles();
+    expect(before).toContain(origin);
+    expect(
+      before.some(
+        (url) => url.includes("/data/") || url.includes("workers.dev"),
+      ),
+    ).toBe(false);
     down = true;
     await page.goto(origin + "?source=home", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#homeSearch")).toBeVisible();
     await page.locator("#nbaLoad").click();
     await expect(page.locator("#intelSport")).toHaveText("NBA");
-    expect(
-      await page.evaluate(async () => {
-        const cache = await caches.open("prop-edge-v39");
-        return (await cache.keys()).some(
-          (r) => r.url.includes("/data/") || r.url.includes("workers.dev"),
-        );
-      }),
-    ).toBe(false);
     await expect(page.locator(".tapOffer")).toHaveCount(0);
+    await expect(page.locator("#gamePreview")).toContainText(
+      "Schedule unavailable.",
+    );
+    // The page remains open. Restore origin reachability only after verifying
+    // offline UI, and do not reload or reinstall the worker.
+    down = false;
+    const after = await installedFiles();
+    expect(
+      after.some(
+        (url) => url.includes("/data/") || url.includes("workers.dev"),
+      ),
+    ).toBe(false);
+    expect(after).toEqual(before);
   } finally {
     server.close();
     server.closeAllConnections();
