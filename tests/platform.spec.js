@@ -229,3 +229,61 @@ test("slow second directory does not block search or replace the focused result"
     release();
   }
 });
+
+for (const league of ["NFL", "NBA"]) {
+  test(
+    league +
+      " start times follow the scheduled game across Home, Games and Parlay",
+    async ({ page }) => {
+      const day = new Date().toLocaleDateString("sv-SE", {
+        timeZone: "America/New_York",
+      });
+      const pairs =
+        league === "NFL"
+          ? [
+              ["NE", "NYJ"],
+              ["CHI", "BUF"],
+              ["SEA", "SF"],
+            ]
+          : [
+              ["Nets", "Bulls"],
+              ["Heat", "Lakers"],
+              ["Suns", "Jazz"],
+            ];
+      const games = pairs.map(([away, home], i) => [
+        day,
+        away,
+        home,
+        null,
+        null,
+        ["20:15", "13:00", null][i],
+      ]);
+      await page.setViewportSize({ width: 320, height: 680 });
+      await page.route("**/data/" + league.toLowerCase() + "/board.json", (r) =>
+        r.fulfill({ json: games }),
+      );
+      await page.goto("/");
+      if (league === "NBA") await page.click("#nbaLoad");
+      const times = ["1:00 PM ET", "8:15 PM ET", "Time TBD"];
+      await expect(page.locator("#gamePreview .gameTime")).toHaveText(times);
+      await page.locator(".previewGame").first().click();
+      await expect(page.locator(".matchState .gameTime")).toHaveText(times);
+      await fits(page);
+      await page.locator(".quick [data-page=parlay]").click();
+      const cards = page.locator(".slateGame");
+      await expect(cards.locator(".gameTime")).toHaveText(times);
+      await fits(page);
+      await cards.first().click();
+      await expect(page.locator("#parlayGames .gameTime")).toHaveText(
+        "1:00 PM ET",
+      );
+      expect(
+        await page.evaluate(() => [
+          easternStart("2026-12-20T01:15:00Z"),
+          easternStart("2026-09-10T00:15:00Z"),
+          easternStart("2026-12-20"),
+        ]),
+      ).toEqual(["2026-12-19 · 8:15 PM ET", "2026-09-09 · 8:15 PM ET", ""]);
+    },
+  );
+}

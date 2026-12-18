@@ -60,11 +60,13 @@ except Exception as err:
     )
 )
 from collect_nfl import SCHEDULE
+from start_times import nfl_times
 
 fixtures = []
-for r in csv_source(SCHEDULE):
-    if r["season"] != str(index["season"]) or r["game_type"] != "REG":
-        continue
+rows = [r for r in csv_source(SCHEDULE)
+        if r["season"] == str(index["season"]) and r["game_type"] == "REG"]
+times = nfl_times(rows)
+for r in rows:
     scores = [r[s + "_score"] for s in ("away", "home")]
     fixtures.append(
         [
@@ -76,6 +78,7 @@ for r in csv_source(SCHEDULE):
                 if all(x.isdigit() for x in scores)
                 else [None, None]
             ),
+            times[r["gameday"], r["away_team"], r["home_team"]],
         ]
     )
 assert len(fixtures) == 272

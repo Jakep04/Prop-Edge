@@ -963,7 +963,16 @@ async function renderBoard() {
   try {
     const games = await localJSON(league.toLowerCase() + "/board");
     if (league !== sport) return;
+    games.sort((a, b) => a[0].localeCompare(b[0]) ||
+      String(a[5] || "99:99").localeCompare(String(b[5] || "99:99")));
     slates.set(league, games);
+    scheduleTimes.set(league, new Map(games.map(([date, away, home, , , time]) =>
+      [eventLabel({date, away, home}), time]
+    )));
+    const profile = selectedProfile;
+    const subtitle = $("profileHero").querySelector("p");
+    if (subtitle && profile?.league === league && profile.nflData)
+      subtitle.textContent = [league, profile.team, nextMatchup(profile.nflData)].filter(Boolean).join(" · ");
     drawSchedule();
     const dates = [...new Set(games.map((g) => g[0]))];
     const days = document.createElement("select");
@@ -1015,6 +1024,8 @@ async function renderBoard() {
           }),
         ),
       );
+      const time = gameTime({league, date, away, home});
+      tile.append(node("span", time, "gameTime"));
       for (const team of [away, home]) {
         const line = node("strong", teamNames[team] || team);
         line.prepend(node("b", teamInfo(team).code, "clubCode"));
@@ -1026,7 +1037,7 @@ async function renderBoard() {
           " at " +
           (teamNames[home] || home) +
           " · " +
-          date,
+          date + " · " + time,
       );
       preview.append(tile);
     }
@@ -1056,6 +1067,7 @@ async function renderBoard() {
           : date < today
             ? "Score unavailable"
             : "Scheduled";
+        state.append(node("span", gameTime({ league, date, away, home }), "gameTime"));
         row.append(state);
         for (const team of [away, home]) {
           const b = document.createElement("button");

@@ -362,7 +362,7 @@ function fillLegs(target, picks, editable) {
       info.append(
         node(
           "small",
-          [p.matchup || p.event, p.book, priceText(p.price)]
+          [slipMatchup(p), p.book, priceText(p.price)]
             .filter(Boolean)
             .join(" · "),
           "muted",
@@ -523,7 +523,7 @@ function pickText() {
   return legs
     .map((p) =>
       [
-        p.matchup || p.event,
+        slipMatchup(p),
         p.name,
         pickLabel(p),
         p.book,

@@ -413,6 +413,10 @@ function drawBooks(panel, offers, restoring = false) {
     events.map(eventLabel),
     events.length > 1 ? "All games" : undefined,
   );
+  const displayNames = new Map(events.map(e => [eventLabel(e), timedEvent(e)]));
+  for (const option of game.options) {
+    if (displayNames.has(option.value)) option.text = displayNames.get(option.value);
+  }
   game.hidden = builder;
   if (!builder && game.value)
     offers = offers.filter((q) => eventLabel(quoteEvent(q)) === game.value);
@@ -532,7 +536,7 @@ function drawBooks(panel, offers, restoring = false) {
       title =
         first.playerName +
         " · " +
-        (events.length > 1 ? eventLabel(quoteEvent(first)) : first.team) +
+        (events.length > 1 ? timedEvent(quoteEvent(first)) : first.team) +
         " · " +
         marketLabel(first.market);
     const warning = designation(first.player, first.team, quoteEvent(first));
@@ -1005,6 +1009,32 @@ function reviewActions(info, p, index) {
 
 // The schedule is independent of the much smaller set of published prices.
 const slates = new Map();
+const scheduleTimes = new Map();
+// Schedule rows carry Eastern wall time. Keep it out of saved pick identity.
+function gameTime(game) {
+  const league = game.league || "NFL";
+  const value = scheduleTimes.get(league)?.get(eventLabel(game));
+  if (value !== undefined) return formatScheduleTime(value);
+  const [day, time] = easternStart(game.startsAt).split(" · ");
+  return day === game.date && time ? time : "Time TBD";
+}
+function formatScheduleTime(value) {
+  if (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+    const hour = Number(value.slice(0, 2));
+    return (hour % 12 || 12) + value.slice(2) + (hour < 12 ? " AM ET" : " PM ET");
+  }
+  return "Time TBD";
+}
+function timedEvent(event) {
+  return eventLabel(event) + " · " + gameTime(event);
+}
+function slipMatchup(p) {
+  const event = bookEvents().find(e => e.id === p.event && eventLabel(e) === p.matchup);
+  if (event) return timedEvent(event);
+  const league = p.playerId?.split?.("-")[0];
+  const time = scheduleTimes.get(league)?.get(p.matchup);
+  return time !== undefined ? p.matchup + " · " + formatScheduleTime(time) : p.matchup || p.event;
+}
 let chosenGame, slateDate, selectedDay;
 function matchGame(e, g) {
   return (
@@ -1083,7 +1113,7 @@ function drawSchedule() {
   const live = new Set(activeOffers.map(quoteEvent));
   for (const e of live) {
     if (!games.some((g) => matchGame(e, g)))
-      games.push({ date: e.date, away: e.away, home: e.home, league: sport });
+      games.push({ date: e.date, away: e.away, home: e.home, league: sport, startsAt: e.startsAt });
   }
   games.sort((a, b) => a.date.localeCompare(b.date));
   const priced = (g) => [...live].some((e) => matchGame(e, g)) || propLine.players(g).length > 0;
@@ -1159,7 +1189,7 @@ function drawSchedule() {
     const opt = new Option(
       (teamNames[g.away] || g.away) +
         " @ " +
-        (teamNames[g.home] || g.home) +
+        (teamNames[g.home] || g.home) + " · " + gameTime(g) +
         (priced(g) ? " · Props" : ""),
       String(i),
     );
@@ -1233,7 +1263,7 @@ function drawSchedule() {
     const count = new Set([...activeOffers.filter(q=>matchGame(quoteEvent(q),g)), ...propLine.players(g)].map(q=>q.player)).size;
     const footer = node("div",null,"guidedGameFooter");
     footer.append(node("small",selected?"Selected · Change game":priced(g)?"Props ›":g.score||"Research ›",priced(g)?"accent":"muted"),node("small",count?count+" players with lines":"Player profiles available"));
-    card.append(matchup,footer);
+    card.append(node("span", gameTime(g), "gameTime"), matchup,footer);
     list.append(card);
   }
   if (chosenGame) {
@@ -1251,7 +1281,7 @@ function drawSchedule() {
     const back = action("‹ Back to games", () => selectMatch(null, slateDate), "jump");
     const roster = matchupPlayers(chosenGame);
     roster.open = false;
-    root.replaceChildren(back, title, status, links, roster);
+    root.replaceChildren(back, title, node("span", gameTime(chosenGame), "gameTime"), status, links, roster);
   }
 }
 document.querySelectorAll(".tab").forEach((b) =>

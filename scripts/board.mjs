@@ -45,6 +45,13 @@ export function scores(payload) {
       return [];
     const pair = [g.visitor_team_score, g.home_team_score];
     if (!pair.every((x) => Number.isInteger(x) && x >= 0)) return [];
+    const stamp = g.datetime || g.date;
+    const time = typeof stamp === "string" && /(?:Z|[+-]\d\d:\d\d)$/.test(stamp) &&
+      Number.isFinite(Date.parse(stamp)) && eastern(new Date(stamp)) === gameDay(g)
+      ? new Date(stamp).toLocaleTimeString("en-US", {
+          timeZone: "America/New_York", hour: "numeric", minute: "2-digit",
+        }) + " ET · "
+      : "";
     return [
       away +
         " " +
@@ -54,6 +61,7 @@ export function scores(payload) {
         " " +
         pair[1] +
         " · " +
+        time +
         (g.status_state === "final" ? "Final" : "In progress at retrieval"),
     ];
   });

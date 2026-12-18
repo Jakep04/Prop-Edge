@@ -31,7 +31,7 @@ def rows(data):
 def build(season, roster, schedule, board, reports, stamp):
     week = str(roster["week"])
     games = {}
-    valid = {(date, a, h) for date, a, h, x, y in board if x is None and y is None}
+    valid = {(date, a, h) for date, a, h, x, y, *_ in board if x is None and y is None}
     release_day = datetime.fromisoformat(stamp).astimezone(ZoneInfo("America/New_York")).date()
     for g in schedule:
         if (g["season"], g["week"], g["game_type"]) != (str(season), week, "REG"):

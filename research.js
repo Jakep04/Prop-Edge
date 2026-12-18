@@ -279,7 +279,7 @@ function matchup(d, out) {
   select.className = "search";
   select.setAttribute("aria-label", "Scheduled opponent");
   for (const [date, a, h] of dates)
-    select.add(new Option(date + " · " + a + " at " + h, a === team ? h : a));
+    select.add(new Option(date + " · " + a + " at " + h + " · " + gameTime({league:d.credit ? "NBA" : "NFL",date,away:a,home:h}), a === team ? h : a));
   const today = new Date().toLocaleDateString("sv-SE", {
     timeZone: "America/New_York",
   });
@@ -646,7 +646,7 @@ function workloadContext(d, league, key, games, windowName) {
         "small",
         opp +
           " · " +
-          fixture.date +
+          fixture.date + " · " + gameTime({ ...fixture, league }) +
           " · Team defense covers all opponents. It does not measure this player's matchup.",
         "muted",
       ),

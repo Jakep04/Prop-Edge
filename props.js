@@ -130,10 +130,10 @@ function prepareSearch(league, index) {
   };
 }
 function nextMatchup(d) {
-  if (d.propEvent && currentOffers(d).length) return eventLabel(d.propEvent);
+  if (d.propEvent && currentOffers(d).length) return timedEvent(d.propEvent);
   if (d.selectedGame) {
     const { away, home, date } = d.selectedGame;
-    return (away === d.lastTeam ? "at " + home : "vs " + away) + " · " + date;
+    return (away === d.lastTeam ? "at " + home : "vs " + away) + " · " + date + " · " + gameTime(d.selectedGame);
   }
   const today = new Date().toLocaleDateString("sv-SE", {
     timeZone: "America/New_York",
@@ -143,7 +143,7 @@ function nextMatchup(d) {
   );
   if (!fixture || d.priorOnly) return "Historical records";
   const [date, a, h] = fixture;
-  return (a === d.lastTeam ? "at " + h : "vs " + a) + " · " + date;
+  return (a === d.lastTeam ? "at " + h : "vs " + a) + " · " + date + " · " + gameTime({league: d.credit ? "NBA" : "NFL", date, away:a, home:h});
 }
 function profileTabs(t) {
   const tabs = $("profileTabs");
@@ -596,7 +596,7 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
       books.append(
         node(
           "small",
-          eventLabel(d.propEvent) +
+          timedEvent(d.propEvent) +
             " · " +
             [
               ...new Set(

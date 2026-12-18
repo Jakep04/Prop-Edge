@@ -1,6 +1,7 @@
 """Validated regular-season NBA box scores. Only publish after both teams reconcile."""
 import csv, io, json, pathlib, urllib.request, datetime, os
 from collections import defaultdict
+from start_times import nba_time
 
 base="https://www.kaggle.com/api/v1/datasets/"
 slug="eoinamoore/historical-nba-data-and-player-box-scores"
@@ -26,10 +27,12 @@ for g in rows("Games"):
         for side,other in (("home","away"),("away","home")):
             defense[g[side+"teamName"]].append([int(g[other+"Score"])])
 fixtures={}
+times={}
 for r in rows(f"LeagueSchedule{year%100}_{(year+1)%100}"):
     gid=r["gameId"]
     if not gid.startswith(prefix):continue
     assert gid not in fixtures
+    times[gid]=nba_time(r)
     fixtures[gid]=[r["gameDateTimeEst"][:10],r["awayTeamName"],r["homeTeamName"]]
 assert len(fixtures)==1230 and len(defense)==30
 bios={r["personId"]:r for r in rows("Players")}
@@ -88,5 +91,5 @@ for gid,fixture in fixtures.items():
         scores=[int(g["awayScore"]),int(g["homeScore"])]
     else:
         scores=[None,None]
-    board.append(fixture+scores)
+    board.append(fixture+scores+[times[gid] if fixture==fixtures[gid] else None])
 (dest/"board.json").write_text(json.dumps(sorted(board),separators=(",",":")))
