@@ -362,3 +362,101 @@ test("expiry-only board omits storage metadata and expired ids", () => {
   ]);
   assert.equal(select(snapshot, null, now + 1).status, "unavailable");
 });
+
+test("agree on both NFL team components and verify external IDs", () => {
+  const p = {
+    ...player,
+    id: "00-0000001",
+    name: "Example Player",
+    confirmed: true,
+    week: 15,
+    last_recorded_team: "NYJ",
+    espnId: "123",
+  };
+  const c = indexRoster("NFL", { week: 15, players: [p] }, [
+    ["2026-12-17", "BUF", "NYJ"],
+  ]);
+  function match(team, description = p.name, player_id = "espn:123") {
+    const e = event(
+      [{ ...outcome, description, player_team: team, player_id }],
+      { key: "player_receptions" },
+    );
+    Object.assign(e, {
+      sport_key: "football_nfl",
+      home_team: "New York Jets",
+      away_team: "Buffalo Bills",
+    });
+    return normalize(e, c, now);
+  }
+  for (const label of ["NY Jets", "NYJ Jets", "New York Jets"])
+    assert.ok(match(label));
+  for (const label of [
+    "NY Giants",
+    "BUF Jets",
+    "NY Bills",
+    "Jets",
+    "NYJ",
+    "BUF Bills",
+  ])
+    assert.equal(match(label), undefined);
+  assert.ok(match("NY Jets", "E. Player"));
+  assert.equal(match("NY Jets", p.name, "espn:222"), undefined);
+  assert.equal(match(null, "E. Player"), undefined);
+});
+test("NBA IDs need a unique active listing and matching team for aliases", () => {
+  const o = {
+    ...outcome,
+    description: "Alternate spelling",
+    player_id: "nba:" + player.id,
+  };
+  assert.ok(normalize(event([o]), ctx, now));
+  for (const player_team of ["Boston Celtics", null])
+    assert.equal(
+      normalize(event([{ ...o, player_team }]), ctx, now),
+      undefined,
+    );
+  assert.equal(
+    normalize(
+      event([o]),
+      indexRoster(
+        "NBA",
+        { ...roster, players: [player, player] },
+        roster.fixtures,
+      ),
+      now,
+    ),
+    undefined,
+  );
+  assert.equal(
+    normalize(event([{ ...outcome, player_id: "nba:999" }]), ctx, now),
+    undefined,
+  );
+});
+
+test("an ID cannot substitute for a missing name, a retired player, or a different active name", () => {
+  const other = { ...player, name: "Other Athlete", id: "2345" };
+  const o = { ...outcome, player_id: "nba:2345" };
+  const c = indexRoster(
+    "NBA",
+    { ...roster, players: [player, other] },
+    roster.fixtures,
+  );
+  assert.equal(normalize(event([o]), c, now), undefined);
+  assert.equal(
+    normalize(event([{ ...o, description: "" }]), c, now),
+    undefined,
+  );
+  const stale = indexRoster(
+    "NBA",
+    { ...roster, players: [player, { ...other, last_date: "2024-01-01" }] },
+    roster.fixtures,
+  );
+  assert.equal(
+    normalize(
+      event([{ ...o, description: "Alternative Spelling" }]),
+      stale,
+      now,
+    ),
+    undefined,
+  );
+});
