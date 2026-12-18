@@ -3055,3 +3055,7 @@ body:has(#home.active) .lineLink {margin-left:auto}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after {scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+.splitFilter {display:flex;gap:4px;margin:10px 0;padding:4px;border-radius:15px;background:#101116;border:1px solid #34363c}
+.splitFilter button {flex:1;min-height:44px;background:transparent;color:#d5d8df;border:none;font-weight:750;border-radius:11px}
+.splitFilter button[aria-pressed=true] {color:#100e08;background:linear-gradient(115deg,#ffe39a,#f4bd57)}
+.splitFilter button:disabled {color:#96999e}

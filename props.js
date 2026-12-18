@@ -564,7 +564,7 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
       books.append(label);
     }
     if (d.propEvent.away)
-      books.append(node("small", eventLabel(d.propEvent) + " · The Odds API"));
+      books.append(node("small", eventLabel(d.propEvent) + " · " + [...new Set(offers.map(q=>q.source==="PropLine"?"PropLine":"The Odds API"))].join(" / ")));
     if (reference) selectors[0].value = String(offers.indexOf(reference));
     detail.append(books);
   }
@@ -576,7 +576,15 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
     b.disabled = !windows[i][1].length;
     controls.append(b);
   });
-  detail.append(controls, metrics);
+  const split = venueFilter(logs, (sample) => {
+    for (const [i, pair] of windows.entries()) {
+      pair[1] = i===3 ? sample.filter(g=>g.date>=cutoff) : sample.slice(0,(i+1)*5);
+      controls.children[i].disabled = !pair[1].length;
+    }
+    if (!windows[active][1].length) active=0;
+    draw();
+  });
+  detail.append(split, controls, metrics);
   function draw() {
     const [windowName, games] = windows[active];
     const used = new Set();

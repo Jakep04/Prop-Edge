@@ -239,7 +239,7 @@ renderProfile=function(t){
  out.append(svg);add(finite.length+'/'+games.length+' recorded · oldest first');
  }else add('No recorded values available.');
  }
- if(t==='Game Log'){gameRows(d,k,out);return}
+ if(t==='Game Log'){filteredLogs(d,k,out);return}
  if(t==='Splits'){splitRows(d,k,out);return}
  if(!Object.keys(d.regular_season_summaries[k]).length)add('Incomplete coverage · see Game Log');
  showAverages(d.regular_season_summaries[k],out,t);

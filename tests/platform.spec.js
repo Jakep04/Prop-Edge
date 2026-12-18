@@ -22,3 +22,23 @@ test("cross-sport keyboard search and permanent navigation",async({page})=>{
  await expect(field).toHaveValue("");
  await fits(page);
 });
+async function player(page,name="Josh Allen"){
+ await page.goto("/");
+ await page.locator("#homeSearch").fill(name);
+ await page.locator("#homeMatches .playerLink").first().click();
+ await expect(page.locator("#profile.active")).toBeVisible();
+}
+test("venue filters use actual log rows for both sports",async({page})=>{
+ for(const [name,key] of [["Josh Allen","passing_yards"],["Luka Doncic","points"]]){
+ await player(page,name);
+ await page.locator('[data-market="'+key+'"]').click();
+ await page.locator(".marketDetail .splitFilter").getByText("Away").click();
+ const count=await page.evaluate(()=>selectedProfile.nflData.games.filter(g=>g.venue_side==="away").length);
+ expect(count).toBeGreaterThan(0);
+ await expect(page.locator(".marketDetail .bars button").first()).toBeVisible();
+ await page.locator("#profileTabs").getByText("Game Log").click();
+ await page.locator("#profileBody .splitFilter").getByText("Away").click();
+ await expect(page.locator("#profileBody tbody tr")).toHaveCount(count);
+ await fits(page);
+ }
+});

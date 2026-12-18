@@ -423,3 +423,31 @@ function fillMarkets(select, keys) {
     groups.get(label).append(new Option(marketLabel(k), k));
   }
 }
+
+// Apply the split before the lookback. Unknown venues only belong to All.
+function venueFilter(games, change) {
+  const group = node("div", null, "splitFilter");
+  group.setAttribute("role","group");
+  group.setAttribute("aria-label","Game location");
+  for (const side of ["All","Home","Away"]) {
+    const sample = games.filter(g=>side==="All" || g.venue_side===side.toLowerCase());
+    const button = action(side,()=>{
+      for(const child of group.children)child.setAttribute("aria-pressed",String(child===button));
+      change(sample);
+    });
+    button.disabled=!sample.length;
+    button.setAttribute("aria-pressed",String(side==="All"));
+    group.append(button);
+  }
+  return group;
+}
+function filteredLogs(d,k,out){
+  const rows=node("div");
+  function draw(games){
+    rows.replaceChildren();
+    rows.append(node("small",games.filter(g=>Number.isFinite(g.stats[k])).length+" of "+games.length+" recorded","muted"));
+    gameRows({...d,games},k,rows);
+  }
+  out.append(venueFilter(d.games,draw),rows);
+  draw(d.games);
+}
