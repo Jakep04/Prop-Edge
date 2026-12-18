@@ -13,6 +13,7 @@ for r in csv_source(url):
     players.append(
         dict(
             id=pid,
+            espnId=r["espn_id"] if (r.get("espn_id") or "").isdigit() else None,
             name=r["full_name"],
             last_recorded_team=r["team"],
             position=r["position"],

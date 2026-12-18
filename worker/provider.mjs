@@ -45,7 +45,22 @@ function shape(o, m, stat) {
 export function indexRoster(league, roster, fixtures) {
   const players = new Map(),
     aliases = new Map(),
-    inactive = new Set();
+    inactive = new Set(),
+    byId = new Map(),
+    external = new Map();
+  for (const p of roster.players) {
+    if (!p.id) continue;
+    const id =
+      league === "NBA"
+        ? "nba:" + p.id
+        : /^\d+$/.test(p.espnId || "")
+          ? "espn:" + p.espnId
+          : null;
+    if (!id) continue;
+    // Duplicate IDs, including an inactive listing, cannot disambiguate.
+    byId.set(id, byId.has(id) ? null : p);
+    external.set(p, id);
+  }
   for (const p of roster.players) {
     if (
       !p.id ||
@@ -66,7 +81,7 @@ export function indexRoster(league, roster, fixtures) {
     if (!aliases.has(base)) aliases.set(base, []);
     aliases.get(base).push(p);
   }
-  return { league, players, aliases, inactive, fixtures };
+  return { league, players, aliases, inactive, fixtures, byId, external };
 }
 export function normalize(e, ctx, now) {
   const note = (reason) => {
@@ -98,6 +113,21 @@ export function normalize(e, ctx, now) {
   }
   const [, away, home] = games[0];
   const byPlayer = new Map();
+  // The fixture still needs the full canonical names. A player's team can
+  // also use an exact code AND nickname, never a nickname or code alone.
+  const labels = new Map(
+    [away, home].map((team) => {
+      const full = team === away ? e.away_team : e.home_team;
+      const names = new Set([full]);
+      if (league === "NFL") {
+        const mascot = teams[team].split(" ").at(-1);
+        names.add(team + " " + mascot);
+        if (team === "NYJ" || team === "NYG") names.add("NY " + mascot);
+        if (team === "LAC") names.add("LA Chargers");
+      }
+      return [team, names];
+    }),
+  );
   for (const b of e.bookmakers) {
     if (!Object.hasOwn(books, b.key) || b.fee_rule || b.same_prices_as)
       continue;
@@ -124,6 +154,7 @@ export function normalize(e, ctx, now) {
         )
           continue;
         const [name, side, line, alt, format] = parsed;
+        if (!clean(name)) continue;
         const market = markets[league][stat] + (m.period ? "_" + m.period : "");
         let candidates = players.get(clean(name));
         if (!candidates && o.player_team && !ctx.inactive.has(clean(name)))
@@ -134,13 +165,27 @@ export function normalize(e, ctx, now) {
                 clean(p.name) === baseName(name) ||
                 clean(name) === baseName(p.name),
             );
+        const knownId = ctx.byId.has(o.player_id);
+        const identity = ctx.byId.get(o.player_id);
+        const nameMissing = !candidates?.length;
+        if (
+          nameMissing &&
+          identity &&
+          o.player_team &&
+          !ctx.inactive.has(clean(name)) &&
+          players.get(clean(identity.name))?.includes(identity)
+        )
+          candidates = [identity];
         const matches = candidates?.filter((p) => {
           const team = p.last_recorded_team;
           return (
             [away, home].includes(team) &&
+            (!knownId || p === identity) &&
+            (!o.player_id ||
+              !ctx.external.has(p) ||
+              o.player_id === ctx.external.get(p)) &&
             (league !== "NBA" || p.records > 0 || !!o.player_team) &&
-            (!o.player_team ||
-              o.player_team === (team === away ? e.away_team : e.home_team))
+            (!o.player_team || labels.get(team).has(o.player_team))
           );
         });
         if (matches?.length !== 1) {
@@ -153,10 +198,26 @@ export function normalize(e, ctx, now) {
             !candidates.some((p) => [away, home].includes(p.last_recorded_team))
           )
             note("outsideFixture");
+          else if (
+            candidates.some(
+              (p) =>
+                labels.get(p.last_recorded_team)?.has(o.player_team) ||
+                !o.player_team,
+            )
+          )
+            note("identityConflict");
           else note("teamMismatch");
           continue;
         }
-        if (ctx.audit && !players.has(clean(name))) note("suffixResolved");
+        if (ctx.audit) {
+          if (nameMissing) note("idResolved");
+          else if (!players.has(clean(name))) note("suffixResolved");
+          if (
+            o.player_team &&
+            ![e.home_team, e.away_team].includes(o.player_team)
+          )
+            note("abbreviatedTeam");
+        }
         if (matches[0].records === 0) note("noHistory");
         note("matched");
         const id = matches[0].id;
