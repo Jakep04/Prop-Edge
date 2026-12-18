@@ -22,3 +22,18 @@ test("workload uses independent denominators and exact fixture injuries",async({
  await expect(page.locator("#profileReports")).toHaveAttribute("open","");
  }
 });
+test("mode preference preserves window, line and manual disclosures",async({page})=>{
+ await open(page);
+ await page.locator(".ranges").getByText("L10").click();
+ const mode=page.getByLabel("Research mode");
+ await expect(mode).toHaveValue("Simple");
+ await mode.selectOption("Advanced");
+ await expect(page.locator(".workload")).toHaveAttribute("open","");
+ await expect(page.locator(".workload")).toContainText("Previous");
+ await expect(page.locator(".ranges [aria-pressed=true]")).toHaveText("L10");
+ await open(page);
+ await expect(mode).toHaveValue("Advanced");
+ await expect(page.locator(".edgeBreakdown")).toHaveAttribute("open","");
+ await mode.selectOption("Simple");
+ await expect(page.locator(".edgeBreakdown")).not.toHaveAttribute("open","");
+});

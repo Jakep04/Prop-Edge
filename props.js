@@ -227,6 +227,22 @@ function currentOffers(d, now = Date.now(), ingest = false, research = false) {
   );
 }
 let expiryTimer;
+let researchMode;
+function modeControl(root){
+ researchMode ??= readList("mode",x=>["Simple","Advanced"].includes(x))[0] || "Simple";
+ const label=node("label","Research mode","mode3");
+ const select=node("select",null,"search");
+ for(const item of ["Simple","Advanced"])select.add(new Option(item,item));
+ select.value=researchMode;
+ select.onchange=()=>{
+   researchMode=select.value;
+   persist("mode",[researchMode]);
+   for(const panel of root.querySelectorAll(".workload,.edgeBreakdown,.historyTest"))
+     panel.open=researchMode==="Advanced";
+ };
+ label.append(select);
+ return label;
+}
 function renderMarkets(profile, root) {
   clearTimeout(expiryTimer);
   const d = profile.nflData;
@@ -294,6 +310,7 @@ function renderMarkets(profile, root) {
   const rows = new Map();
   let opened = null;
   const feature = node("div", null, "featureLinks");
+  root.append(modeControl(root));
   if (featuredKeys.length) root.append(node("h3", "Featured props"), feature);
   const head = node("div", null, "marketTitle");
   head.append(
@@ -727,7 +744,12 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
       );
     }
     const venue = split.querySelector('[aria-pressed="true"]').textContent;
-    metrics.append(workloadContext(d,selectedProfile.league,key,games,windowName));
+    const workload=workloadContext(d,selectedProfile.league,key,games,windowName);
+    if (windowName!=="Season" && games.length && filteredLogsForMarket.length>games.length){
+      const previous=filteredLogsForMarket.slice(games.length,2*games.length);
+      workload.append(node("small","Previous "+previous.length+" matching games · "+marketLabel(key)+" avg · "+researchSample(previous,key),"muted"));
+    }
+    metrics.append(workload);
     metrics.append(edgeBreakdown(games, key, ref, windowName, venue));
     if (ref) {
       offerActions(
@@ -748,7 +770,10 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
     }
     const tests = node("div");
     researchActions(d, key, tests, (text) => tests.append(node("p", text)));
-    metrics.append(disclosure("Historical tests", tests));
+    const history=disclosure("Historical tests",node("small","Uses all regular-season records across venues, independent of the chart filter.","muted"),tests);
+    history.classList.add("historyTest");
+    metrics.append(history);
+    if(researchMode==="Advanced")for(const item of [history,workload,metrics.querySelector(".edgeBreakdown")])item.open=true;
   }
   draw();
 }
