@@ -47,7 +47,11 @@ const root = new URL(self.registration.scope);
 async function shellResponse(request, navigation) {
   const cache = await caches.open(CACHE);
   const fallback = () => cache.match(navigation ? root.href : request);
-  if (self.navigator.onLine === false) {
+  // During an outage WebKit can report online even as origin connections drop.
+  // Load the exact installed script/style version as one consistent shell.
+  const url = new URL(request.url);
+  const versioned = /\.(js|css)$/.test(url.pathname) && url.searchParams.has("v");
+  if (versioned || self.navigator.onLine === false) {
     const hit = await fallback();
     if (hit) return hit;
   }

@@ -3068,3 +3068,11 @@ body:has(#home.active) .lineLink {margin-left:auto}
 .formSheet .statTable :is(td,th):first-child {width:31%;text-align:left}
 .formSheet .statTable :is(td,th):nth-child(2) {width:10%}
 .formSheet .jump {padding:0;min-height:44px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+#seasonBoard article > .jump {min-height:44px;padding:8px}
+#home .pulseStats > div {white-space:nowrap;flex-shrink:0}
+#home .pulseStats svg {min-width:0}
+@media(max-width:560px){
+ #home .pulseStats {gap:6px}
+ #home .pulseStats small {display:block;margin:2px 0 0}
+ #home .pulseCard {grid-template-columns:minmax(0,1fr) 36%}
+}
