@@ -829,8 +829,7 @@ function drawDirectory(more = false) {
           await expandNFL(d);
         } else if (p.previous) {
           await expandNFL(d);
-          if (!d.games.length) throw Error();
-          d.period = String(index.season - 1);
+          if (d.games.length) d.period = String(index.season - 1);
         }
         d.lastTeam = p.last_recorded_team;
         d.selectedGame = origin?.game;

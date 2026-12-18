@@ -590,7 +590,7 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
     }
     if (ref) {
       offerActions(d, key, metrics, ref, eligible, windowName);
-      hitTable(d, key, ref.line, metrics);
+      hitTable(d, key, ref.line, metrics, ref.format);
     }
     const tests = node("div");
     researchActions(d, key, tests, (text) => tests.append(node("p", text)));

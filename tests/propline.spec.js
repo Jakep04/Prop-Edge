@@ -200,3 +200,34 @@ for (const league of ["NBA", "NFL"])
       await expect(page.locator("#slipSize")).toHaveText("1");
     },
   );
+
+test("licensed box-score combinations do not treat missing values as zero", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const value = await page.evaluate(() => {
+    const keys = [
+      "points",
+      "rebounds",
+      "assists",
+      "steals",
+      "blocks",
+      "field_goals",
+      "threes",
+    ];
+    const prefix = ["test", "team", "opponent", "home"];
+    return nbaGameLogs({ keys }, [
+      [...prefix, 10, 11, 9, 2, 0, 4, 2],
+      [...prefix, 12, null, 10, 1, 0, null, 2],
+    ]).map((g) => g.stats);
+  });
+  expect(value[0]).toMatchObject({
+    double_double: 1,
+    triple_double: 0,
+    points_rebounds: 21,
+    twos_made: 2,
+  });
+  expect(value[1].double_double).toBeUndefined();
+  expect(value[1].twos_made).toBeUndefined();
+  expect(value[1].points_rebounds).toBeNull();
+});

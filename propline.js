@@ -229,27 +229,38 @@ const propLine = (() => {
               events.push(event);
             }
             if (Date.parse(event.startsAt) > start) event.startsAt = g.startsAt;
+            // Index this player's offers by book, period-aware market and side.
+            // Keep an exact primary selection link ahead of an unlinked duplicate.
+            const buckets = new Map();
+            const bucket = (q) => [q.bookId, q.market, q.side].join("/");
+            const other = [];
+            for (const q of event.offers) {
+              if (q.player !== player) {
+                other.push(q);
+                continue;
+              }
+              const key = bucket(q);
+              if (!buckets.has(key)) buckets.set(key, []);
+              buckets.get(key).push(q);
+            }
             for (const q of offers) {
-              // Never borrow a primary provider's selection ID or replace a valid deep link.
+              const key = bucket(q),
+                rows = buckets.get(key) || [];
               const conflict = (x) =>
-                x.player === player &&
-                x.bookId === q.bookId &&
-                x.market === q.market &&
-                x.side === q.side &&
-                (x.line === q.line || (!x.alternate && !q.alternate));
-              const prior = event.offers.filter(conflict);
+                x.line === q.line || (!x.alternate && !q.alternate);
               if (
-                prior.some(
+                rows.some(
                   (x) =>
+                    conflict(x) &&
                     Date.parse(x.expiresAt) > Date.now() &&
                     (x.destination?.kind === "selection" ||
                       Date.parse(x.updatedAt) >= Date.parse(q.updatedAt)),
                 )
               )
                 continue;
-              event.offers = event.offers.filter((x) => !conflict(x));
-              event.offers.push(q);
+              buckets.set(key, [...rows.filter((x) => !conflict(x)), q]);
             }
+            event.offers = other.concat(...buckets.values());
           }
           if (game.players.length) list.push(game);
         }
@@ -311,7 +322,8 @@ async function openLabResearch() {
     if (
       selectedProfile?.league === league &&
       selectedProfile.nflData?.id &&
-      selectedProfile.nflData.id !== labSelection?.id
+      (selectedProfile.nflData.id !== labSelection?.id ||
+        selectedProfile.market !== labSelection?.key)
     )
       loadLabPlayer(league, selectedProfile.nflData.id, selectedProfile.market);
     return;

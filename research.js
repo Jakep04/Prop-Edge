@@ -144,7 +144,7 @@ function showAverages(windows, out, tab) {
     tab === "Advanced" ? table : disclosure("Median, spread & range", table),
   );
 }
-function hitTable(d, key, line, out) {
+function hitTable(d, key, line, out, format) {
   const games = d.games.filter((g) => g.season_type === "REG");
   const rows = [];
   let partial = false;
@@ -164,7 +164,7 @@ function hitTable(d, key, line, out) {
       "All windows · Last " + games.length,
       statTable(
         "Historical hit rates",
-        ["Games", "Over", "Under", "Push"],
+        ["Games", format ? "Yes" : "Over", format ? "No" : "Under", "Push"],
         rows,
       ),
     ),
@@ -355,8 +355,7 @@ function researchActions(d, key, out, add, line) {
 if (typeof module !== "undefined") module.exports = { backtest, summarize };
 
 function sideLabel(q) {
-  if(q.format==="binary") return q.side==="Under"?"No":"Yes";
-  if(q.format==="milestone") return q.side==="Under"?"No":"Yes";
+  if(q.format==="binary" || q.format==="milestone") return q.side==="Under"?"No":"Yes";
   return q.side || "Over";
 }
 function thresholdLabel(q) {
