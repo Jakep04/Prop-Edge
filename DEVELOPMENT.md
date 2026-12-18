@@ -261,3 +261,9 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Eight Worker unit tests and four focused browser cases including dual-source deduplication, exact alternates and provider failure passed. See GitHub checks for the full regression suite.
 - [ ] Check production Pages after approved merge and verify on a physical iPhone. Billing history was outside the scoped OAuth grant. Keep monitoring Cloudflare Free quotas.
 - [x] Rechecked a live NFL profile with two name matches and an NBA profile with 15 prop categories. Confirmed records now win exact-name ties and both listings remain selectable. Combined the matchup picker across sources, wrapped stat controls and prioritized current quotes. Both profile and builder checks passed with the real Worker in WebKit emulation and Chromium.
+
+## Post-PR 33 audit • 2026-12-18
+- [x] Compare actual free market inventory with normalization and sample production UI. See [audit](POST_INTEGRATION_AUDIT.md).
+- [x] Preserve scorer, milestone and period labels, add automatic research and guard operator quota.
+- [ ] Resolve conflicting NFL team evidence and confirm expanded Worker resource use before release.
+- [ ] Verify the v37 production cache and all live display paths after approved rollout. Verify any future sportsbook handoff on device.
