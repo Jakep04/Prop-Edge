@@ -7,9 +7,7 @@ test("installed Pages shell survives navigation during an origin outage", async 
   page,
   baseURL,
 }) => {
-  let down = false;
   const server = http.createServer(async (req, res) => {
-    if (down) return req.socket.destroy();
     const path = req.url.slice("/Prop-Edge".length);
     if (!req.url.startsWith("/Prop-Edge/")) return res.writeHead(404).end();
     try {
@@ -52,7 +50,14 @@ test("installed Pages shell survives navigation during an origin outage", async 
         (url) => url.includes("/data/") || url.includes("workers.dev"),
       ),
     ).toBe(false);
-    down = true;
+    // Shut the listener down cleanly. Resetting each individual socket while
+    // WebKit still has active requests conflates socket errors with storage failure.
+    await page.waitForLoadState("networkidle");
+    await new Promise((resolve) => {
+      server.close(resolve);
+      server.closeIdleConnections();
+    });
+    expect(server.listening).toBe(false);
     await page.goto(origin + "?source=home", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#homeSearch")).toBeVisible();
     await page.locator("#nbaLoad").click();
@@ -61,9 +66,8 @@ test("installed Pages shell survives navigation during an origin outage", async 
     await expect(page.locator("#gamePreview")).toContainText(
       "Schedule unavailable.",
     );
-    // The page remains open. Restore origin reachability only after verifying
-    // offline UI, and do not reload or reinstall the worker.
-    down = false;
+    // Check the identical cache while the origin is still completely offline.
+    await page.waitForLoadState("networkidle");
     const after = await installedFiles();
     expect(
       after.some(
@@ -72,7 +76,7 @@ test("installed Pages shell survives navigation during an origin outage", async 
     ).toBe(false);
     expect(after).toEqual(before);
   } finally {
-    server.close();
+    if (server.listening) server.close();
     server.closeAllConnections();
   }
 });
