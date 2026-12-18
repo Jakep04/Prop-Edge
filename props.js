@@ -576,7 +576,9 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
     b.disabled = !windows[i][1].length;
     controls.append(b);
   });
+  let filteredLogsForMarket=logs;
   const split = venueFilter(logs, (sample) => {
+    filteredLogsForMarket=sample;
     for (const [i, pair] of windows.entries()) {
       pair[1] = i===3 ? sample.filter(g=>g.date>=cutoff) : sample.slice(0,(i+1)*5);
       controls.children[i].disabled = !pair[1].length;
@@ -699,9 +701,11 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
         ),
       );
     }
+    const venue=split.querySelector('[aria-pressed="true"]').textContent;
+    metrics.append(edgeBreakdown(games,key,ref,windowName,venue));
     if (ref) {
-      offerActions(d, key, metrics, ref, eligible, windowName);
-      hitTable(d, key, ref.line, metrics, ref.format);
+      offerActions(d, key, metrics, ref, eligible, venue==="All"?windowName:venue+" "+windowName);
+      hitTable({...d,games:filteredLogsForMarket}, key, ref.line, metrics, ref.format);
     }
     const tests = node("div");
     researchActions(d, key, tests, (text) => tests.append(node("p", text)));

@@ -451,3 +451,32 @@ function filteredLogs(d,k,out){
   out.append(venueFilter(d.games,draw),rows);
   draw(d.games);
 }
+
+function edgeBreakdown(games,key,quote,windowName,venue){
+  const rows=games.filter(g=>Number.isFinite(g.stats[key]));
+  const values=rows.map(g=>g.stats[key]).sort((a,b)=>a-b);
+  if(!values.length)return null;
+  const n=values.length;
+  const median=(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2;
+  const panel=disclosure("Edge breakdown");
+  panel.classList.add("edgeBreakdown");
+  panel.append(node("p",windowName+" · "+venue+" · "+n+"/"+games.length+" recorded"));
+  const tiles=node("div",null,"edgeTiles");
+  for(const [label,value] of [["Average",average(values)],["Median",median],["Low",values[0]],["High",values[n-1]]]){
+    const tile=node("div");
+    tile.append(node("small",label),node("strong",compactStat(value)));
+    tiles.append(tile);
+  }
+  panel.append(tiles);
+  if(quote){
+    const {Over,Under,Push}=grades(rows,key,quote.line);
+    const hits=quote.side==="Under"?Under:Over;
+    panel.append(node("p",quote.book+" · "+pickLabel(quote)+" · "+hits+"/"+n+" hits · "+Push+" pushes"));
+    if(!quote.format){
+      const gap=median-quote.line;
+      panel.append(node("p","Median vs line · "+(gap>0?"+":"")+compactStat(gap)));
+    }
+  }else panel.append(node("p","No current line for comparison."));
+  panel.append(node("small","Historical sample only. No predictive probability or injury adjustment. Pushes stay in the sample. Missing values are excluded.","muted"));
+  return panel;
+}

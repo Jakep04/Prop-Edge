@@ -130,3 +130,23 @@ test("saved slip labels survive reload and removal can be undone",async({page})=
  await expect(page.locator("#reviewCount")).toContainText("1 of 1");
  await fits(page);
 });
+test("edge breakdown separates pushes and excludes unavailable values",async({page})=>{
+ await player(page);
+ const line=await page.evaluate(()=>{
+   const logs=selectedProfile.nflData.games.filter(g=>g.season_type==="REG");
+   logs[1].stats.passing_yards=null;
+   return logs[0].stats.passing_yards;
+ });
+ await require("./offers")(page,[{line,side:"Under"}]);
+ await page.locator("[data-market=passing_yards]").click();
+ const edge=page.locator(".edgeBreakdown");
+ await edge.locator("summary").click();
+ await expect(edge).toContainText("4/5 recorded");
+ const expected=await page.evaluate(line=>{
+ const values=selectedProfile.nflData.games.filter(g=>g.season_type==="REG").slice(0,5).map(g=>g.stats.passing_yards).filter(Number.isFinite);
+ return values.filter(x=>x<line).length+"/4 hits · "+values.filter(x=>x===line).length+" pushes";
+ },line);
+ await expect(edge).toContainText(expected);
+ await expect(edge).toContainText("No predictive probability");
+ await fits(page);
+});
