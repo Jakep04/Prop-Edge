@@ -85,20 +85,28 @@ export function select(snapshot, id, now = Date.now()) {
   const result = [];
   for (const g of games) {
     if (!(Date.parse(g.startsAt) > now)) continue;
-    const { players, ...fixture } = g;
+    const { players, expires, ...fixture } = g;
     const valid = (r) => r[5] <= now && now - r[5] < 600000;
     if (!id) {
-      const ids = Object.keys(players).filter((p) => players[p].some(valid));
+      const ids = expires
+        ? Object.keys(expires).filter((p) => expires[p] > now)
+        : Object.keys(players).filter((p) => players[p].some(valid));
       if (ids.length) result.push({ ...fixture, ids });
     } else {
       const offers = players[id]
         ?.filter(valid)
-        .map(([market, bookId, side, line, price, t, alternate]) => ({
+        .map(([market, bookId, side, line, price, t, alternate, format]) => ({
+          ...(format ? { format } : {}),
           market,
           bookId,
           book: books[bookId],
-          side,
-          line,
+          side: format ? (side === "Over" ? "Yes" : "No") : side,
+          line:
+            format === "binary"
+              ? null
+              : format === "milestone"
+                ? line + 0.5
+                : line,
           price,
           updatedAt: new Date(t).toISOString(),
           alternate,
@@ -128,7 +136,11 @@ export async function route(request, env) {
   if (request.method !== "GET") return reply(405, { error: "method" });
   if (url.pathname === "/health" && !url.search)
     return reply(200, { service: "propedge-api-sky-f722", version: 1 });
-  if (request.headers.get("Origin") !== origin)
+  const destination = request.headers.get("Sec-Fetch-Dest");
+  if (
+    request.headers.get("Origin") !== origin ||
+    (destination && destination !== "empty")
+  )
     return reply(403, { error: "origin" });
   headers["Access-Control-Allow-Origin"] = origin;
   const m = url.pathname.match(

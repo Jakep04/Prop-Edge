@@ -130,7 +130,8 @@ const propLine = (() => {
               !p ||
               ![g.away, g.home].includes(p.last_recorded_team) ||
               !(nba
-                ? p.records > 0 &&
+                ? Number.isInteger(p.records) &&
+                  p.records >= 0 &&
                   p.last_date >= roster.season + "-10-01" &&
                   p.last_date <= roster.asof
                 : p.confirmed && p.week === roster.week)
@@ -153,9 +154,32 @@ const propLine = (() => {
                 x.player === player &&
                 x.startsAt === g.startsAt,
             );
-            if (!Array.isArray(detail?.offers)) continue;
+            // A temporary failure must not remove the player or the retry path.
+            if (!Array.isArray(detail?.offers)) {
+              game.players.push(who);
+              continue;
+            }
             const offers = [];
-            for (const q of detail.offers) {
+            for (const raw of detail.offers) {
+              // Keep the book wording. Half steps are internal grading cuts for
+              // integer events only, never a quoted line for Yes/No or N+.
+              let q = raw;
+              if (raw.format) {
+                if (!["Yes", "No"].includes(raw.side)) continue;
+                if (
+                  raw.format === "binary"
+                    ? raw.line !== null
+                    : raw.format !== "milestone" ||
+                      !Number.isSafeInteger(raw.line) ||
+                      raw.line < 1
+                )
+                  continue;
+                q = {
+                  ...raw,
+                  side: raw.side === "Yes" ? "Over" : "Under",
+                  line: raw.format === "binary" ? 0.5 : raw.line - 0.5,
+                };
+              }
               const time = Date.parse(q.updatedAt);
               if (
                 !(time <= Date.now() && Date.now() - time < 600000) ||
@@ -179,6 +203,7 @@ const propLine = (() => {
                 book: q.book,
                 bookId: q.bookId,
                 market: q.market,
+                format: q.format,
                 side: q.side,
                 line: q.line,
                 price: q.price,
@@ -188,8 +213,8 @@ const propLine = (() => {
                 destination: null,
               });
             }
-            if (!offers.length) continue;
             game.players.push(who);
+            if (!offers.length) continue;
             let event = events.find((e) => e.id === id);
             if (!event) {
               event = {
@@ -204,27 +229,38 @@ const propLine = (() => {
               events.push(event);
             }
             if (Date.parse(event.startsAt) > start) event.startsAt = g.startsAt;
+            // Index this player's offers by book, period-aware market and side.
+            // Keep an exact primary selection link ahead of an unlinked duplicate.
+            const buckets = new Map();
+            const bucket = (q) => [q.bookId, q.market, q.side].join("/");
+            const other = [];
+            for (const q of event.offers) {
+              if (q.player !== player) {
+                other.push(q);
+                continue;
+              }
+              const key = bucket(q);
+              if (!buckets.has(key)) buckets.set(key, []);
+              buckets.get(key).push(q);
+            }
             for (const q of offers) {
-              // Never borrow a primary provider's selection ID or replace a valid deep link.
+              const key = bucket(q),
+                rows = buckets.get(key) || [];
               const conflict = (x) =>
-                x.player === player &&
-                x.bookId === q.bookId &&
-                x.market === q.market &&
-                x.side === q.side &&
-                (x.line === q.line || (!x.alternate && !q.alternate));
-              const prior = event.offers.filter(conflict);
+                x.line === q.line || (!x.alternate && !q.alternate);
               if (
-                prior.some(
+                rows.some(
                   (x) =>
+                    conflict(x) &&
                     Date.parse(x.expiresAt) > Date.now() &&
                     (x.destination?.kind === "selection" ||
                       Date.parse(x.updatedAt) >= Date.parse(q.updatedAt)),
                 )
               )
                 continue;
-              event.offers = event.offers.filter((x) => !conflict(x));
-              event.offers.push(q);
+              buckets.set(key, [...rows.filter((x) => !conflict(x)), q]);
             }
+            event.offers = other.concat(...buckets.values());
           }
           if (game.players.length) list.push(game);
         }
@@ -276,6 +312,152 @@ const propLine = (() => {
 })();
 
 // The lab uses a sportsbook threshold only as a reference for the user's sample.
+// Keep the optional calculator independent of verified research and prices.
+let labRequest = 0,
+  labSelection = null;
+async function openLabResearch() {
+  const box = $("labResearch"),
+    league = sport;
+  if (box.dataset.league === league && box.querySelector("select")) {
+    if (
+      selectedProfile?.league === league &&
+      selectedProfile.nflData?.id &&
+      (selectedProfile.nflData.id !== labSelection?.id ||
+        selectedProfile.market !== labSelection?.key)
+    )
+      loadLabPlayer(league, selectedProfile.nflData.id, selectedProfile.market);
+    return;
+  }
+  box.dataset.league = league;
+  labSelection = null;
+  const request = ++labRequest;
+  box.replaceChildren(node("small", "Loading player history…"));
+  try {
+    const index = await localJSON(
+      league === "NBA" ? "nba/index" : "nfl/profiles/index",
+    );
+    if (request !== labRequest || sport !== league) return;
+    const menu = node("select", null, "search");
+    menu.setAttribute("aria-label", "Research player");
+    menu.add(new Option("Choose a " + league + " player", ""));
+    for (const p of index.players.filter((p) => p.records !== 0))
+      menu.add(new Option(p.name + " · " + p.last_recorded_team, p.id));
+    box.replaceChildren(menu);
+    menu.onchange = () => {
+      const p = index.players.find((p) => p.id === menu.value);
+      if (p) loadLabPlayer(league, p.id);
+      else {
+        ++labRequest;
+        labSelection = null;
+        box.replaceChildren(menu);
+        drawLabQuotes();
+      }
+    };
+    if (selectedProfile?.league === league && selectedProfile.nflData?.id)
+      loadLabPlayer(league, selectedProfile.nflData.id, selectedProfile.market);
+  } catch {
+    if (request === labRequest) {
+      box.textContent = "Player history unavailable.";
+      box.removeAttribute("data-league");
+    }
+  }
+}
+async function loadLabPlayer(league, id, market, quote) {
+  const box = $("labResearch"),
+    request = ++labRequest;
+  const menu = box.querySelector('[aria-label="Research player"]');
+  labSelection = { league, id, key: market, quote };
+  drawLabQuotes();
+  if (menu) menu.value = id;
+  const report = node("div", "Loading verified games…");
+  box.replaceChildren(...(menu ? [menu] : []), report);
+  if (!quote && propLine.want(league, id)) loadBooks(true);
+  try {
+    const nba = league === "NBA";
+    const index = await localJSON(nba ? "nba/index" : "nfl/profiles/index");
+    const player = index.players.find((p) => p.id === id);
+    if (!player) throw Error();
+    const data = await localJSON(nba ? "nba/" + id : "nfl/profiles/" + id);
+    let games;
+    if (nba) {
+      if (data.length !== player.records) throw Error();
+      games = nbaGameLogs(index, data);
+    } else {
+      if (
+        data.id !== id ||
+        data.season !== index.season ||
+        data.retrieved_at !== index.retrieved_at
+      )
+        throw Error();
+      await expandNFL(data);
+      games = data.games.filter((g) => g.season_type === "REG");
+    }
+    if (request !== labRequest || league !== sport) return;
+    const keys = [
+      ...new Set(
+        games.flatMap((g) =>
+          Object.keys(g.stats).filter((k) => Number.isFinite(g.stats[k])),
+        ),
+      ),
+    ];
+    if (!keys.length) throw Error();
+    const select = node("select", null, "search"),
+      summary = node("div");
+    select.setAttribute("aria-label", "Research stat");
+    fillMarkets(select, keys);
+    if (keys.includes(market)) select.value = market;
+    report.replaceChildren(node("strong", player.name), select, summary);
+    select.onchange = () => {
+      const key = select.value;
+      const series = games.map((g) => g.stats[key]);
+      const values = series.slice(0, 10).filter(Number.isFinite);
+      const model =
+        games[0].date >= index.season + "-08-01" ? backtest(series) : null;
+      const forecast = model && model.mae < model.benchmark;
+      summary.replaceChildren(
+        node(
+          "p",
+          values.length
+            ? "Historical mean · " +
+                average(values).toFixed(2) +
+                " (" +
+                values.length +
+                " of last " +
+                Math.min(10, series.length) +
+                ")"
+            : "No recent observations",
+        ),
+        node(
+          "small",
+          forecast
+            ? "Experimental 5-game projection · " +
+                model.estimate.toFixed(2) +
+                " · " +
+                model.count +
+                " walk-forward tests · MAE " +
+                model.mae.toFixed(2)
+            : "Projection withheld · insufficient history or no improvement over last game",
+        ),
+      );
+      labSelection = { league, id, key, quote: key === market ? quote : null };
+      drawLabQuotes();
+    };
+    if (market && !keys.includes(market)) {
+      select.selectedIndex = -1;
+      summary.textContent =
+        "No verified history for " + marketLabel(market) + ".";
+      labSelection = { league, id, key: market, quote };
+      drawLabQuotes();
+    } else select.onchange();
+  } catch {
+    if (request === labRequest) {
+      report.textContent = "Verified player history unavailable.";
+      labSelection = { league, id, key: market, quote };
+      drawLabQuotes();
+    }
+  }
+}
+
 function drawLabQuotes() {
   const input = $("manualName");
   if (!input) return;
@@ -286,8 +468,19 @@ function drawLabQuotes() {
     input.closest("label").before(box);
   }
   box.replaceChildren();
-  const offers = liveBooks().filter((q) => (q.league || "NFL") === sport);
-  if (!offers.length) return;
+  if (!$("projections").classList.contains("active")) return;
+  const selection = labSelection?.league === sport ? labSelection : null;
+  const offers = liveBooks().filter(
+    (q) =>
+      (q.league || "NFL") === sport &&
+      (!selection ||
+        (q.player === selection.id &&
+          (!selection.key || q.market === selection.key))),
+  );
+  if (!offers.length) {
+    box.textContent = "No current sportsbook lines.";
+    return;
+  }
   const pick = node("select", null, "search");
   pick.setAttribute("aria-label", "Sportsbook reference line");
   pick.add(new Option("Use a sportsbook line for comparison", ""));
@@ -304,14 +497,31 @@ function drawLabQuotes() {
     if (!q || !liveBooks().includes(q)) return;
     $("logs").value = "";
     input.value = q.playerName + " · " + marketLabel(q.market);
-    $("line").value = q.line;
+    $("line").value = q.format ? "" : q.line;
+    loadLabPlayer(sport, q.player, q.market, q);
     $("line").dispatchEvent(new Event("input"));
   };
+  const prior = selection?.quote;
+  const match =
+    prior &&
+    offers.find(
+      (q) =>
+        q.event === prior.event &&
+        q.bookId === prior.bookId &&
+        q.line === prior.line &&
+        q.side === prior.side &&
+        q.price === prior.price,
+    );
+  if (match) pick.value = String(offers.indexOf(match));
   box.append(
     pick,
     node(
       "small",
-      "Reference only · Enter game values to calculate a historical average.",
+      match
+        ? "Sportsbook · " + quoteLabel(match)
+        : prior
+          ? "Line changed or expired · select again"
+          : "Sportsbook comparison · select a line",
     ),
   );
 }

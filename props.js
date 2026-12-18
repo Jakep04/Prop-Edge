@@ -244,6 +244,7 @@ function renderMarkets(profile, root) {
     async () => {
       refresh.disabled = true;
       refresh.textContent = "Checking…";
+      propLine.want(profile.league,d.id);
       const events = bookEvents(await loadBooks(true));
       if (selectedProfile !== profile || !head.isConnected) return;
       d.propEvent = events.find(
@@ -260,6 +261,20 @@ function renderMarkets(profile, root) {
   head.append(refresh);
   root.append(head);
   const feedStatus = propLine.status(profile.league, d.id);
+  const activeMarkets = new Set(quotes.filter(q=>Date.parse(q.expiresAt)>now).map(q=>q.market));
+  if (activeMarkets.size) {
+    const menu = node("select", null, "search");
+    menu.setAttribute("aria-label","Available prop markets");
+    menu.add(new Option(activeMarkets.size+" priced "+(activeMarkets.size===1?"market":"markets")+" · Jump to stat",""));
+    for(const key of activeMarkets) menu.add(new Option(marketLabel(key),key));
+    menu.onchange=()=>{
+      const key=menu.value;
+      if(!key)return;
+      rows.get(key)?.row.scrollIntoView({block:"center"});
+      menu.value="";
+    };
+    root.append(menu);
+  }
   if (feedStatus) root.append(node("small", feedStatus, "muted"));
   for (const group of groups.children) {
     const header = node("div", null, "propColumns groupLabel");
@@ -281,13 +296,13 @@ function renderMarkets(profile, root) {
               "small",
               (Date.parse(quote.expiresAt) <= Date.now() ? "Last verified" : quote.book) +
                 " · " +
-                quote.side +
+                sideLabel(quote) +
                 (quote.alternate ? " · Alt" : ""),
             ),
           );
         row.replaceChildren(
           name,
-          node("span", quote ? String(quote.line) : "—"),
+          node("span", quote ? (quote.format==="binary"?sideLabel(quote):thresholdLabel(quote)) : "—"),
         );
         for (const n of [5, 10, 15]) {
           const games = logs.slice(0, n);
@@ -351,7 +366,7 @@ function renderMarkets(profile, root) {
           const menu = node("select", null, "search");
           menu.setAttribute("aria-label", "Alternate lines for " + option.textContent);
           menu.add(new Option("Alt lines · " + alternate.length, ""));
-          for (const line of alternate) menu.add(new Option(String(line), String(line)));
+          for (const line of alternate) menu.add(new Option(thresholdLabel(offers.find(q=>q.alternate && q.line===line)), String(line)));
           menu.onchange = () => {
             if (!menu.value) return;
             const quote = offers.find(q => q.alternate && q.line === Number(menu.value) && q.side === state.preferred?.side) || offers.find(q => q.alternate && q.line === Number(menu.value));
@@ -402,9 +417,7 @@ function quoteLabel(q) {
   return (
     (Date.parse(q.expiresAt) <= Date.now() ? q.book + " · last verified" : q.book) +
     (q.source === "PropLine" ? " · PropLine · " : " · ") +
-    q.side +
-    " " +
-    q.line +
+    pickLabel(q) +
     (Date.parse(q.expiresAt) <= Date.now() ? "" : " (" + (q.price > 0 ? "+" : "") + q.price + ")")
   );
 }
@@ -523,11 +536,11 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
         ),
         node(
           "span",
-          "Over " +
+          (q.format ? "Yes " : "Over ") +
             c.Over +
             " · Push " +
             c.Push +
-            " · Under " +
+            (q.format ? " · No " : " · Under ") +
             c.Under +
             " / " +
             c.n,
@@ -577,7 +590,7 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
     }
     if (ref) {
       offerActions(d, key, metrics, ref, eligible, windowName);
-      hitTable(d, key, ref.line, metrics);
+      hitTable(d, key, ref.line, metrics, ref.format);
     }
     const tests = node("div");
     researchActions(d, key, tests, (text) => tests.append(node("p", text)));
@@ -587,9 +600,12 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
 }
 
 function bestPrice(q, offers) {
+  const now = Date.now();
+  if (!(Date.parse(q.updatedAt)<=now && now<Date.parse(q.expiresAt))) return false;
   const peers = offers.filter(
     (x) =>
-      x.event === q.event &&
+      Date.parse(x.updatedAt)<=now && now<Date.parse(x.expiresAt) &&
+      x.format === q.format && x.event === q.event &&
       x.player === q.player &&
       x.market === q.market &&
       x.side === q.side &&
@@ -632,7 +648,7 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
       if (!lines.includes(threshold)) threshold = (quotes.find(q=>!q.alternate)||quotes[0]).line;
       const menu = node("select", null, "search");
       menu.setAttribute("aria-label","Line for "+marketLabel(offers[0].market));
-      for (const line of lines) menu.add(new Option(String(line),String(line)));
+      for (const line of lines) menu.add(new Option(thresholdLabel(quotes.find(q=>q.line===line)),String(line)));
       menu.value=String(threshold);
       menu.onchange=()=>{threshold=Number(menu.value);draw();choose(quotes.find(q=>q.line===threshold));};
       listing.append(menu);
@@ -662,7 +678,7 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
                   x.book === q.book &&
                   x.side === q.side &&
                   x.line === q.line &&
-                  x.price === q.price &&
+                  x.format === q.format && x.price === q.price &&
                   selectionKey(x) === selectionKey(q) &&
                   !!x.alternate === !!q.alternate,
               );

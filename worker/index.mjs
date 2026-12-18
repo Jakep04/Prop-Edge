@@ -44,21 +44,38 @@ export class Board extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       const old = this.read(league);
       if (old?.at >= at) return;
-      const index = [];
+      // Upper bound writes per refresh. An outsize response rolls back atomically.
+      if (games.length > 30) throw Error("board size");
+      const index = [],
+        summaries = [];
       for (const [i, game] of games.entries()) {
         const k = league + i;
+        // Read the small expiry index for public boards, never every game blob.
+        const { players, ...fixture } = game;
+        summaries.push({
+          ...fixture,
+          expires: Object.fromEntries(
+            Object.entries(players).map(([id, rows]) => [
+              id,
+              rows.reduce((t, row) => Math.max(t, row[5]), 0) + 600000,
+            ]),
+          ),
+        });
+        if (JSON.stringify(game).length > 1850000) throw Error("row size");
         this.write(k, game);
         index.push(Object.keys(game.players));
       }
       for (let i = index.length; i < (old?.index.length || 0); i++)
         this.sql.exec("DELETE FROM cache WHERE k=?", league + i);
-      this.write(league, { at, index });
+      this.write(league, { at, index, summaries });
     });
   }
   lookup(league, id) {
     const info = this.read(league);
     const last = this.read("refresh-" + league);
     if (!info) return { ...select(null), last };
+    if (!id && info.summaries)
+      return { ...select({ at: info.at, games: info.summaries }, null), last };
     const games = info.index.flatMap((ids, i) =>
       !id || ids.includes(id) ? [this.read(league + i)] : [],
     );

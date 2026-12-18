@@ -59,7 +59,8 @@ for (const league of ["NBA", "NFL"])
       await page.route("**/data/" + league.toLowerCase() + "/board.json", (r) =>
         r.fulfill({ json: [[...fixture, null, null]] }),
       );
-      let failed = false;
+      let failed = false,
+        expanded = false;
       await page.route(
         "https://propedge-api-sky-f722.fixture.workers.dev/**",
         (r) => {
@@ -80,6 +81,24 @@ for (const league of ["NBA", "NFL"])
               updatedAt: new Date(Date.now() - 3000).toISOString(),
             })),
           };
+          if (expanded)
+            detail.offers.push(
+              {
+                ...detail.offers[0],
+                market: nba ? "double_double" : "anytime_td",
+                side: "Yes",
+                format: "binary",
+                line: null,
+              },
+              {
+                ...detail.offers[0],
+                market: market + "_q1",
+                side: "Yes",
+                format: "milestone",
+                alternate: true,
+                line: 5,
+              },
+            );
           return r.fulfill({
             headers,
             json: {
@@ -109,6 +128,9 @@ for (const league of ["NBA", "NFL"])
       await expect(page.locator("#slipSize")).toHaveText("1");
       expect(await page.evaluate(() => legs[0].line)).toBe(20.5);
       await page.evaluate(() => switchTab("projections"));
+      await expect(page.locator("#labResearch")).toContainText(
+        "Historical mean",
+      );
       await page.locator("#labQuotes select").selectOption("0");
       await expect(page.locator("#line")).toHaveValue("20.5");
       await expect(page.locator("#result")).toBeEmpty();
@@ -151,6 +173,24 @@ for (const league of ["NBA", "NFL"])
         [20.5, -105, primary.id],
         [21.5, -110, primary.id],
       ]);
+      expanded = true;
+      await page.evaluate(() => loadBooks(true));
+      const builder = page.locator("#builderLab");
+      await expect(builder.locator(".guidedStat")).toHaveCount(3);
+      await builder
+        .locator(".guidedStat")
+        .filter({ hasText: nba ? "Double-double" : "Anytime TD" })
+        .click();
+      const add = builder.locator(".tapOffer").first();
+      await expect(add).toContainText("Yes");
+      await add.click();
+      await expect(page.locator("#slipSize")).toHaveText("2");
+      await add.click();
+      await builder.locator(".guidedStat").filter({ hasText: "Q1" }).click();
+      await expect(add).toContainText("5+");
+      await add.click();
+      await expect(page.locator("#miniLegs")).toContainText("5+");
+      await add.click();
       failed = true;
       expect(await page.evaluate((e) => propLine.sync([e]), primary)).toEqual([
         primary,
@@ -160,3 +200,34 @@ for (const league of ["NBA", "NFL"])
       await expect(page.locator("#slipSize")).toHaveText("1");
     },
   );
+
+test("licensed box-score combinations do not treat missing values as zero", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const value = await page.evaluate(() => {
+    const keys = [
+      "points",
+      "rebounds",
+      "assists",
+      "steals",
+      "blocks",
+      "field_goals",
+      "threes",
+    ];
+    const prefix = ["test", "team", "opponent", "home"];
+    return nbaGameLogs({ keys }, [
+      [...prefix, 10, 11, 9, 2, 0, 4, 2],
+      [...prefix, 12, null, 10, 1, 0, null, 2],
+    ]).map((g) => g.stats);
+  });
+  expect(value[0]).toMatchObject({
+    double_double: 1,
+    triple_double: 0,
+    points_rebounds: 21,
+    twos_made: 2,
+  });
+  expect(value[1].double_double).toBeUndefined();
+  expect(value[1].twos_made).toBeUndefined();
+  expect(value[1].points_rebounds).toBeNull();
+});

@@ -483,7 +483,10 @@ function drawBooks(panel, offers, restoring = false) {
       return;
     }
     offers = offers.filter(q=>q.player===selected.player);
-    if(!offers.length){list.append(node("small","No current prices. Select a player to retry."));return;}
+    if(!offers.length){
+      list.append(node("small","No current prices."),action("Retry player lines",()=>choosePlayer(selected.player),"jump"));
+      return;
+    }
     options(market,offers.map(q=>q.market),"All available stats");
     const keys = [...new Set(offers.map(q=>q.market))].sort();
     const statMenu = node("select",null,"search");
@@ -491,6 +494,8 @@ function drawBooks(panel, offers, restoring = false) {
     statMenu.add(new Option("Choose a stat",""));
     for(const key of keys) statMenu.add(new Option(marketLabel(key),key));
     if(keys.length===1) market.value=keys[0];
+    else if(panel.dataset.autoMarket==="true" && restoring) market.value="";
+    panel.dataset.autoMarket=String(keys.length===1);
     statMenu.value=market.value;
     statMenu.onchange=()=>{market.value=statMenu.value;drawBooks(panel,liveBooks());};
     quick.append(statMenu);
@@ -636,7 +641,7 @@ function drawBooks(panel, offers, restoring = false) {
       );
       if (panel.id === "builderLab" && sides.size > 1) {
         for (const value of ["", "Over", "Under"]) {
-          const b = action(value || "Both", () => {
+          const b = action(value ? sideLabel({...first,side:value}) : "Both", () => {
             side = value;
             filterRows();
           });
@@ -653,7 +658,7 @@ function drawBooks(panel, offers, restoring = false) {
         choose.setAttribute("aria-label", "Alternate threshold");
         choose.append(
           new Option("All alternate lines", ""),
-          ...thresholds.map((n) => new Option(String(n), String(n))),
+          ...thresholds.map((n) => new Option(thresholdLabel(qs.find(q=>q.alternate && q.line===n)), String(n))),
         );
         if (
           previous?.threshold &&
@@ -756,6 +761,7 @@ function legMatch(p, q) {
 function samePick(p, q) {
   return (
     legMatch(p, q) &&
+    p.format === q.format &&
     p.line === q.line &&
     p.side === q.side &&
     p.book === q.book &&
@@ -770,6 +776,7 @@ function bookedLeg(q) {
     playerId: (q.league || "NFL") + "-" + q.player,
     market: q.market,
     side: q.side,
+    format: q.format,
     line: q.line,
     mean: null,
     book: q.book,
@@ -832,7 +839,7 @@ function updateBookButtons() {
     const verb = selected ? "Remove" : prior ? "Replace" : "Add";
     if (b.classList.contains("tapOffer")) {
       b.querySelector("strong").textContent =
-        (selected ? "✓ " : prior ? "↔ " : "+ ") + q.side + " " + q.line;
+        (selected ? "✓ " : prior ? "↔ " : "+ ") + pickLabel(q);
     } else b.textContent = verb;
     b.setAttribute("aria-pressed", String(!!selected));
     b.setAttribute(

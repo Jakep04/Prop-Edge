@@ -1,7 +1,33 @@
 export const sports = { NFL: "football_nfl", NBA: "basketball_nba" };
-// Only documented full-game numeric Over/Under markets. Keys match existing logs where available.
+// Provider keys from /docs and the authenticated coverage/markets inventory.
+export const binary = new Set([
+  "double_double",
+  "triple_double",
+  "first_basket",
+  "first_field_goal",
+  "anytime_td",
+  "1st_td",
+  "last_td",
+  "2plus_td",
+  "3plus_td",
+  "4plus_td",
+  "most_assists",
+  "most_points",
+  "most_pra",
+  "most_rebounds",
+  "most_threes",
+]);
 export const markets = {
   NBA: {
+    points_assists: "points_assists",
+    points_rebounds: "points_rebounds",
+    rebounds_assists: "rebounds_assists",
+    ...Object.fromEntries(
+      [...binary].filter((k) => !k.endsWith("_td")).map((k) => [k, k]),
+    ),
+    ...Object.fromEntries(
+      [2, 4, 6, 8, 10, 12, 15].map((n) => ["points_" + n + "plus", "points"]),
+    ),
     points: "points",
     rebounds: "rebounds",
     assists: "assists",
@@ -22,6 +48,11 @@ export const markets = {
     points_rebounds_assists: "points_rebounds_assists",
   },
   NFL: {
+    ...Object.fromEntries(
+      [...binary].filter((k) => k.endsWith("_td")).map((k) => [k, k]),
+    ),
+    reception_targets: "targets",
+    pass_rush_reception_tds: "passing_rushing_receiving_tds",
     pass_yds: "passing_yards",
     pass_tds: "passing_tds",
     pass_interceptions: "passing_interceptions",
@@ -60,6 +91,7 @@ export function oddsURL(league) {
       .map((k) => "player_" + k)
       .join(","),
   );
+  url.searchParams.set("period", "all");
   url.searchParams.set("max_age", "600");
   return url;
 }
