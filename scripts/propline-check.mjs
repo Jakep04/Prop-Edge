@@ -17,6 +17,7 @@ for (const [league,sport] of Object.entries(sports)) {
     const nba = league === "NBA";
     const roster = read(nba ? "nba/index" : "nfl/roster");
     const ctx=indexRoster(league,roster,nba ? roster.fixtures : read("nfl/context").fixtures);
+    ctx.audit={};
     const coverage=await (await request("https://api.prop-line.com/v1/coverage/markets?sport="+sport+"&days=7&periods=true")).json();
     const keys=new Set(), periods=new Set();
     for(const b of coverage.bookmakers) for(const p of b.props){
@@ -49,7 +50,7 @@ for (const [league,sport] of Object.entries(sports)) {
       if(game){const bytes=JSON.stringify(game).length;totalBytes+=bytes;maxBytes=Math.max(maxBytes,bytes)}
       if(game)for(const rows of Object.values(game.players))for(const q of rows)add(accepted,q[0]);
     }
-    console.log(league,JSON.stringify({counts,shapes,accepted,maxBytes,totalBytes}));
+    console.log(league,JSON.stringify({counts,shapes,accepted,maxBytes,totalBytes,audit:ctx.audit}));
   }catch{
     console.error("No verified results for "+league);
     process.exitCode=1;

@@ -24,7 +24,7 @@ function shape(o, m, stat) {
   if (o.point === null || o.point === undefined) {
     if (rung && !binary.has(stat) && (!fixed || fixed[1] === rung[1])) {
       const n = Number(rung[1]);
-      if (n>0 && n<=10000) return [o.description,"Over",n-0.5,true,"milestone"];
+      if (stat!=="sacks" && n>0 && n<=10000) return [o.description,"Over",n-0.5,true,"milestone"];
     }
     if (rung || (!binary.has(stat) && !fixed)) return;
     const name = yesNo ? o.description : o.name;
@@ -42,7 +42,7 @@ export function indexRoster(league, roster, fixtures) {
       !p.id ||
       !(league === "NFL"
         ? p.confirmed && p.week === roster.week
-        : p.records > 0 &&
+        : Number.isInteger(p.records) && p.records >= 0 &&
           p.last_date >= roster.season + "-10-01" &&
           p.last_date <= roster.asof)
     )
@@ -57,6 +57,7 @@ export function indexRoster(league, roster, fixtures) {
   return { league, players, aliases, fixtures };
 }
 export function normalize(e, ctx, now) {
+  const note = reason => { if (ctx.audit) ctx.audit[reason]=(ctx.audit[reason]||0)+1; };
   const { league, players, fixtures } = ctx;
   const start = Date.parse(e.commence_time);
   if (
@@ -66,8 +67,7 @@ export function normalize(e, ctx, now) {
     e.live ||
     e.is_outright ||
     !(start > now)
-  )
-    return;
+  ) { note("liveOrInvalidEvents"); return; }
   const date = eastern.format(start);
   const teamMatch = (name, id) =>
     league === "NFL" ? teams[id] === name : name?.endsWith(" " + id);
@@ -75,7 +75,7 @@ export function normalize(e, ctx, now) {
     ([day, a, h]) =>
       day === date && teamMatch(e.away_team, a) && teamMatch(e.home_team, h),
   );
-  if (games.length !== 1) return;
+  if (games.length !== 1) {note("fixtureMismatchEvents");return;}
   const [, away, home] = games[0];
   const byPlayer = new Map();
   for (const b of e.bookmakers) {
@@ -113,11 +113,18 @@ export function normalize(e, ctx, now) {
           const team = p.last_recorded_team;
           return (
             [away, home].includes(team) &&
+            (league!=="NBA" || p.records>0 || !!o.player_team) &&
             (!o.player_team ||
               o.player_team === (team === away ? e.away_team : e.home_team))
           );
         });
-        if (matches?.length !== 1) continue;
+        if (matches?.length !== 1) {
+          note(!candidates?.length ? "unmatchedName" : matches.length ? "ambiguous" : "teamMismatch");
+          continue;
+        }
+        if (!players.has(clean(name))) note("suffixResolved");
+        if (matches[0].records===0) note("noHistory");
+        note("matched");
         const id = matches[0].id;
         if (!byPlayer.has(id)) byPlayer.set(id, new Map());
         const map = byPlayer.get(id);
