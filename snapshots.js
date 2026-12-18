@@ -142,8 +142,9 @@
         "Through " +
         day +
         " UTC · frozen estimates for the next regular-season record. Same-day and late backfills excluded.";
+      line(root,"MAE is the average absolute miss in stat units. Lower is better. Bias is estimate minus result. Positive means overestimation. Frozen predictions are scored on the next eligible record, not against a sportsbook line.");
       for (const [name, r] of Object.entries(summary)) {
-        const label = name.includes("yards") ? "NFL" : "NBA";
+        const label = r.league || (name.includes("yards") ? "NFL" : "NBA");
         line(
           root,
           label +
@@ -160,7 +161,8 @@
                 (r.error / r.n).toFixed(2) +
                 " vs " +
                 (r.benchmark / r.n).toFixed(2) +
-                " repeating last value"
+                " repeating last value" + (Number.isFinite(r.signed)?
+                " · Bias "+(r.signed/r.n).toFixed(2)+" · Closer "+r.closer+"/"+r.n+" · "+r.tied+" tied · "+r.players+" players · Last result "+r.lastScored:"")
               : "Awaiting results"),
         );
       }

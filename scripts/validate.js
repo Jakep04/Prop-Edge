@@ -30,7 +30,15 @@ function eachMarket(evaluate) {
     const games = require(
       "../data/nfl/profiles/" + p.id + ".json",
     ).games.filter((g) => g.season_type === "REG");
-    for (const k of ["passing_yards", "rushing_yards", "receiving_yards"]) {
+    for (const k of [
+      "passing_yards",
+      "rushing_yards",
+      "receiving_yards",
+      "carries",
+      "targets",
+      "receptions",
+    ]) {
+      if (!context.markets.includes(k)) throw Error("Unknown prior market");
       const current = games.map((g) => [g.date, g.stats[k]]);
       const prior = (context.history[p.id] || []).map((row) => [
         row[0],
@@ -46,7 +54,15 @@ function eachMarket(evaluate) {
   }
   for (const p of nba.players) {
     const rows = require("../data/nba/" + p.id + ".json");
-    for (const k of ["points", "rebounds", "assists"]) {
+    for (const k of [
+      "points",
+      "rebounds",
+      "assists",
+      "threes",
+      "field_goal_attempts",
+      "turnovers",
+    ]) {
+      if (!nba.keys.includes(k)) throw Error("Unknown NBA market");
       evaluate(
         p.id,
         k,

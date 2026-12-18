@@ -37,3 +37,14 @@ test("mode preference preserves window, line and manual disclosures",async({page
  await mode.selectOption("Simple");
  await expect(page.locator(".edgeBreakdown")).not.toHaveAttribute("open","");
 });
+test("forward review checks timing, duplicate targets and signed errors",()=>{
+ const {summarizeForward}=require("../scripts/forward");
+ const f={after:"2026-11-01",issuedDay:"2026-11-02",date:"2026-11-03",actual:4,estimate:5,previous:2};
+ const ledger={"targets/p":{excluded:1,completed:[f]}};
+ const summary=()=>summarizeForward(ledger,"2026-11-10").targets;
+ expect(summary()).toMatchObject({league:"NFL",n:1,players:1,signed:1,closer:1,benchmark:2,error:1});
+ ledger["targets/p"].completed.push(f);
+ expect(summary).toThrow();
+ ledger["targets/p"].completed=[{...f,date:f.issuedDay}];
+ expect(summary).toThrow();
+});
