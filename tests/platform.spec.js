@@ -201,3 +201,31 @@ test("install assets, start preference and isolated concurrent reads", async ({
   expect(isolated).toBe(true);
   await fits(page);
 });
+test("slow second directory does not block search or replace the focused result", async ({
+  page,
+}) => {
+  let release;
+  const wait = new Promise((resolve) => (release = resolve));
+  await page.route("**/data/nba/index.json", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  try {
+    const field = page.locator("#homeSearch");
+    await field.fill("Josh Allen");
+    const result = page.locator("#homeMatches .playerLink").first();
+    await expect(result).toContainText("Josh Allen");
+    await field.press("ArrowDown");
+    await expect(result).toBeFocused();
+    release();
+    await expect(page.locator("#homeMatches > small")).toHaveCount(0);
+    await expect(result).toBeFocused();
+    await page.locator("#menuToggle").click();
+    await expect(page.locator(".app")).toHaveAttribute("inert", "");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#menuToggle")).toBeFocused();
+  } finally {
+    release();
+  }
+});
