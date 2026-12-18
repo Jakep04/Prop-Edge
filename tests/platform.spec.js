@@ -112,3 +112,21 @@ test("cheatsheet uses NFL season defense and earlier NBA finals and sorts both l
     await fits(page);
   }
 });
+test("saved slip labels survive reload and removal can be undone",async({page})=>{
+ await player(page);
+ await require("./offers")(page,[{line:201.5}]);
+ await page.locator("[data-market=passing_yards]").click();
+ await page.locator(".pickButtons .Over").click();
+ await page.locator(".slip").click();
+ await page.locator("#saveSlip").click();
+ await page.locator("#savedList summary").click();
+ await page.getByLabel("Saved slip name").fill("Sunday research");
+ await page.reload();
+ await page.locator(".slip").click();
+ await expect(page.locator("#savedList summary")).toContainText("Sunday research");
+ await page.locator("#legs .remove").click();
+ await page.locator("#undoSlot button").click();
+ await expect(page.locator("#legs .leg")).toHaveCount(1);
+ await expect(page.locator("#reviewCount")).toContainText("1 of 1");
+ await fits(page);
+});

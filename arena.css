@@ -3076,3 +3076,8 @@ body:has(#home.active) .lineLink {margin-left:auto}
  #home .pulseStats small {display:block;margin:2px 0 0}
  #home .pulseCard {grid-template-columns:minmax(0,1fr) 36%}
 }
+.undoPick {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:#ebedf3}
+.undoPick .jump {min-height:44px}
+#savedList summary {overflow-wrap:anywhere}
+#savedList input {margin:10px 0;font-size:16px}
+#legs [data-needs-review] {border-inline-start:2px solid #f8c65b;padding-inline-start:10px}
