@@ -3059,3 +3059,12 @@ body:has(#home.active) .lineLink {margin-left:auto}
 .splitFilter button {flex:1;min-height:44px;background:transparent;color:#d5d8df;border:none;font-weight:750;border-radius:11px}
 .splitFilter button[aria-pressed=true] {color:#100e08;background:linear-gradient(115deg,#ffe39a,#f4bd57)}
 .splitFilter button:disabled {color:#96999e}
+.formSheet {min-width:0;margin:10px 0;width:100%;grid-column:1/-1}
+.formSheet summary {font-size:15px;cursor:pointer;min-height:44px;line-height:1.5;padding:10px;color:#ffd581}
+.sheetTools {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.sheetTools select {font-size:16px;min-width:0;width:100%;padding:8px 4px;min-height:44px}
+.formSheet .statTable {width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+.formSheet .statTable :is(td,th) {font-size:12px;padding:6px 1px;overflow-wrap:anywhere;text-align:right}
+.formSheet .statTable :is(td,th):first-child {width:31%;text-align:left}
+.formSheet .statTable :is(td,th):nth-child(2) {width:10%}
+.formSheet .jump {padding:0;min-height:44px;font-size:12px;white-space:normal;overflow-wrap:anywhere}

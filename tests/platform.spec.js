@@ -1,44 +1,114 @@
-const {test,expect}=require("@playwright/test");
-async function fits(page){
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+const { test, expect } = require("@playwright/test");
+async function fits(page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 }
-test("cross-sport keyboard search and permanent navigation",async({page})=>{
- await page.goto("/");
- const field=page.locator("#homeSearch");
- await field.fill("luka doncic");
- await expect(page.locator("#homeMatches button").first()).toContainText("NBA");
- await field.press("ArrowDown");
- await page.keyboard.press("Enter");
- await expect(page.locator("#profile.active")).toContainText("LUKA DONCIC");
- await expect(page.locator(".quick")).toBeInViewport();
- await fits(page);
- await page.setViewportSize({width:320,height:680});
- await fits(page);
- await page.locator("#findAnywhere").click();
- await expect(field).toBeFocused();
- await field.fill("buffalo");
- await expect(page.locator("#homeMatches")).toContainText("Bills");
- await field.press("Escape");
- await expect(field).toHaveValue("");
- await fits(page);
+test("cross-sport keyboard search and permanent navigation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const field = page.locator("#homeSearch");
+  await field.fill("luka doncic");
+  await expect(page.locator("#homeMatches button").first()).toContainText(
+    "NBA",
+  );
+  await field.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#profile.active")).toContainText("LUKA DONCIC");
+  await expect(page.locator(".quick")).toBeInViewport();
+  await fits(page);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await fits(page);
+  await page.locator("#findAnywhere").click();
+  await expect(field).toBeFocused();
+  await field.fill("buffalo");
+  await expect(page.locator("#homeMatches")).toContainText("Bills");
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+  await fits(page);
 });
-async function player(page,name="Josh Allen"){
- await page.goto("/");
- await page.locator("#homeSearch").fill(name);
- await page.locator("#homeMatches .playerLink").first().click();
- await expect(page.locator("#profile.active")).toBeVisible();
+async function player(page, name = "Josh Allen") {
+  await page.goto("/");
+  await page.locator("#homeSearch").fill(name);
+  await page.locator("#homeMatches .playerLink").first().click();
+  await expect(page.locator("#profile.active")).toBeVisible();
 }
-test("venue filters use actual log rows for both sports",async({page})=>{
- for(const [name,key] of [["Josh Allen","passing_yards"],["Luka Doncic","points"]]){
- await player(page,name);
- await page.locator('[data-market="'+key+'"]').click();
- await page.locator(".marketDetail .splitFilter").getByText("Away").click();
- const count=await page.evaluate(()=>selectedProfile.nflData.games.filter(g=>g.venue_side==="away").length);
- expect(count).toBeGreaterThan(0);
- await expect(page.locator(".marketDetail .bars button").first()).toBeVisible();
- await page.locator("#profileTabs").getByText("Game Log").click();
- await page.locator("#profileBody .splitFilter").getByText("Away").click();
- await expect(page.locator("#profileBody tbody tr")).toHaveCount(count);
- await fits(page);
- }
+test("venue filters use actual log rows for both sports", async ({ page }) => {
+  for (const [name, key] of [
+    ["Josh Allen", "passing_yards"],
+    ["Luka Doncic", "points"],
+  ]) {
+    await player(page, name);
+    await page.locator('[data-market="' + key + '"]').click();
+    await page.locator(".marketDetail .splitFilter").getByText("Away").click();
+    const count = await page.evaluate(
+      () =>
+        selectedProfile.nflData.games.filter((g) => g.venue_side === "away")
+          .length,
+    );
+    expect(count).toBeGreaterThan(0);
+    await expect(
+      page.locator(".marketDetail .bars button").first(),
+    ).toBeVisible();
+    await page.locator("#profileTabs").getByText("Game Log").click();
+    await page.locator("#profileBody .splitFilter").getByText("Away").click();
+    await expect(page.locator("#profileBody tbody tr")).toHaveCount(count);
+    await fits(page);
+  }
+});
+test("cheatsheet uses NFL season defense and earlier NBA finals and sorts both leagues", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".quick [data-page=games]").click();
+  for (const sport of ["NFL", "NBA"]) {
+    if (sport === "NBA") await page.locator("#nbaLoad").click();
+    const dates = page.getByLabel("Game date", { exact: true });
+    const games = require("../data/" + sport.toLowerCase() + "/board.json");
+    const date = games.filter((g) => Number.isFinite(g[3])).at(-1)[0];
+    await dates.selectOption(date);
+    const panel = page.locator("#seasonBoard > .formSheet");
+    await panel.locator("summary").click();
+    await panel.getByLabel("Sort teams").selectOption("allowed");
+    const rows = panel.locator("tbody tr");
+    await expect(rows.first()).toBeVisible();
+    const allowed = await rows.locator("td:nth-child(4)").allTextContents();
+    expect(allowed.map(Number)).toEqual(
+      allowed.map(Number).sort((a, b) => a - b),
+    );
+    const team = await rows.first().locator("button").innerText();
+    if (sport === "NFL") {
+      const defense = require("../data/nfl/context.json").defense[team];
+      expect(allowed[0]).toBe(
+        (
+          defense.reduce((sum, [pass, rush]) => sum + pass + rush, 0) /
+          defense.length
+        ).toFixed(1),
+      );
+    } else {
+      const sample = games
+        .filter(
+          ([d, a, h, x, y]) =>
+            d < date && [a, h].includes(team) && x != null && y != null,
+        )
+        .slice(-5);
+      expect(allowed[0]).toBe(
+        (
+          sample.reduce((s, [, a, , x, y]) => s + (team === a ? y : x), 0) /
+          sample.length
+        ).toFixed(1),
+      );
+    }
+    await page
+      .locator("#seasonBoard article .formSheet summary")
+      .first()
+      .click();
+    await expect(
+      page.locator("#seasonBoard article .formSheet tbody tr"),
+    ).toHaveCount(2);
+    await fits(page);
+  }
 });
