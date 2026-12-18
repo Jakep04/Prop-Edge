@@ -93,7 +93,8 @@ export function select(snapshot, id, now = Date.now()) {
     } else {
       const offers = players[id]
         ?.filter(valid)
-        .map(([market, bookId, side, line, price, t, alternate]) => ({
+        .map(([market, bookId, side, line, price, t, alternate, format]) => ({
+          ...(format ? {format} : {}),
           market,
           bookId,
           book: books[bookId],

@@ -117,7 +117,7 @@ test("exclude paid books, DFS, ambiguous, stale, withdrawn and suspended data", 
     assert.equal(normalize(event(undefined, {}, { key }), ctx, now), undefined);
   for (const m of [
     { suspended_at: stamp },
-    { period: "q1" },
+    { period: "q5" },
     { line_type: "milestone" },
     { key: "unknown" },
   ])

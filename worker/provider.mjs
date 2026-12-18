@@ -1,4 +1,4 @@
-import { sports, markets, books, teams, oddsURL } from "./catalog.mjs";
+import { sports, markets, binary, books, teams, oddsURL } from "./catalog.mjs";
 const clean = (name) =>
   typeof name === "string"
     ? name
@@ -12,8 +12,31 @@ const clean = (name) =>
 const eastern = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "America/New_York",
 });
+// Never infer a different team from a name. Only use a suffix-free alias
+// with explicit team corroboration and a unique candidate on that team.
+const baseName = name => clean(name).replace(/ (jr|sr|ii|iii|iv)$/, "");
+function shape(o, m, stat) {
+  const kind = o.line_type ?? m.line_type ?? "main";
+  if (!["main","alternate","milestone"].includes(kind)) return;
+  const fixed = /^points_(\d+)plus$/.exec(stat);
+  const rung = /^(\d+)\+(?:\s|$)/.exec(o.name);
+  const yesNo = ["Yes","No"].includes(o.name);
+  if (o.point === null || o.point === undefined) {
+    if (rung && !binary.has(stat) && (!fixed || fixed[1] === rung[1])) {
+      const n = Number(rung[1]);
+      if (n>0 && n<=10000) return [o.description,"Over",n-0.5,true,"milestone"];
+    }
+    if (rung || (!binary.has(stat) && !fixed)) return;
+    const name = yesNo ? o.description : o.name;
+    const side = o.name==="No" ? "Under" : "Over";
+    if (fixed) return [name,side,Number(fixed[1])-0.5,true,"milestone"];
+    return [name,side,0.5,false,"binary"];
+  }
+  if (!binary.has(stat) && !fixed && kind!=="milestone" && Number.isFinite(o.point) && ["Over","Under"].includes(o.name))
+    return [o.description,o.name,o.point,kind==="alternate",null];
+}
 export function indexRoster(league, roster, fixtures) {
-  const players = new Map();
+  const players = new Map(), aliases = new Map();
   for (const p of roster.players) {
     if (
       !p.id ||
@@ -27,8 +50,11 @@ export function indexRoster(league, roster, fixtures) {
     const k = clean(p.name);
     if (!players.has(k)) players.set(k, []);
     players.get(k).push(p);
+    const base=baseName(p.name);
+    if(!aliases.has(base)) aliases.set(base,[]);
+    aliases.get(base).push(p);
   }
-  return { league, players, fixtures };
+  return { league, players, aliases, fixtures };
 }
 export function normalize(e, ctx, now) {
   const { league, players, fixtures } = ctx;
@@ -60,17 +86,15 @@ export function normalize(e, ctx, now) {
       const t = Date.parse(m.last_update);
       if (
         !Object.hasOwn(markets[league], stat) ||
-        m.period ||
+        (m.period != null && !/^(q[1-4]|h[12])$/.test(m.period)) ||
         m.suspended_at ||
         !(t <= now && now - t < 600000)
       )
         continue;
       for (const o of m.outcomes) {
-        const kind = o.line_type ?? m.line_type ?? "main";
+        const parsed = shape(o,m,stat);
         if (
-          !["main", "alternate"].includes(kind) ||
-          !["Over", "Under"].includes(o.name) ||
-          !Number.isFinite(o.point) ||
+          !parsed ||
           !Number.isSafeInteger(o.price) ||
           Math.abs(o.price) < 100 ||
           o.dfs_odds_type ||
@@ -79,7 +103,13 @@ export function normalize(e, ctx, now) {
           Date.parse(o.last_seen_at) !== t
         )
           continue;
-        const matches = players.get(clean(o.description))?.filter((p) => {
+        const [name,side,line,alt,format] = parsed;
+        const market = markets[league][stat] + (m.period ? "_"+m.period : "");
+        let candidates = players.get(clean(name));
+        if (!candidates && o.player_team)
+          candidates = ctx.aliases.get(baseName(name))?.filter(p =>
+            clean(p.name) === baseName(name) || clean(name) === baseName(p.name));
+        const matches = candidates?.filter((p) => {
           const team = p.last_recorded_team;
           return (
             [away, home].includes(team) &&
@@ -91,17 +121,18 @@ export function normalize(e, ctx, now) {
         const id = matches[0].id;
         if (!byPlayer.has(id)) byPlayer.set(id, new Map());
         const map = byPlayer.get(id);
-        const key = [stat, b.key, o.name, o.point].join("/");
+        const key = [market, b.key, side, line, format].join("/");
         const previous = map.get(key);
         if (!previous || previous[5] < t)
           map.set(key, [
-            markets[league][stat],
+            market,
             b.key,
-            o.name,
-            o.point,
+            side,
+            line,
             o.price,
             t,
-            kind === "alternate",
+            alt,
+            format,
           ]);
         else if (previous[5] === t && previous[4] !== o.price)
           previous[4] = null;

@@ -28,9 +28,10 @@ for (const [league,sport] of Object.entries(sports)) {
     const url=oddsURL(league);
     const query=[...keys].filter(k=>k.startsWith("player_") && !k.includes("fantasy"));
     if(!query.length)continue;
-    url.searchParams.set("markets",query.join(","));
+    console.log("requested",url.searchParams.get("markets"));
     url.searchParams.set("period","all");
     const res=await request(url);
+    let maxBytes=0, totalBytes=0;
     const counts={}, accepted={}, shapes={}, now=Date.now();
     const add=(obj,k)=>obj[k]=(obj[k]||0)+1;
     for await (const e of events(res.body)){
@@ -45,9 +46,10 @@ for (const [league,sport] of Object.entries(sports)) {
         }
       }
       const game=normalize(e,ctx,now);
+      if(game){const bytes=JSON.stringify(game).length;totalBytes+=bytes;maxBytes=Math.max(maxBytes,bytes)}
       if(game)for(const rows of Object.values(game.players))for(const q of rows)add(accepted,q[0]);
     }
-    console.log(league,JSON.stringify({counts,shapes,accepted}));
+    console.log(league,JSON.stringify({counts,shapes,accepted,maxBytes,totalBytes}));
   }catch{
     console.error("No verified results for "+league);
     process.exitCode=1;
