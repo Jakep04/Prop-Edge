@@ -816,37 +816,9 @@ function drawDirectory(more = false) {
       const origin = b.chartOrigin;
       delete b.chartOrigin;
       b.disabled = true;
+      b.setAttribute("aria-busy","true");
       try {
-        let d = {
-          id: p.id,
-          name: p.name,
-          season: index.season,
-          games: [],
-          retrieved_at: index.retrieved_at,
-        };
-        if (league === "NBA") {
-          const logs = await localJSON("nba/" + p.id);
-          if (logs.length !== p.records) throw Error();
-          d.games = nbaGameLogs(index,logs);
-          d.credit =
-            "NBA · Eoin A. Moore / Kaggle · CC0 · regular-season records through " +
-            index.asof;
-          d.context = index;
-          d.regular_season_summaries = summarize(d.games);
-        } else if (p.records !== 0) {
-          d = await localJSON("nfl/profiles/" + p.id);
-          if (
-            d.id !== p.id ||
-            d.season !== index.season ||
-            d.retrieved_at !== index.retrieved_at
-          )
-            throw Error();
-          await expandNFL(d);
-        } else if (p.previous) {
-          await expandNFL(d);
-          if (d.games.length) d.period = String(index.season - 1);
-        }
-        d.lastTeam = p.last_recorded_team;
+        const d = await profileHistory(p, league, index);
         d.selectedGame = origin?.game;
         d.selectedEvent = origin?.quote?.event;
         {
@@ -924,6 +896,7 @@ function drawDirectory(more = false) {
         if (token === request) meta.textContent = "Unavailable · tap to retry";
       } finally {
         b.disabled = false;
+        b.removeAttribute("aria-busy");
       }
     };
     results.append(b);
@@ -1372,3 +1345,165 @@ function defenseSheet(panel, teams, league) {
   };
   return panel;
 }
+
+async function profileHistory(p, league, index) {
+  let d = {
+    id: p.id,
+    name: p.name,
+    season: index.season,
+    games: [],
+    retrieved_at: index.retrieved_at,
+  };
+  if (league === "NBA") {
+    const logs = await localJSON("nba/" + p.id);
+    if (logs.length !== p.records) throw Error();
+    d.games = nbaGameLogs(index, logs);
+    d.credit =
+      "NBA · Eoin A. Moore / Kaggle · CC0 · regular-season records through " +
+      index.asof;
+    d.context = index;
+    d.regular_season_summaries = summarize(d.games);
+  } else if (p.records !== 0) {
+    d = await localJSON("nfl/profiles/" + p.id);
+    if (
+      d.id !== p.id ||
+      d.season !== index.season ||
+      d.retrieved_at !== index.retrieved_at
+    )
+      throw Error();
+    await expandNFL(d);
+  } else if (p.previous) {
+    await expandNFL(d);
+    if (d.games.length) d.period = String(index.season - 1);
+  }
+  d.lastTeam = p.last_recorded_team;
+  return d;
+}
+
+// Keep comparisons independent of quote fetches and of the current profile filters.
+(() => {
+  const modal = $("pair"),
+    field = $("pairSearch"),
+    list = $("pairList"),
+    result = $("pairResult"),
+    options = $("pairOptions");
+  let revision = 0;
+  modal.onclose = () => {
+    revision++;
+  };
+  $("comparePlayers").onclick = () => {
+    const { league, nflData: left } = selectedProfile;
+    const index = directory?.league === league ? directory.index : null;
+    field.value = "";
+    field.placeholder = "Search " + league + " players";
+    $("pairVenue").value = "";
+    $("pairRange").selectedIndex = Math.min(2, $("startRange").selectedIndex);
+    $("pairTitle").textContent = "Compare · " + selectedProfile.name;
+    field.oninput = () => {
+      revision++;
+      options.hidden = true;
+      list.replaceChildren();
+      result.textContent = "";
+      if (!index || !left?.games.length) {
+        result.textContent = "No comparable game history available.";
+        return;
+      }
+      if (!field.value.trim()) return;
+      const score = playerFinder(field.value);
+      const matches = index.players
+        .filter(
+          (p) =>
+            p.id && p.id !== left.id && (p.records || p.previous) && score(p),
+        )
+        .sort((a, b) => score(b) - score(a))
+        .slice(0, 6);
+      if (!matches.length)
+        result.textContent = "No matching players with recorded games.";
+      for (const p of matches) {
+        list.append(
+          action(
+            [p.name, p.last_recorded_team, p.position]
+              .filter(Boolean)
+              .join(" · "),
+            async () => {
+              const token = ++revision;
+              list.replaceChildren();
+              result.textContent = "Loading game logs…";
+              try {
+                const right = await profileHistory(p, league, index);
+                if (token !== revision || !modal.open) return;
+                if (!right.games.length) throw Error();
+                const draw = () => {
+                  const venue = $("pairVenue").value;
+                  const samples = [left, right].map((d) =>
+                    d.games
+                      .filter(
+                        (g) =>
+                          g.season_type === "REG" &&
+                          (!venue || venue === g.venue_side),
+                      )
+                      .slice(0, Number($("pairRange").value)),
+                  );
+                  const table = node("table");
+                  const heading = table.createTHead().insertRow();
+                  for (const name of ["Per game", left.name, right.name]) {
+                    const th = node("th", name);
+                    th.scope = "col";
+                    heading.append(th);
+                  }
+                  const body = table.createTBody();
+                  function row(label, cells) {
+                    const tr = body.insertRow();
+                    const th = node("th", label);
+                    th.scope = "row";
+                    tr.append(th);
+                    for (const text of cells) tr.append(node("td", text));
+                  }
+                  row(
+                    "Latest game",
+                    samples.map((g) => g[0]?.date || "—"),
+                  );
+                  const metrics =
+                    league === "NBA"
+                      ? "points rebounds assists threes steals blocks turnovers field_goal_attempts points_rebounds points_assists rebounds_assists points_rebounds_assists"
+                      : "passing_yards attempts completions passing_tds passing_interceptions carries rushing_yards rushing_tds targets receptions receiving_yards receiving_tds def_tackles_solo def_sacks";
+                  for (const k of metrics.split(" ")) {
+                    if (
+                      samples.some((g) =>
+                        g.some((x) => Number.isFinite(x.stats[k])),
+                      )
+                    )
+                      row(
+                        k.replaceAll("_", " "),
+                        samples.map((g) => researchSample(g, k)),
+                      );
+                  }
+                  result.replaceChildren(
+                    table,
+                    node(
+                      "p",
+                      "Regular season · latest matching games per player, possibly across seasons. Mean · recorded/games. — means unavailable. Historical only.",
+                      "muted",
+                    ),
+                  );
+                };
+                $("pairRange").onchange = $("pairVenue").onchange = draw;
+                options.hidden = false;
+                draw();
+                $("pairRange").focus();
+              } catch {
+                if (token === revision)
+                  result.textContent =
+                    "History unavailable. Search again to retry.";
+              }
+            },
+            "btn ghost",
+          ),
+        );
+      }
+    };
+    field.oninput();
+    modal.showModal();
+    field.focus();
+  };
+})();

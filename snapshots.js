@@ -136,51 +136,104 @@
   $("validation").ontoggle = async () => {
     if (!$("validation").open) return;
     const root = $("forwardResults");
+    root.textContent = "Loading frozen estimates…";
     try {
       const { day, summary } = await localJSON("performance");
-      root.textContent =
-        "Through " +
-        day +
-        " UTC · frozen estimates for the next regular-season record. Same-day and late backfills excluded.";
-      line(
-        root,
-        "MAE is the average absolute miss in stat units. Lower is better. Bias is estimate minus result. Positive means overestimation. Frozen predictions are scored on the next eligible record, not against a sportsbook line.",
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Object.keys(summary).length)
+        throw Error();
+      root.replaceChildren(
+        node("strong", "Through " + day + " UTC"),
+        node(
+          "p",
+          "Estimates frozen before the next recorded regular-season game. Same-day results and late backfills excluded.",
+        ),
+        node(
+          "p",
+          "MAE is the average absolute miss in each stat’s units. Lower is better. Baseline repeats the last game. Selected players can appear repeatedly. Small samples cannot establish an advantage or predict bet outcomes.",
+          "muted",
+        ),
       );
       for (const [name, r] of Object.entries(summary)) {
         const label = r.league || (name.includes("yards") ? "NFL" : "NBA");
-        line(
-          root,
-          label +
-            " · " +
-            name.replaceAll("_", " ") +
-            " · " +
-            r.pending +
-            " pending · " +
-            r.excluded +
-            " excluded · " +
-            (r.n
-              ? r.n +
-                " scored · mean absolute error " +
-                (r.error / r.n).toFixed(2) +
-                " vs " +
-                (r.benchmark / r.n).toFixed(2) +
-                " repeating last value" +
-                (Number.isFinite(r.signed)
-                  ? " · Bias " +
-                    (r.signed / r.n).toFixed(2) +
-                    " · Closer " +
-                    r.closer +
-                    "/" +
-                    r.n +
-                    " · " +
-                    r.tied +
-                    " tied · " +
-                    r.players +
-                    " players · Last result " +
-                    r.lastScored
-                  : "")
-              : "Awaiting results"),
+        const card = node("section", null, "resultCard");
+        root.append(card);
+        card.append(node("h3", label + " · " + name.replaceAll("_", " ")));
+        if (
+          ![r.pending, r.excluded, r.n].every(
+            (v) => Number.isSafeInteger(v) && v >= 0,
+          )
+        ) {
+          card.append("Sample unavailable");
+          continue;
+        }
+        card.append(
+          node(
+            "small",
+            r.n +
+              " scored · " +
+              r.pending +
+              " pending · " +
+              r.excluded +
+              " excluded",
+          ),
         );
+        if (!r.n) {
+          card.append(node("p", "Awaiting results"));
+          continue;
+        }
+        if (
+          ![r.error, r.benchmark].every((v) => Number.isFinite(v) && v >= 0)
+        ) {
+          card.append("Error metrics unavailable");
+          continue;
+        }
+        const metrics = node("dl");
+        const delta = (r.error - r.benchmark) / r.n;
+        for (const [title, value] of [
+          ["Model MAE", r.error / r.n],
+          ["Baseline MAE", r.benchmark / r.n],
+          ["Difference", delta],
+        ]) {
+          const group = node("div");
+          group.append(node("dt", title), node("dd", value.toFixed(2)));
+          metrics.append(group);
+        }
+        card.append(
+          metrics,
+          node(
+            "small",
+            "Difference = model minus baseline. Negative favors the model.",
+          ),
+        );
+        if (Number.isFinite(r.signed))
+          card.append(
+            node(
+              "p",
+              "Bias " +
+                (r.signed / r.n).toFixed(2) +
+                " · positive means overestimation",
+            ),
+          );
+        if (
+          [r.closer, r.tied, r.players].every(
+            (v) => Number.isInteger(v) && v >= 0 && v <= r.n,
+          ) &&
+          r.closer + r.tied <= r.n
+        )
+          card.append(
+            node(
+              "p",
+              r.players +
+                " players · model closer " +
+                r.closer +
+                " · tied " +
+                r.tied +
+                " · baseline closer " +
+                (r.n - r.closer - r.tied),
+            ),
+          );
+        if (r.lastScored)
+          card.append(node("small", "Latest game " + r.lastScored));
       }
     } catch {
       root.textContent = "Forward results unavailable.";

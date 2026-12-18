@@ -300,9 +300,12 @@ export async function* events(stream) {
       if (c === "{") depth++;
       if (c === "}" && !--depth) {
         buf += s.slice(from, i + 1);
-        if (buf.length <= 16000000) yield JSON.parse(buf);
-        else throw Error("large game");
-        buf = "";
+        if (buf.length <= 16000000) {
+          const event = JSON.parse(buf);
+          buf = "";
+          yield event;
+        } else throw Error("large game");
+
         state = "after";
       }
     }

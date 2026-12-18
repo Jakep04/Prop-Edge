@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claim, refresh, select, route, origin } from "./service.mjs";
+import { cacheRow, claim, refresh, select, route, origin } from "./service.mjs";
 import { collect, events, indexRoster, normalize } from "./provider.mjs";
 const now = Date.parse("2026-12-17T18:00Z"),
   stamp = new Date(now).toISOString();
@@ -459,4 +459,19 @@ test("an ID cannot substitute for a missing name, a retired player, or a differe
     ),
     undefined,
   );
+});
+
+test("serialized cache row is bounded by UTF-8 bytes, including multibyte names", () => {
+  let calls = 0;
+  const value = {
+    toJSON() {
+      calls++;
+      return "Łukasz";
+    },
+  };
+  assert.equal(JSON.parse(cacheRow(value)), "Łukasz");
+  assert.equal(calls, 1);
+  assert.equal(cacheRow("a".repeat(1849998)).length, 1850000);
+  assert.throws(() => cacheRow("a".repeat(1849999)), /row size/);
+  assert.throws(() => cacheRow("€".repeat(620000)), /row size/);
 });
