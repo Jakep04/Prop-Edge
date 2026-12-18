@@ -1,0 +1,230 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { claim, refresh, select, route, origin } from "./service.mjs";
+import { collect, events, indexRoster, normalize } from "./provider.mjs";
+const now = Date.parse("2026-12-17T18:00Z"),
+  stamp = new Date(now).toISOString();
+const player = {
+  name: "Luka Doncic",
+  id: "1629029",
+  last_recorded_team: "Lakers",
+  records: 5,
+  last_date: "2026-12-16",
+};
+const roster = {
+  season: 2026,
+  asof: "2026-12-16",
+  players: [player],
+  fixtures: [["2026-12-17", "Celtics", "Lakers"]],
+};
+const ctx = indexRoster("NBA", roster, roster.fixtures);
+const outcome = {
+  description: "Luka Dončić",
+  name: "Over",
+  point: 24.5,
+  price: -112,
+  last_seen_at: stamp,
+  player_team: "Los Angeles Lakers",
+};
+function event(outcomes = [outcome], market = {}, book = {}) {
+  return {
+    sport_key: "basketball_nba",
+    id: "42",
+    home_team: "Los Angeles Lakers",
+    away_team: "Boston Celtics",
+    commence_time: "2026-12-17T22:00:00Z",
+    bookmakers: [
+      {
+        key: "draftkings",
+        markets: [
+          { key: "player_points", last_update: stamp, outcomes, ...market },
+        ],
+        ...book,
+      },
+    ],
+  };
+}
+const ok = () =>
+  Response.json([event()], {
+    headers: { "X-Daily-Limit": 1000, "X-Daily-Remaining": 990 },
+  });
+test("API key confined to header on a fixed host, no redirects", async () => {
+  let calls = 0;
+  const result = await collect(
+    ctx,
+    "private",
+    async (url, opts) => {
+      calls++;
+      assert.equal(url.origin, "https://api.prop-line.com");
+      assert.equal(url.pathname, "/v1/sports/basketball_nba/odds");
+      assert.equal(opts.headers["X-API-Key"], "private");
+      assert.equal(opts.redirect, "manual");
+      assert.ok(opts.signal);
+      assert.ok(!url.href.includes("private"));
+      return ok();
+    },
+    now,
+  );
+  assert.equal(result.length, 1);
+  await assert.rejects(
+    collect(
+      ctx,
+      "",
+      () => {
+        calls++;
+      },
+      now,
+    ),
+  );
+  assert.equal(calls, 1);
+});
+test("framed JSON across byte boundaries rejects partial data", async () => {
+  const rows = [{ name: '}a"b\\c', value: "č" }, event()];
+  const bytes = new TextEncoder().encode(JSON.stringify(rows));
+  const stream = Array.from(bytes, (b) => Uint8Array.of(b));
+  const read = async (s) => {
+    const data = [];
+    for await (const e of events(s)) data.push(e);
+    return data;
+  };
+  assert.deepEqual(await read(stream), rows);
+  await assert.rejects(read(stream.slice(0, -1)));
+});
+test("match accent, deduplicate and preserve alternate thresholds", () => {
+  const game = normalize(
+    event([
+      outcome,
+      outcome,
+      { ...outcome, point: 25.5, line_type: "alternate" },
+    ]),
+    ctx,
+    now,
+  );
+  assert.deepEqual(
+    game.players[player.id].map((q) => [q[0], q[3], q[6]]),
+    [
+      ["points", 24.5, false],
+      ["points", 25.5, true],
+    ],
+  );
+  assert.equal(
+    normalize(event([outcome, { ...outcome, price: -111 }]), ctx, now),
+    undefined,
+  );
+});
+test("exclude paid books, DFS, ambiguous, stale, withdrawn and suspended data", () => {
+  for (const key of ["caesars", "circa", "bet365", "prizepicks", "unknown"])
+    assert.equal(normalize(event(undefined, {}, { key }), ctx, now), undefined);
+  for (const m of [
+    { suspended_at: stamp },
+    { period: "q1" },
+    { line_type: "milestone" },
+    { key: "unknown" },
+  ])
+    assert.equal(normalize(event(undefined, m), ctx, now), undefined);
+  for (const o of [
+    { last_seen_at: null },
+    { last_seen_at: new Date(now - 1000).toISOString() },
+    { price: null },
+    { player_team: "Boston Celtics" },
+  ])
+    assert.equal(normalize(event([{ ...outcome, ...o }]), ctx, now), undefined);
+  assert.equal(normalize(event(), ctx, now + 600000), undefined);
+  assert.equal(
+    normalize(
+      event(),
+      indexRoster(
+        "NBA",
+        { ...roster, players: [player, player] },
+        roster.fixtures,
+      ),
+      now,
+    ),
+    undefined,
+  );
+});
+test("cache index hides prices and delayed quotes expire on time", () => {
+  const data = { at: now, games: [normalize(event(), ctx, now)] };
+  assert.ok(!JSON.stringify(select(data, null, now)).includes("price"));
+  assert.equal(select(data, player.id, now + 300000).status, "delayed");
+  assert.equal(select(data, player.id, now + 600000).status, "stale");
+  assert.equal(select(data, "999", now).games.length, 0);
+});
+test("simultaneous cron invocations share one slot and stop on quota failure", async () => {
+  let state,
+    calls = 0;
+  const store = {
+    budget: () => state,
+    reserve: (v) => (state = v),
+    publish: () => assert.fail(),
+  };
+  const run = (t) =>
+    refresh(
+      store,
+      "fixture",
+      t,
+      async () => roster,
+      async () => {
+        calls++;
+        return new Response("", { status: 429 });
+      },
+    );
+  await Promise.all([run(now), run(now)]);
+  await run(now + 300000);
+  assert.equal(calls, 1);
+  assert.equal(state.blocked, true);
+  assert.equal(claim(state, now + 86400000).count, 2);
+  assert.equal(
+    claim({ ...state, blocked: false, count: 576 }, now + 300000),
+    null,
+  );
+});
+test("failure does not publish partial data or prevent independent NBA refresh", async () => {
+  const stored = [];
+  await refresh(
+    {
+      budget: () => null,
+      reserve: () => {},
+      publish: (league) => stored.push(league),
+    },
+    "fixture",
+    now,
+    async () => roster,
+    async (url) => {
+      if (url.pathname.includes("football")) throw Error();
+      return ok();
+    },
+  );
+  assert.deepEqual(stored, ["NBA"]);
+});
+test("CORS, fixed input, edge rate limits and redacted failure", async () => {
+  const env = {
+    BOARD: {
+      idFromName: (n) => n,
+      get: () => ({
+        lookup: () => {
+          throw Error("sensitive");
+        },
+      }),
+    },
+    LIMITER: { limit: () => ({ success: true }) },
+  };
+  const call = (path, site = origin, method = "GET") =>
+    route(
+      new Request("https://example.test" + path, {
+        method,
+        headers: { Origin: site, "CF-Connecting-IP": "192.0.2.1" },
+      }),
+      env,
+    );
+  assert.equal((await call("/v1/NFL", "https://example.test")).status, 403);
+  assert.equal((await call("/v1/NBA", origin, "POST")).status, 405);
+  for (const path of ["/v1/NFL/123", "/v1/NBA?url=a", "/v1/MLB"])
+    assert.equal((await call(path)).status, 400);
+  const result = await call("/v1/NBA/123");
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("Access-Control-Allow-Origin"), origin);
+  assert.ok(!(await result.text()).includes("sensitive"));
+  env.LIMITER.limit = () => ({ success: false });
+  assert.equal((await call("/v1/NBA")).status, 429);
+});

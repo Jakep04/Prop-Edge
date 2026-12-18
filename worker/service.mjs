@@ -1,0 +1,148 @@
+import { collect, indexRoster } from "./provider.mjs";
+import { books } from "./catalog.mjs";
+export const origin = "https://propedgeco.github.io";
+export const cadence = 300000;
+export function claim(prior, now) {
+  const day = Math.floor(now / 86400000);
+  const slot = Math.floor(now / cadence);
+  const current = prior?.day === day ? prior : { day, count: 0 };
+  if (current.blocked || current.slot >= slot || current.count + 2 > 576)
+    return null;
+  return { day, slot, count: current.count + 2 };
+}
+async function published(path) {
+  for (const base of [
+    origin + "/Prop-Edge/data/",
+    "https://raw.githubusercontent.com/PropEdgeCo/Prop-Edge/main/data/",
+  ]) {
+    try {
+      const r = await fetch(base + path + ".json", {
+        redirect: "manual",
+        signal: AbortSignal.timeout(8000),
+        headers: { "User-Agent": "PropEdge-Worker/1.0" },
+      });
+      if (r.ok) return await r.json();
+    } catch {
+      /* Only retry against the second fixed public origin. */
+    }
+  }
+  throw Error("schedule");
+}
+export async function refresh(
+  store,
+  key,
+  now = Date.now(),
+  read = published,
+  provider = fetch,
+) {
+  if (!key) throw Error("missing secret");
+  // Synchronous durable reservation before any await. Failures also consume a slot.
+  const budget = claim(store.budget(), now);
+  if (!budget) return;
+  store.reserve(budget);
+  for (const league of ["NFL", "NBA"]) {
+    if (budget.blocked) break;
+    let state = "schedule";
+    store.record?.(league, now, "checking");
+    try {
+      const nfl = league === "NFL";
+      const roster = await read(nfl ? "nfl/roster" : "nba/index");
+      const fixtures = nfl
+        ? (await read("nfl/context")).fixtures
+        : roster.fixtures;
+      state = "connection";
+      const games = await collect(
+        indexRoster(league, roster, fixtures),
+        key,
+        provider,
+        now,
+        (meta) => {
+          state = meta.blocked
+            ? "paused"
+            : meta.status === 200
+              ? "processing"
+              : "provider";
+          if (meta.blocked) {
+            budget.blocked = true;
+            store.reserve(budget);
+          }
+        },
+      );
+      state = "storage";
+      store.publish(league, now, games);
+      store.record?.(league, now, "ok");
+    } catch {
+      // Preserve the previous snapshot only through its original expiry.
+      store.record?.(league, now, state);
+      console.warn(league + " refresh unavailable");
+    }
+  }
+}
+export function select(snapshot, id, now = Date.now()) {
+  if (!snapshot) return { status: "unavailable", games: [] };
+  const { at, games } = snapshot;
+  if (!(at <= now && now - at < 600000)) return { status: "stale", games: [] };
+  const result = [];
+  for (const g of games) {
+    if (!(Date.parse(g.startsAt) > now)) continue;
+    const { players, ...fixture } = g;
+    const valid = (r) => r[5] <= now && now - r[5] < 600000;
+    if (!id) {
+      const ids = Object.keys(players).filter((p) => players[p].some(valid));
+      if (ids.length) result.push({ ...fixture, ids });
+    } else {
+      const offers = players[id]
+        ?.filter(valid)
+        .map(([market, bookId, side, line, price, t, alternate]) => ({
+          market,
+          bookId,
+          book: books[bookId],
+          side,
+          line,
+          price,
+          updatedAt: new Date(t).toISOString(),
+          alternate,
+        }));
+      if (offers?.length) result.push({ ...fixture, player: id, offers });
+    }
+  }
+  return {
+    at,
+    status: !result.length
+      ? "unavailable"
+      : now - at >= cadence
+        ? "delayed"
+        : "current",
+    games: result,
+  };
+}
+export async function route(request, env) {
+  const url = new URL(request.url);
+  const headers = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    Vary: "Origin",
+    "Content-Security-Policy": "default-src 'none'",
+  };
+  const reply = (status, body) => Response.json(body, { headers, status });
+  if (request.method !== "GET") return reply(405, { error: "method" });
+  if (url.pathname === "/health" && !url.search)
+    return reply(200, { service: "propedge-api-sky-f722", version: 1 });
+  if (request.headers.get("Origin") !== origin)
+    return reply(403, { error: "origin" });
+  headers["Access-Control-Allow-Origin"] = origin;
+  const m = url.pathname.match(
+    /^\/v1\/(NBA|NFL)(?:\/(\d{1,10}|\d{2}-\d{7}))?$/,
+  );
+  if (!m || url.search || (m[2] && (m[1] === "NFL") !== m[2].includes("-")))
+    return reply(400, { error: "input" });
+  try {
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (!ip || !(await env.LIMITER.limit({ key: ip })).success)
+      return reply(429, { error: "limited" });
+    const obj = env.BOARD.get(env.BOARD.idFromName("shared-v1"));
+    return reply(200, await obj.lookup(m[1], m[2] || null));
+  } catch {
+    return reply(503, { status: "unavailable", games: [] });
+  }
+}

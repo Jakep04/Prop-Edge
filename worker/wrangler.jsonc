@@ -1,0 +1,21 @@
+{
+  "name": "propedge-api-sky-f722",
+  "main": "index.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "durable_objects": {
+    "bindings": [{ "name": "BOARD", "class_name": "Board" }],
+  },
+  "migrations": [{ "tag": "propedge-sql-v1", "new_sqlite_classes": ["Board"] }],
+  "ratelimits": [
+    {
+      "name": "LIMITER",
+      "namespace_id": "47291",
+      "simple": { "limit": 40, "period": 60 },
+    },
+  ],
+}

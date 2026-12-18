@@ -170,7 +170,9 @@ function renderMarkets(profile, root) {
   clearTimeout(expiryTimer);
   const d = profile.nflData;
   const logs = d.games.filter((g) => g.season_type === "REG");
-  const quotes = currentOffers(d, Date.now(), false, true);
+  const now = Date.now();
+  const quotes = currentOffers(d, now, false, true).sort((a,b)=>
+    Number(Date.parse(a.expiresAt)<=now)-Number(Date.parse(b.expiresAt)<=now));
   if (quotes.length) {
     const deadline = Math.min(
       Date.parse(d.propEvent.startsAt),
@@ -233,7 +235,7 @@ function renderMarkets(profile, root) {
     node(
       "small",
       quotes.length
-        ? (quotes.some(q => Date.parse(q.expiresAt) <= Date.now()) ? "Last verified lines · historical hits" : "Book lines · historical hits")
+        ? (quotes.every(q => Date.parse(q.expiresAt) <= now) ? "Last verified lines · historical hits" : "Book lines · historical hits")
         : "Averages · no book lines",
     ),
   );
@@ -257,6 +259,8 @@ function renderMarkets(profile, root) {
   );
   head.append(refresh);
   root.append(head);
+  const feedStatus = propLine.status(profile.league, d.id);
+  if (feedStatus) root.append(node("small", feedStatus, "muted"));
   for (const group of groups.children) {
     const header = node("div", null, "propColumns groupLabel");
     header.append(
@@ -397,7 +401,7 @@ function renderMarkets(profile, root) {
 function quoteLabel(q) {
   return (
     (Date.parse(q.expiresAt) <= Date.now() ? q.book + " · last verified" : q.book) +
-    " · " +
+    (q.source === "PropLine" ? " · PropLine · " : " · ") +
     q.side +
     " " +
     q.line +
@@ -615,7 +619,9 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
   let threshold = initial.line;
   function draw() {
     const quotes = offers.filter((q) => q.book === select.value);
+    const pl = quotes.filter(q=>q.source === "PropLine");
     stamp.textContent =
+      (pl.length ? (pl.length === quotes.length ? "PropLine" : "Mixed sources") + (pl.some(q=>Date.now()-Date.parse(q.updatedAt)>=300000) ? " · delayed · " : " · ") : "") +
       "Updated " +
       new Date(
         Math.min(...quotes.map((q) => Date.parse(q.updatedAt))),

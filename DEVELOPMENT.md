@@ -241,3 +241,23 @@ The schedule below supersedes the prior single-game NBA and two-game NFL limits.
 - [x] Check NFL releases on scheduled non-score-only snapshot runs. Recheck the published file during foreground use and before handoff. Preserve legs, flag Doubtful and Questionable, disable matching Out offers and handoff.
 - [x] Two offline importer tests and six targeted browser cases passed in Chromium and iPhone WebKit emulation. See PR checks for the complete regression suite.
 - [ ] Automatic NBA designations and in-game exits for either sport need verified redistribution rights and coverage. Verify scheduled publication after merge and test on physical iPhone.
+
+## PropLine checkpoint · 2026-12-17
+- [x] Reviewed provider docs, pricing, OpenAPI and terms. Authenticated counts-only checks used four requests. Filtered sample in Actions run 50158451496 matched 9 NFL and 4 NBA fixtures. Results vary by time.
+- [x] Worker bundled locally. Four focused profile-to-slip Playwright cases passed with isolated test data in Chromium and iPhone WebKit. Keep propLineHost empty until deployment verification.
+- [ ] Resume via Wrangler device login to the account that owns propedge-api. The first account had zero Workers. Inspect the existing script, encrypted binding, free plan and triggers before deploying. No DNS changes.
+- [ ] Finish Worker tests, security and licensing checks, rollout and rollback documentation, deployed validation, full regression run and PR. No production deployment or merge at this checkpoint.
+
+## PropLine verification
+- [x] Eight Worker unit tests for authentication, streaming, normalization, quote age and restriction checks, quota reservation, failure isolation, CORS and rate limiting. Added these to CI.
+- [x] Four focused browser cases passed on desktop Chromium and iPhone WebKit emulation. The prior checkpoint passed all 134 Playwright cases. See PR checks for current results.
+- [x] Documented operation, licensing, limits and rollback in worker/README.md.
+- [ ] Confirm ownership, deployment and live snapshot behavior on the actual Cloudflare Worker before enabling the Pages client. The authorized account returned zero scripts.
+
+## Worker deployment and verification
+- [x] Verified the correct Cloudflare account, starter script, existing encrypted binding and workers.dev route. Deployed to propedge-api-sky-f722 without touching DNS or setting up a paid service. See worker/README.md.
+- [x] Fixed the redirect option rejected by workerd. Confirmed simulated scheduled refresh and deduplication in Miniflare and validated a deployed cron refresh on 2026-12-17 at 21:45 UTC. The filtered index contained 178 player listings across nine NFL games and 62 across five NBA games. Checked one player's offers per sport, including alternates.
+- [x] Exercised the branch using the Pages origin with local branch assets and actual Worker responses. Chromium used a certificate-validating curl relay for Worker responses due to a local test-browser trust error. iPhone 13 WebKit emulation used the Worker directly. Both added and removed an exact live pregame quote from each league and fit the viewport. No sportsbook session or wager.
+- [x] Eight Worker unit tests and four focused browser cases including dual-source deduplication, exact alternates and provider failure passed. See GitHub checks for the full regression suite.
+- [ ] Check production Pages after approved merge and verify on a physical iPhone. Billing history was outside the scoped OAuth grant. Keep monitoring Cloudflare Free quotas.
+- [x] Rechecked a live NFL profile with two name matches and an NBA profile with 15 prop categories. Confirmed records now win exact-name ties and both listings remain selectable. Combined the matchup picker across sources, wrapped stat controls and prioritized current quotes. Both profile and builder checks passed with the real Worker in WebKit emulation and Chromium.

@@ -1,0 +1,20 @@
+name: Verify PropLine coverage
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coverage:
+    if: github.repository == 'PropEdgeCo/Prop-Edge' && (github.ref == 'refs/heads/feature/propline-worker' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/propline-check.mjs
+        env:
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
