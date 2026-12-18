@@ -112,41 +112,92 @@ test("cheatsheet uses NFL season defense and earlier NBA finals and sorts both l
     await fits(page);
   }
 });
-test("saved slip labels survive reload and removal can be undone",async({page})=>{
- await player(page);
- await require("./offers")(page,[{line:201.5}]);
- await page.locator("[data-market=passing_yards]").click();
- await page.locator(".pickButtons .Over").click();
- await page.locator(".slip").click();
- await page.locator("#saveSlip").click();
- await page.locator("#savedList summary").click();
- await page.getByLabel("Saved slip name").fill("Sunday research");
- await page.reload();
- await page.locator(".slip").click();
- await expect(page.locator("#savedList summary")).toContainText("Sunday research");
- await page.locator("#legs .remove").click();
- await page.locator("#undoSlot button").click();
- await expect(page.locator("#legs .leg")).toHaveCount(1);
- await expect(page.locator("#reviewCount")).toContainText("1 of 1");
- await fits(page);
+test("saved slip labels survive reload and removal can be undone", async ({
+  page,
+}) => {
+  await player(page);
+  await require("./offers")(page, [{ line: 201.5 }]);
+  await page.locator("[data-market=passing_yards]").click();
+  await page.locator(".pickButtons .Over").click();
+  await page.locator(".slip").click();
+  await page.locator("#saveSlip").click();
+  await page.locator("#savedList summary").click();
+  await page.getByLabel("Saved slip name").fill("Sunday research");
+  await page.reload();
+  await page.locator(".slip").click();
+  await expect(page.locator("#savedList summary")).toContainText(
+    "Sunday research",
+  );
+  await page.locator("#legs .remove").click();
+  await page.locator("#undoSlot button").click();
+  await expect(page.locator("#legs .leg")).toHaveCount(1);
+  await expect(page.locator("#reviewCount")).toContainText("1 of 1");
+  await fits(page);
 });
-test("edge breakdown separates pushes and excludes unavailable values",async({page})=>{
- await player(page);
- const line=await page.evaluate(()=>{
-   const logs=selectedProfile.nflData.games.filter(g=>g.season_type==="REG");
-   logs[1].stats.passing_yards=null;
-   return logs[0].stats.passing_yards;
- });
- await require("./offers")(page,[{line,side:"Under"}]);
- await page.locator("[data-market=passing_yards]").click();
- const edge=page.locator(".edgeBreakdown");
- await edge.locator("summary").click();
- await expect(edge).toContainText("4/5 recorded");
- const expected=await page.evaluate(line=>{
- const values=selectedProfile.nflData.games.filter(g=>g.season_type==="REG").slice(0,5).map(g=>g.stats.passing_yards).filter(Number.isFinite);
- return values.filter(x=>x<line).length+"/4 hits · "+values.filter(x=>x===line).length+" pushes";
- },line);
- await expect(edge).toContainText(expected);
- await expect(edge).toContainText("No predictive probability");
- await fits(page);
+test("edge breakdown separates pushes and excludes unavailable values", async ({
+  page,
+}) => {
+  await player(page);
+  const line = await page.evaluate(() => {
+    const logs = selectedProfile.nflData.games.filter(
+      (g) => g.season_type === "REG",
+    );
+    logs[1].stats.passing_yards = null;
+    return logs[0].stats.passing_yards;
+  });
+  await require("./offers")(page, [{ line, side: "Under" }]);
+  await page.locator("[data-market=passing_yards]").click();
+  const edge = page.locator(".edgeBreakdown");
+  await edge.locator("summary").click();
+  await expect(edge).toContainText("4/5 recorded");
+  const expected = await page.evaluate((line) => {
+    const values = selectedProfile.nflData.games
+      .filter((g) => g.season_type === "REG")
+      .slice(0, 5)
+      .map((g) => g.stats.passing_yards)
+      .filter(Number.isFinite);
+    return (
+      values.filter((x) => x < line).length +
+      "/4 hits · " +
+      values.filter((x) => x === line).length +
+      " pushes"
+    );
+  }, line);
+  await expect(edge).toContainText(expected);
+  await expect(edge).toContainText("No predictive probability");
+  await fits(page);
+});
+test("install assets, start preference and isolated concurrent reads", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const sizes = await page.evaluate(async () => {
+    const manifest = await (await fetch("manifest.webmanifest")).json();
+    return Promise.all(
+      manifest.icons.slice(1).map(async (icon) => {
+        const image = new Image();
+        image.src = icon.src;
+        await image.decode();
+        return image.naturalWidth;
+      }),
+    );
+  });
+  expect(sizes).toEqual([192, 512]);
+  await page.locator("#menuToggle").click();
+  await page.locator("#startSport").selectOption("NBA");
+  await page.reload();
+  await expect(page.locator("#intelSport")).toHaveText("NBA");
+  await expect(page.locator("#nbaLoad")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const isolated = await page.evaluate(async () => {
+    const [a, b] = await Promise.all([
+      localJSON("nba/index"),
+      localJSON("nba/index"),
+    ]);
+    return a.players[0] !== b.players[0] && a.players[0].id === b.players[0].id;
+  });
+  expect(isolated).toBe(true);
+  await fits(page);
 });

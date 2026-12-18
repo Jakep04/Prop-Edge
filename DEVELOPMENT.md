@@ -279,3 +279,9 @@ Public product references informed workflow decisions only. [PropFinder](https:/
 - [x] 3. Open Games for a date-specific team sheet or expand a single matchup. NBA uses earlier scored finals from the CC0-declared archive. NFL uses the current nflverse team defense snapshot (CC BY 4.0), even on historical dates. No per-row dates for defensive stats, so no NFL backtest or date-relative defense. No new NFL schedule-derived score metrics. See SOURCES.md for unresolved upstream rights and snap restrictions.
 
 Phase tests live in tests/platform.spec.js. Run npx playwright test platform --retries=0. Mobile projects emulate devices. No purchase, provider change or production deployment.
+- [x] 4. Named device-local slips, inline review count and removal undo. Existing pick editing, stale and duplicate checks, revalidation and copy flow retained.
+- [x] 5. Edge breakdown uses recorded values for the chosen split and window. Median, mean, extrema, line difference and historical hits include denominators. No model probability, confidence grade or recommendation.
+- [x] 6. Install assets, drawer start-league preference, concurrent directory read coalescing and automated beta checks. v39 caches shell files only. Data, odds and secrets stay out of the install cache.
+- [ ] Physical install, assistive technologies, device-specific link handoff and volunteer beta sessions per BETA.md remain outstanding. No public invitation or deployment was made.
+
+Automated checks on local candidate in desktop Chromium at 390px using axe-core 4.10.3 WCAG A/AA tags through 2.2 found two small Games targets. Enlarged the actions and reran on Home, Players, profile, Games, Lab and Parlay with no remaining reported violations on these screens. This is a limited automated scan. Production certification requires manual checks.

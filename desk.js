@@ -685,8 +685,32 @@ $("shareFD").onclick = async () => {
 };
 renderLegs();
 renderSaved();
-updatePulse();
-renderBoard();
+const startSport=$("startSport");
+startSport.value=readList("startSport",s=>s==="NBA"||s==="NFL")[0]||"NFL";
+startSport.onchange=()=>persist("startSport",[startSport.value]);
+if(startSport.value==="NBA") $("nbaLoad").click();
+else { updatePulse(); renderBoard(); }
+
+let installPrompt;
+function installed(){
+  installPrompt=null;
+  $("installApp").hidden=true;
+  $("installHelp").textContent="Installed · current lines and statistics require a connection.";
+}
+if(navigator.standalone || matchMedia("(display-mode: standalone)").matches)installed();
+window.addEventListener("appinstalled",installed);
+window.addEventListener("beforeinstallprompt",event=>{
+  event.preventDefault();
+  installPrompt=event;
+  $("installApp").hidden=false;
+});
+$("installApp").onclick=async()=>{
+  if(!installPrompt)return;
+  const event=installPrompt;
+  installPrompt=null;
+  $("installApp").hidden=true;
+  try{await event.prompt()}catch{ $("installHelp").focus(); }
+};
 
 updateReports();
 checkReports();

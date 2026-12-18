@@ -42,7 +42,7 @@ test("installed Pages shell survives navigation during an origin outage", async 
     await expect(page.locator("#intelSport")).toHaveText("NBA");
     expect(
       await page.evaluate(async () => {
-        const cache = await caches.open("prop-edge-v38");
+        const cache = await caches.open("prop-edge-v39");
         return (await cache.keys()).some(
           (r) => r.url.includes("/data/") || r.url.includes("workers.dev"),
         );

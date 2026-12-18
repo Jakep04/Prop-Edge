@@ -296,7 +296,16 @@ function nbaGameLogs(index,logs) {
     },
   );
 }
+// Share only concurrent directory reads. Each consumer mutates its own copy.
+const indexReads = new Map();
 async function localJSON(path) {
+  if (!["nba/index","nfl/roster","nfl/profiles/index"].includes(path) || !globalThis.structuredClone)
+    return fetchLocal(path);
+  if(!indexReads.has(path))
+    indexReads.set(path, fetchLocal(path).finally(()=>indexReads.delete(path)));
+  return structuredClone(await indexReads.get(path));
+}
+async function fetchLocal(path) {
   const r = await fetch("./data/" + path + ".json", {
     cache: "no-cache",
     signal: AbortSignal.timeout(15000),
