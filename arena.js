@@ -70,6 +70,11 @@ async function updatePulse() {
     () => null,
   );
   prepareSearch(league, nfl ? localJSON("nfl/roster") : pending);
+  // Fetch the three independent histories alongside the roster. Never render
+  // a trend until its listing and game data agree.
+  const histories = new Map(featured[league].map(([id]) => [
+    id, localJSON((nfl ? "nfl/profiles/" : "nba/") + id).catch(() => null)
+  ]));
   const index = await pending;
   if (version !== pulseVersion) return;
   if (!index) {
@@ -79,11 +84,15 @@ async function updatePulse() {
   for (const [id, k] of featured[league]) {
     const card = document.createElement("button");
     card.className = "pulseCard";
-    card.textContent = "Loading trend…";
+    const p = index.players.find((p) => p.id === id);
+    if (!p) continue;
+    card.disabled = true;
+    card.append(portrait(id,p.name),node("strong",p.name),node("small","Loading trend…"));
     target.append(card);
     (async () => {
-      const p = index.players.find((p) => p.id === id);
-      const data = await localJSON((nfl ? "nfl/profiles/" : "nba/") + id);
+      const data = await histories.get(id);
+      if (version !== pulseVersion) return;
+      if (!data) throw Error();
       if (nfl && data.retrieved_at !== index.retrieved_at) throw Error();
       const games = nfl
         ? data.games.filter((g) => g.season_type === "REG")
@@ -138,6 +147,7 @@ async function updatePulse() {
           .join("") +
         "</svg></div>";
       card.querySelector("i").replaceWith(portrait(id, p.name));
+      card.disabled = false;
       card.onclick = async () => {
         $("playerSearch").value = p.name;
         navigate("research");
@@ -245,7 +255,7 @@ document.querySelectorAll(".tab").forEach((t) =>
     }
     if ($("research").classList.contains("active")) openDirectory(sport);
     else if ($("profile").classList.contains("active")) switchTab("home");
-    updatePulse();
+    if (document.body.dataset.league !== sport || !$("pulse").querySelector(".pulseCard")) updatePulse();
   }),
 );
 
