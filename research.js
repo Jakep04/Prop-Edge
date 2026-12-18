@@ -354,8 +354,29 @@ function researchActions(d, key, out, add, line) {
 }
 if (typeof module !== "undefined") module.exports = { backtest, summarize };
 
+function sideLabel(q) {
+  if(q.format==="binary") return q.side==="Under"?"No":"Yes";
+  if(q.format==="milestone") return q.side==="Under"?"No":"Yes";
+  return q.side || "Over";
+}
+function thresholdLabel(q) {
+  return q.format==="binary" ? "Yes / No" : q.format==="milestone" ? (q.line+0.5)+"+" : String(q.line);
+}
+function pickLabel(q) {
+  if(q.format==="binary") return sideLabel(q);
+  if(q.format==="milestone") return (q.side==="Under"?"No · ":"")+thresholdLabel(q);
+  return sideLabel(q)+" "+q.line;
+}
 function marketLabel(key) {
+  const period = key.match(/_(q[1-4]|h[12])$/);
+  if (period) return period[1].toUpperCase()+" · "+marketLabel(key.slice(0,-3));
   const names = {
+    double_double:"Double-double",triple_double:"Triple-double",
+    first_basket:"First basket",first_field_goal:"First field goal",
+    most_pra:"Most points + rebounds + assists",
+    anytime_td:"Anytime TD", "1st_td":"First TD",last_td:"Last TD",
+    "2plus_td":"2+ TDs","3plus_td":"3+ TDs","4plus_td":"4+ TDs",
+    passing_rushing_receiving_tds:"Passing + rushing + receiving TDs",
     passing_tds: "Pass TDs",
     rushing_tds: "Rush TDs",
     receiving_tds: "Receiving TDs",
@@ -393,6 +414,7 @@ function fillMarkets(select, keys) {
     else if (/points_|steals_blocks/.test(k)) label = "Combos";
     else if (/field_goal|shooting|free_throw|three_attempt|fg_pct/.test(k))
       label = "Shooting";
+    if (/_(q[1-4]|h[12])$/.test(k)) label = "Periods";
     if (!groups.has(label)) {
       const section = document.createElement("optgroup");
       section.label = label;

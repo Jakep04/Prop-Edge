@@ -28,7 +28,7 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium webkit
-      - run: npx playwright test
+      - run: npx playwright test --retries=0
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

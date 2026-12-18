@@ -228,3 +228,137 @@ test("CORS, fixed input, edge rate limits and redacted failure", async () => {
   env.LIMITER.limit = () => ({ success: false });
   assert.equal((await call("/v1/NBA")).status, 429);
 });
+
+test("period keys remain distinct and milestone thresholds survive public selection", () => {
+  const q = {
+    ...outcome,
+    point: null,
+    name: "25+ Points",
+    line_type: "milestone",
+  };
+  const game = normalize(event([q], { period: "q1" }), ctx, now);
+  const result = select({ at: now, games: [game] }, player.id, now).games[0]
+    .offers[0];
+  assert.deepEqual(
+    [result.market, result.format, result.side, result.line, result.alternate],
+    ["points_q1", "milestone", "Yes", 25, true],
+  );
+  assert.equal(normalize(event([q], { period: "h4" }), ctx, now), undefined);
+  assert.equal(normalize({ ...event(), live: true }, ctx, now), undefined);
+});
+test("one-sided scorer, yes/no, combos and listings without game history", () => {
+  const rookie = { ...player, records: 0 };
+  const c = indexRoster(
+    "NBA",
+    { ...roster, players: [rookie] },
+    roster.fixtures,
+  );
+  const price = (name, key) =>
+    normalize(
+      event([{ ...outcome, point: null, name }], { key: "player_" + key }),
+      c,
+      now,
+    );
+  for (const [name, market, side] of [
+    ["No", "double_double", "No"],
+    ["Yes", "triple_double", "Yes"],
+    [player.name, "first_basket", "Yes"],
+  ]) {
+    const q = select({ at: now, games: [price(name, market)] }, player.id, now)
+      .games[0].offers[0];
+    assert.equal(q.line, null);
+    assert.equal(q.side, side);
+    assert.equal(q.market, market);
+  }
+  assert.equal(
+    normalize(event([{ ...outcome, player_team: null }]), c, now),
+    undefined,
+  );
+  assert.equal(
+    normalize(event([outcome], { key: "player_points_assists" }), c, now)
+      .players[player.id][0][0],
+    "points_assists",
+  );
+});
+test("suffix reconciliation needs a confirmed team and unique candidate", () => {
+  const alternate = { ...player, name: player.name + " Jr." };
+  const rosterFor = (players) =>
+    indexRoster("NBA", { ...roster, players }, roster.fixtures);
+  const c = rosterFor([alternate]);
+  assert.ok(normalize(event(), c, now));
+  assert.equal(
+    normalize(event([{ ...outcome, player_team: null }]), c, now),
+    undefined,
+  );
+  assert.equal(
+    normalize(
+      event(),
+      rosterFor([
+        alternate,
+        { ...player, id: "99", name: player.name + " Sr." },
+      ]),
+      now,
+    ),
+    undefined,
+  );
+  assert.equal(
+    normalize(
+      event(),
+      rosterFor([alternate, { ...player, id: "99", last_date: "2025-01-01" }]),
+      now,
+    ),
+    undefined,
+  );
+});
+test("NFL touchdown keys retain their precise identity", () => {
+  const p = {
+    ...player,
+    id: "00-0000001",
+    confirmed: true,
+    week: 15,
+    last_recorded_team: "BUF",
+  };
+  const c = indexRoster("NFL", { week: 15, players: [p] }, [
+    ["2026-12-17", "CHI", "BUF"],
+  ]);
+  for (const key of [
+    "anytime_td",
+    "1st_td",
+    "2plus_td",
+    "3plus_td",
+    "4plus_td",
+    "last_td",
+  ]) {
+    const e = event(
+      [
+        {
+          ...outcome,
+          point: null,
+          name: player.name,
+          player_team: "Buffalo Bills",
+        },
+      ],
+      { key: "player_" + key },
+    );
+    Object.assign(e, {
+      sport_key: "football_nfl",
+      home_team: "Buffalo Bills",
+      away_team: "Chicago Bears",
+    });
+    const q = normalize(e, c, now).players[p.id][0];
+    assert.equal(q[0], key);
+    assert.equal(q[7], "binary");
+  }
+});
+test("expiry-only board omits storage metadata and expired ids", () => {
+  const g = normalize(event(), ctx, now);
+  const { players, ...fixture } = g;
+  const snapshot = {
+    at: now,
+    games: [{ ...fixture, expires: { [player.id]: now + 1, expired: now } }],
+  };
+  assert.deepEqual(select(snapshot, null, now).games, [
+    { ...fixture, ids: [player.id] },
+  ]);
+  assert.equal(select(snapshot, null, now + 1).status, "unavailable");
+});

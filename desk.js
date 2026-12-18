@@ -174,7 +174,7 @@ function offerActions(d, key, out, quote, games, windowName) {
       const hits = values.filter((v) =>
         side === "Over" ? v > threshold : v < threshold,
       ).length;
-      const title = side + " " + threshold;
+      const title = pickLabel(quote);
       const b = action(
         "",
         () => {
@@ -186,6 +186,7 @@ function offerActions(d, key, out, quote, games, windowName) {
           const leg = {
             name: d.name + " · " + marketLabel(key) + " · " + windowName,
             side,
+            format: quote.format,
             line: threshold,
             mean: average(values),
             through: games[0].date,
@@ -342,9 +343,7 @@ function fillLegs(target, picks, editable) {
       node("strong", p.name),
       node(
         "div",
-        (p.side || "Over") +
-          " " +
-          p.line +
+        pickLabel(p) +
           (target.id !== "legs" && Number.isFinite(p.mean) ? " · Avg " + p.mean.toFixed(2) : ""),
         "slipThreshold",
       ),
@@ -502,7 +501,7 @@ function pickText() {
       [
         p.matchup || p.event,
         p.name,
-        (p.side || "Over") + " " + p.line,
+        pickLabel(p),
         p.book,
         priceText(p.price),
         legStatus(p) || legReport(p)?.status,

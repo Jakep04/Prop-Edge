@@ -244,6 +244,58 @@ function reserveRole(p, scope = "All") {
   return depth.some((r) => r[2] > 1) && !depth.some((r) => r[2] === 1);
 }
 
+function nbaGameLogs(index,logs) {
+  return logs.map(
+    ([date, team, opponent, venue_side, ...values]) => {
+      const stats = Object.fromEntries(
+        index.keys.map((k, i) => [k, values[i]]),
+      );
+      const {
+        points,
+        rebounds,
+        assists,
+        field_goal_attempts: fga,
+        free_throw_attempts: fta,
+      } = stats;
+      const sum = (...parts) =>
+        parts.every(Number.isFinite)
+          ? parts.reduce((a, b) => a + b, 0)
+          : null;
+      stats.points_rebounds_assists = sum(points, rebounds, assists);
+      stats.points_assists = sum(points, assists);
+      stats.points_rebounds = sum(points, rebounds);
+      stats.rebounds_assists = sum(rebounds, assists);
+      if([stats.field_goals,stats.threes].every(Number.isFinite) && stats.field_goals>=stats.threes)
+        stats.twos_made=stats.field_goals-stats.threes;
+      if([fga,stats.three_attempts].every(Number.isFinite) && fga>=stats.three_attempts)
+        stats.twos_attempted=fga-stats.three_attempts;
+      const categories=[points,rebounds,assists,stats.steals,stats.blocks];
+      if(categories.every(Number.isFinite)){
+        const doubles=categories.filter(x=>x>=10).length;
+        stats.double_double=Number(doubles>=2);
+        stats.triple_double=Number(doubles>=3);
+      }
+      stats.steals_blocks = sum(stats.steals, stats.blocks);
+      if (
+        fga > 0 &&
+        [fga, stats.field_goals, stats.threes].every(Number.isFinite)
+      )
+        stats.effective_fg_pct =
+          (100 * (stats.field_goals + 0.5 * stats.threes)) / fga;
+      if ((fga || fta) && [points, fga, fta].every(Number.isFinite))
+        stats.true_shooting_pct =
+          (100 * points) / (2 * (fga + 0.44 * fta));
+      return {
+        date,
+        team,
+        opponent,
+        venue_side,
+        season_type: "REG",
+        stats,
+      };
+    },
+  );
+}
 async function localJSON(path) {
   const r = await fetch("./data/" + path + ".json", {
     cache: "no-cache",
@@ -760,46 +812,7 @@ function drawDirectory(more = false) {
         if (league === "NBA") {
           const logs = await localJSON("nba/" + p.id);
           if (logs.length !== p.records) throw Error();
-          d.games = logs.map(
-            ([date, team, opponent, venue_side, ...values]) => {
-              const stats = Object.fromEntries(
-                index.keys.map((k, i) => [k, values[i]]),
-              );
-              const {
-                points,
-                rebounds,
-                assists,
-                field_goal_attempts: fga,
-                free_throw_attempts: fta,
-              } = stats;
-              const sum = (...parts) =>
-                parts.every(Number.isFinite)
-                  ? parts.reduce((a, b) => a + b, 0)
-                  : null;
-              stats.points_rebounds_assists = sum(points, rebounds, assists);
-              stats.points_assists = sum(points, assists);
-              stats.points_rebounds = sum(points, rebounds);
-              stats.rebounds_assists = sum(rebounds, assists);
-              stats.steals_blocks = sum(stats.steals, stats.blocks);
-              if (
-                fga > 0 &&
-                [fga, stats.field_goals, stats.threes].every(Number.isFinite)
-              )
-                stats.effective_fg_pct =
-                  (100 * (stats.field_goals + 0.5 * stats.threes)) / fga;
-              if ((fga || fta) && [points, fga, fta].every(Number.isFinite))
-                stats.true_shooting_pct =
-                  (100 * points) / (2 * (fga + 0.44 * fta));
-              return {
-                date,
-                team,
-                opponent,
-                venue_side,
-                season_type: "REG",
-                stats,
-              };
-            },
-          );
+          d.games = nbaGameLogs(index,logs);
           d.credit =
             "NBA · Eoin A. Moore / Kaggle · CC0 · regular-season records through " +
             index.asof;
@@ -1125,7 +1138,7 @@ function setPage(page) {
     checkReports();
   }
   if (page === "games") updateGameTracker();
-  if (page === "projections" && propLine.enabled) { drawLabQuotes(); loadBooks(); }
+  if (page === "projections") { openLabResearch(); drawLabQuotes(); loadBooks(); }
   if (page === "parlay" || page === "profile") checkLineRevision();
   if (page === "parlay") {
     drawSchedule();
