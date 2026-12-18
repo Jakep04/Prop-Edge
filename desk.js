@@ -116,6 +116,16 @@ function drawBoard() {
   const history = recent.filter(
     (x) => x.league === sport && !isFavorite(sport, x.kind, x.id),
   );
+  const shortcuts = $("shortcuts");
+  shortcuts.replaceChildren();
+  const resume = recent.find((x) => x.league === sport);
+  const refs = resume ? [resume, ...pinned.filter(x => !matchesRef(x, resume))] : pinned;
+  shortcuts.hidden = !refs.length;
+  for (const ref of refs.slice(0, 3)) {
+    const link = action("", () => openRef(ref));
+    link.append(node("small", ref === resume ? "Resume" : "★ " + ref.kind), node("span", ref.name));
+    shortcuts.append(link);
+  }
   board.replaceChildren();
   board.hidden = !pinned.length && !history.length;
   if (board.hidden) return;
@@ -730,3 +740,14 @@ document.addEventListener("visibilitychange", () => {
 setInterval(() => {
   if (!document.hidden) checkReports();
 }, 60000);
+
+for (const key of ["startRange", "startPage"]) {
+  const control = $(key);
+  const saved = readList(key, (value) =>
+    [...control.options].some((o) => o.value === value),
+  );
+  if (saved.length) control.value = saved[0];
+  control.onchange = () => persist(key, [control.value]);
+}
+if ($("startPage").value !== "home" && !location.hash)
+  switchTab($("startPage").value);

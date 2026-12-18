@@ -155,6 +155,15 @@ test("research to three lines, exact prices and reviewable slip", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
+  // The persisted slip renders before the asynchronous price refresh.
+  // Verify the loaded offer independently before simulating a book change.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        bookEvent?.offers.find((q) => q.book === "Fixture E")?.price,
+      ),
+    )
+    .toBe(170);
   await page.evaluate(() => {
     bookEvent.offers.find((q) => q.book === "Fixture E").price = 190;
     refreshBooks();

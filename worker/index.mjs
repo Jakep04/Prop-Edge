@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { refresh, route, select } from "./service.mjs";
+import { cacheRow, refresh, route, select } from "./service.mjs";
 
 export class Board extends DurableObject {
   constructor(ctx, env) {
@@ -28,7 +28,7 @@ export class Board extends DurableObject {
     this.sql.exec(
       "INSERT OR REPLACE INTO cache VALUES(?,?)",
       k,
-      JSON.stringify(v),
+      cacheRow(v),
     );
   }
   budget() {
@@ -61,7 +61,6 @@ export class Board extends DurableObject {
             ]),
           ),
         });
-        if (JSON.stringify(game).length > 1850000) throw Error("row size");
         this.write(k, game);
         index.push(Object.keys(game.players));
       }

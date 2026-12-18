@@ -127,6 +127,11 @@ function showAvailability(el, league, { team, player, game, day } = {}) {
   el.replaceChildren(summary);
   if (list.length) {
     const rows = node("div", null, "reportRows");
+    if (list.length > 1) {
+      rows.tabIndex = 0;
+      rows.setAttribute("role", "region");
+      rows.setAttribute("aria-label", "NFL injury designations");
+    }
     for (const r of list) {
       const row = node("div");
       row.append(

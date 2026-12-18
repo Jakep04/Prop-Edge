@@ -1,4 +1,4 @@
-const CACHE = "prop-edge-v40";
+const CACHE = "prop-edge-v41";
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(
@@ -9,21 +9,21 @@ self.addEventListener("install", (e) => {
           "./",
           "./index.html",
           "./research.js?v=40",
-          "./arena.js?v=37",
-          "./arena.css?v=40",
+          "./arena.js?v=41",
+          "./arena.css?v=41",
           "./assets/teko.ttf",
           "./assets/manrope.ttf",
           "./assets/barlow-bold.ttf",
           "./assets/route.svg",
           "./assets/court.svg",
-          "./directory.js?v=40",
-          "./snapshots.js?v=40",
-          "./props.js?v=40",
+          "./directory.js?v=41",
+          "./snapshots.js?v=41",
+          "./props.js?v=41",
           "./book-links.js?v=26",
-          "./propline.js?v=40",
+          "./propline.js?v=41",
           "./books.js?v=37",
-          "./availability.js?v=40",
-          "./desk.js?v=40",
+          "./availability.js?v=41",
+          "./desk.js?v=41",
           "./app.js?v=28",
           "./manifest.webmanifest",
           "./assets/prop-192.png",
@@ -47,8 +47,8 @@ self.addEventListener("activate", (e) => {
 // odds, player JSON or another application on the same Pages origin.
 const root = new URL(self.registration.scope);
 async function shellResponse(request, navigation) {
-  const cache = await caches.open(CACHE);
-  const fallback = () => cache.match(navigation ? root.href : request);
+  // A late request from a retiring worker must not recreate a deleted cache.
+  const fallback = () => caches.match(navigation ? root.href : request, { cacheName: CACHE });
   // During an outage WebKit can report online even as origin connections drop.
   // Load the exact installed script/style version as one consistent shell.
   const url = new URL(request.url);

@@ -182,6 +182,7 @@ function plotHistory(d, k, out, limit, games, ...lines) {
     bars = document.createElement("div");
   chart.className = "history";
   bars.className = "bars";
+  if (!games) bars.classList.add("overviewSeries");
   const has = Number.isFinite(limit),
     comparisons = lines.filter(Number.isFinite);
   if (v.length > 20) bars.classList.add("seasonBars");

@@ -560,7 +560,7 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
   const season = logs.filter((g) => g.date >= cutoff);
   const windows = [5, 10, 15].map((n) => ["L" + n, logs.slice(0, n)]);
   windows.push(["Season", season]);
-  let active = 0;
+  let active = Math.max(0, $("startRange").selectedIndex);
   const selectors = [];
   if (offers.length) {
     const books = disclosure(

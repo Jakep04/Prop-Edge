@@ -2,6 +2,21 @@ import { collect, indexRoster } from "./provider.mjs";
 import { books } from "./catalog.mjs";
 export const origin = "https://propedgeco.github.io";
 export const cadence = 300000;
+// SQLite limits rows by bytes. Bound the UTF-8 conversion without copying the full blob.
+export function cacheRow(value) {
+  const text = JSON.stringify(value);
+  const limit = 1_850_000;
+  if (text.length > limit) throw Error("row size");
+  if (text.length > limit / 3 && /[^\x00-\x7F]/.test(text)) {
+    let size = 0;
+    for (const char of text) {
+      const code = char.codePointAt(0);
+      size += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+      if (size > limit) throw Error("row size");
+    }
+  }
+  return text;
+}
 export function claim(prior, now) {
   const day = Math.floor(now / 86400000);
   const slot = Math.floor(now / cadence);

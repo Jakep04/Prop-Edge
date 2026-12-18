@@ -3104,3 +3104,194 @@ body:has(#home.active) .lineLink {margin-left:auto}
 #sourceGrid > div {display:grid;align-content:start;gap:5px;border:1px solid #35363b;background:#0c0d10;border-radius:12px;padding:12px;font-size:14px;color:#d1d4dc}
 #sourceGrid strong {color:#ffda89;font-size:13px}
 .coverage3 .jump {min-height:44px}
+
+/* Keep long overview series touchable inside the chart. */
+.bars.overviewSeries {
+  width: max-content;
+  min-width: 100%;
+  gap: 3px;
+}
+.bars.overviewSeries button {
+  min-width: 30px;
+}
+.bars button:focus-visible {
+  outline: 3px solid #ffcf68;
+  outline-offset: -3px;
+  background: #353023;
+}
+.playerLink[aria-busy="true"] {
+  border-color: #f9c660;
+  opacity: 1;
+  cursor: progress;
+}
+.playerLink[aria-busy="true"]::after {
+  content: "Loading…";
+  color: #ffda85;
+  font-size: 0.82rem;
+}
+#profileBody table,
+#forwardResults,
+.history {
+  font-variant-numeric: tabular-nums;
+}
+#profileBody td,
+#profileBody th {
+  line-height: 1.45;
+}
+#profileTabs button,
+#profileBack,
+#drawer select {
+  min-height: 44px;
+}
+#profileBody :focus-visible,
+#drawer :focus-visible {
+  scroll-margin-block: 92px;
+}
+#shortcuts:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+#shortcuts button {
+  flex: 1;
+  min-width: 0;
+  padding: 9px;
+  border-radius: 12px;
+  border: 1px solid #39393e;
+  background: #15161a;
+  color: white;
+  text-align: left;
+}
+#shortcuts small {
+  color: #ffd27a;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+#shortcuts span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 750;
+}
+#drawer label {
+  display: block;
+  margin-top: 12px;
+}
+#comparePlayers {
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 8px;
+  color: #ffda86;
+}
+#pair {
+  width: min(94vw, 560px);
+  max-height: 85dvh;
+  margin: auto;
+  padding: 16px;
+  color: #fff;
+  background: #101216;
+  border: 1px solid #84673a;
+  border-radius: 18px;
+  overscroll-behavior: contain;
+}
+#pair::backdrop {
+  background: #000b;
+}
+#pair form {
+  float: right;
+}
+#pair h2 {
+  font: 26px/1.1 var(--display);
+  margin: 4px 0 16px;
+  min-height: 40px;
+}
+#pair button {
+  min-height: 44px;
+}
+#pairList button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 6px;
+}
+#pairOptions:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-block: 10px;
+}
+#pair select {
+  min-width: 0;
+}
+#pair table {
+  width: 100%;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+#pair th,
+#pair td {
+  padding: 9px 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+  border-bottom: 1px solid #34363b;
+  font-size: 13px;
+}
+#pair th:first-child {
+  text-align: left;
+  text-transform: capitalize;
+}
+#pair thead th {
+  color: #ffd479;
+}
+#pairResult {
+  margin-top: 10px;
+  font-size: 14px;
+}
+#forwardResults {
+  line-height: 1.5;
+  margin-top: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.resultCard {
+  padding: 14px 0;
+  border-top: 1px solid #45454a;
+}
+.resultCard h3 {
+  color: #ffd37c;
+  margin: 0;
+  text-transform: capitalize;
+}
+.resultCard p {
+  margin: 5px 0;
+}
+.resultCard dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
+  gap: 4px;
+  margin: 8px 0;
+}
+.resultCard dl div {
+  background: #1b1d23;
+  padding: 6px;
+  border-radius: 6px;
+}
+.resultCard dt {
+  font-size: 12px;
+}
+.resultCard dd {
+  margin: 0;
+  font-weight: 800;
+  font-size: 18px;
+}
+#games .playerLink {
+  min-height: 48px;
+  scroll-margin-block: 110px;
+}
+.reportRows:focus-visible {
+  outline: 2px solid #ffcf68;
+  outline-offset: 2px;
+}

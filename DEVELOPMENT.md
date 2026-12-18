@@ -293,3 +293,13 @@ Automated checks on local candidate in desktop Chromium at 390px using axe-core 
 - [x] Twelve-market projection replay and forward tracking, with signed error, closer/tied counts and distinct player totals. Existing ledger rows are preserved. Additional cohorts start on the next scheduled run after merge.
 - [x] Local checks for independent workload denominators, missing data, mode persistence, snapshot age, navigation and 320px layout. Run npx playwright test beta3 tracker propline offline --retries=0.
 - [ ] Human beta and physical device checks. No opening-line archive, medical assessment, real-time guarantee, production Worker change or predictive claim.
+
+## Pro research · v41 candidate
+- [x] [Verify v40 delivery and review mobile, tablet and desktop](PRO_RESEARCH.md).
+- [x] Improve chart targets, saved shortcuts, launch and window preferences.
+- [x] Compare two players within a league using recorded samples and venue filters.
+- [x] Review free history and injury coverage. Keep unlicensed sources out.
+- [x] Separate prospective errors from pending outcomes and baseline performance.
+- [x] Bound cache writes, release event buffers and parallelize NFL metadata loads.
+- [x] Update the [seven-day protocol](PRIVATE_BETA.md) and document future access boundaries.
+- [ ] Review CI, approve release, recheck deployed assets, measure Worker account usage and run physical-device sessions. Do not infer these from emulation.

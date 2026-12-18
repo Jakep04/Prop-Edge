@@ -92,10 +92,13 @@ const propLine = (() => {
         paths.forEach((path, i) => reports.set(path, results[i].status));
         if (!catalog.games.length) return;
         const nba = league === "NBA";
-        const roster = await localJSON(nba ? "nba/index" : "nfl/roster");
-        const fixtures = nba
-          ? roster.fixtures
-          : (await localJSON("nfl/context")).fixtures;
+        // Both NFL files are required. Avoid a second serial round trip.
+        const [roster, schedule] = await Promise.all(
+          nba
+            ? [localJSON("nba/index")]
+            : [localJSON("nfl/roster"), localJSON("nfl/context")],
+        );
+        const fixtures = (nba ? roster : schedule).fixtures;
         const ids = new Map(roster.players.map((p) => [p.id, p]));
         const list = [];
         for (const g of catalog.games) {

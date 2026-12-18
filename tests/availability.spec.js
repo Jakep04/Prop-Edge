@@ -133,3 +133,41 @@ test("stale, ambiguous, future and practice-only reports do not set a game statu
     }),
   ).toBe(true);
 });
+
+test("long injury lists support keyboard scrolling", async ({ page }) => {
+  const date = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/New_York",
+  });
+  const reports = Array.from({ length: 12 }, (_, i) => ({
+    date,
+    id: "00-" + (1000000 + i),
+    name: "Test Player " + i,
+    away: "SF",
+    home: "LAC",
+    team: "SF",
+    status: "Questionable",
+  }));
+  await page.route("**/data/nfl/injuries.json", (route) =>
+    route.fulfill({
+      json: {
+        league: "NFL",
+        week: 15,
+        published: new Date().toISOString(),
+        reports,
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.click(".quick [data-page=games]");
+  await page.evaluate(() => checkReports(true));
+  await page.click("#gameReports summary");
+  const rows = page.locator("#gameReports .reportRows");
+  await expect(rows).toHaveAccessibleName("NFL injury designations");
+  await rows.focus();
+  await expect(rows).toBeFocused();
+  expect(await rows.evaluate((el) => el.tabIndex)).toBe(0);
+  await page.keyboard.press("PageDown");
+  await expect
+    .poll(() => rows.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+});
