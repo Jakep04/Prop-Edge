@@ -78,7 +78,9 @@ function prepareSearch(league, index) {
         ),
       );
   }
+  let revision = 0;
   const search = async () => {
+    const token = ++revision;
     const q = normalize(input.value.trim());
     box.replaceChildren();
     if (!q) return;
@@ -87,11 +89,18 @@ function prepareSearch(league, index) {
       other,
       localJSON(other === "NBA" ? "nba/index" : "nfl/roster"),
     );
-    const rows = await Promise.all([primary, secondary]);
-    if (input.oninput !== search || normalize(input.value.trim()) !== q) return;
+    const current = () => input.oninput === search && revision === token;
+    // A slow second index must not hold up search or steal keyboard focus.
+    const first = await primary;
+    if (!current()) return;
     box.replaceChildren();
-    show(league, rows[0], q);
-    show(other, rows[1], q);
+    show(league, first, q);
+    const pending = node("small", "Searching " + other + "…", "muted");
+    box.append(pending);
+    const second = await secondary;
+    if (!current()) return;
+    pending.remove();
+    show(other, second, q);
     if (!box.children.length)
       box.textContent = "No matches · try a surname or team";
   };
@@ -564,7 +573,20 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
       books.append(label);
     }
     if (d.propEvent.away)
-      books.append(node("small", eventLabel(d.propEvent) + " · " + [...new Set(offers.map(q=>q.source==="PropLine"?"PropLine":"The Odds API"))].join(" / ")));
+      books.append(
+        node(
+          "small",
+          eventLabel(d.propEvent) +
+            " · " +
+            [
+              ...new Set(
+                offers.map((q) =>
+                  q.source === "PropLine" ? "PropLine" : "The Odds API",
+                ),
+              ),
+            ].join(" / "),
+        ),
+      );
     if (reference) selectors[0].value = String(offers.indexOf(reference));
     detail.append(books);
   }
@@ -576,12 +598,17 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
     b.disabled = !windows[i][1].length;
     controls.append(b);
   });
+  let filteredLogsForMarket = logs;
   const split = venueFilter(logs, (sample) => {
+    filteredLogsForMarket = sample;
     for (const [i, pair] of windows.entries()) {
-      pair[1] = i===3 ? sample.filter(g=>g.date>=cutoff) : sample.slice(0,(i+1)*5);
+      pair[1] =
+        i === 3
+          ? sample.filter((g) => g.date >= cutoff)
+          : sample.slice(0, (i + 1) * 5);
       controls.children[i].disabled = !pair[1].length;
     }
-    if (!windows[active][1].length) active=0;
+    if (!windows[active][1].length) active = 0;
     draw();
   });
   detail.append(split, controls, metrics);
@@ -699,9 +726,24 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
         ),
       );
     }
+    const venue = split.querySelector('[aria-pressed="true"]').textContent;
+    metrics.append(edgeBreakdown(games, key, ref, windowName, venue));
     if (ref) {
-      offerActions(d, key, metrics, ref, eligible, windowName);
-      hitTable(d, key, ref.line, metrics, ref.format);
+      offerActions(
+        d,
+        key,
+        metrics,
+        ref,
+        eligible,
+        venue === "All" ? windowName : venue + " " + windowName,
+      );
+      hitTable(
+        { ...d, games: filteredLogsForMarket },
+        key,
+        ref.line,
+        metrics,
+        ref.format,
+      );
     }
     const tests = node("div");
     researchActions(d, key, tests, (text) => tests.append(node("p", text)));
