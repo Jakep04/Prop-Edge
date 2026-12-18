@@ -297,7 +297,7 @@ function nbaGameLogs(index,logs) {
   );
 }
 // Share only concurrent directory reads. Each consumer mutates its own copy.
-const indexReads = new Map();
+const indexReads = new Map(), historyDates = new Map();
 async function localJSON(path) {
   if (!["nba/index","nfl/roster","nfl/profiles/index"].includes(path) || !globalThis.structuredClone)
     return fetchLocal(path);
@@ -311,7 +311,13 @@ async function fetchLocal(path) {
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw Error();
-  return r.json();
+  const data=await r.json();
+  if(path==="nba/index" || path==="nfl/profiles/index"){
+    const stamp=path==="nba/index"?data.asof:data.retrieved_at;
+    if(typeof stamp==="string" && Number.isFinite(Date.parse(stamp)))
+      historyDates.set(path,stamp);
+  }
+  return data;
 }
 
 async function openDirectory(league) {

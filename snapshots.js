@@ -142,7 +142,10 @@
         "Through " +
         day +
         " UTC · frozen estimates for the next regular-season record. Same-day and late backfills excluded.";
-      line(root,"MAE is the average absolute miss in stat units. Lower is better. Bias is estimate minus result. Positive means overestimation. Frozen predictions are scored on the next eligible record, not against a sportsbook line.");
+      line(
+        root,
+        "MAE is the average absolute miss in stat units. Lower is better. Bias is estimate minus result. Positive means overestimation. Frozen predictions are scored on the next eligible record, not against a sportsbook line.",
+      );
       for (const [name, r] of Object.entries(summary)) {
         const label = r.league || (name.includes("yards") ? "NFL" : "NBA");
         line(
@@ -161,8 +164,21 @@
                 (r.error / r.n).toFixed(2) +
                 " vs " +
                 (r.benchmark / r.n).toFixed(2) +
-                " repeating last value" + (Number.isFinite(r.signed)?
-                " · Bias "+(r.signed/r.n).toFixed(2)+" · Closer "+r.closer+"/"+r.n+" · "+r.tied+" tied · "+r.players+" players · Last result "+r.lastScored:"")
+                " repeating last value" +
+                (Number.isFinite(r.signed)
+                  ? " · Bias " +
+                    (r.signed / r.n).toFixed(2) +
+                    " · Closer " +
+                    r.closer +
+                    "/" +
+                    r.n +
+                    " · " +
+                    r.tied +
+                    " tied · " +
+                    r.players +
+                    " players · Last result " +
+                    r.lastScored
+                  : "")
               : "Awaiting results"),
         );
       }
@@ -296,53 +312,120 @@ document
   .forEach((b) => b.addEventListener("click", updateGameTracker));
 
 // Read the same verified inventories as the app, with no extra provider polling.
-function sourceAge(value,now=Date.now()){
-  const stamp=typeof value==="number"?value:Date.parse(value);
-  if(!Number.isFinite(stamp)||stamp>now)return "unknown time";
-  const minutes=Math.floor((now-stamp)/60000);
-  if(minutes<1)return "under 1 min ago";
-  if(minutes<60)return minutes+" min ago";
-  return minutes<1440?Math.floor(minutes/60)+" h ago":Math.floor(minutes/1440)+" d ago";
+function sourceAge(value, now = Date.now()) {
+  const stamp = typeof value === "number" ? value : Date.parse(value);
+  if (!Number.isFinite(stamp) || stamp > now) return "unknown time";
+  const minutes = Math.floor((now - stamp) / 60000);
+  if (minutes < 1) return "under 1 min ago";
+  if (minutes < 60) return minutes + " min ago";
+  return minutes < 1440
+    ? Math.floor(minutes / 60) + " h ago"
+    : Math.floor(minutes / 1440) + " d ago";
 }
-let coverageRun=0;
-async function showCoverage(){
-  const panel=$("coverage"), league=sport,token=++coverageRun;
-  if(!panel.open||!$("games").classList.contains("active")||document.hidden)return;
-  const grid=$("sourceGrid");
-  if(grid.dataset.league!==league)grid.textContent="Checking "+league+"…";
-  grid.dataset.league=league;
-  const [history]=await Promise.all([
-    localJSON(league==="NFL"?"nfl/profiles/index":"nba/index").catch(()=>null),
-    loadBooks().catch(()=>null),checkReports().catch(()=>null)
+let coverageRun = 0;
+async function showCoverage() {
+  const panel = $("coverage"),
+    league = sport,
+    token = ++coverageRun;
+  if (
+    !panel.open ||
+    !$("games").classList.contains("active") ||
+    document.hidden
+  )
+    return;
+  const grid = $("sourceGrid");
+  if (grid.dataset.league !== league)
+    grid.textContent = "Checking " + league + "…";
+  grid.dataset.league = league;
+  const path = league === "NFL" ? "nfl/profiles/index" : "nba/index";
+  await Promise.all([
+    historyDates.has(path) ? null : localJSON(path).catch(() => null),
+    loadBooks().catch(() => null),
+    checkReports().catch(() => null),
   ]);
-  if(token!==coverageRun||sport!==league||!panel.open)return;
-  const feed=propLine.coverage(league);
-  const fragment=document.createDocumentFragment();
-  function row(title,value){
-    const item=node("div");
-    item.append(node("strong",title),node("span",value));
+  if (token !== coverageRun || sport !== league || !panel.open) return;
+  const feed = propLine.coverage(league);
+  const fragment = document.createDocumentFragment();
+  function row(title, value) {
+    const item = node("div");
+    item.append(node("strong", title), node("span", value));
+    if (title === "Scores") item.lastChild.dataset.scores = "";
     fragment.append(item);
   }
-  row(league+" · PropLine",feed.state+" · "+sourceAge(feed.at)+" · "+feed.fixtures+" games · "+feed.listings+" player listings");
-  const loaded=liveBooks().filter(q=>(q.league||"NFL")===league&&Date.parse(q.updatedAt)<=Date.now());
-  for(const source of ["PropLine","The Odds API"]){
-    const prices=loaded.filter(q=>(q.source||"The Odds API")===source);
-    row(source+" · loaded",prices.length?new Set(prices.map(q=>q.market)).size+" markets · "+new Set(prices.map(q=>q.book)).size+" books · latest "+sourceAge(Math.max(...prices.map(q=>Date.parse(q.updatedAt)))):"No current quotes loaded");
+  row(
+    league + " · PropLine",
+    feed.state +
+      " · " +
+      sourceAge(feed.at) +
+      " · " +
+      feed.fixtures +
+      " games · " +
+      feed.listings +
+      " player listings",
+  );
+  const loaded = liveBooks().filter(
+    (q) =>
+      (q.league || "NFL") === league && Date.parse(q.updatedAt) <= Date.now(),
+  );
+  for (const source of ["PropLine", "The Odds API"]) {
+    const prices = loaded.filter(
+      (q) => (q.source || "The Odds API") === source,
+    );
+    row(
+      source + " · loaded",
+      prices.length
+        ? new Set(prices.map((q) => q.market)).size +
+            " markets · " +
+            new Set(prices.map((q) => q.book)).size +
+            " books · latest " +
+            sourceAge(
+              prices.reduce(
+                (at, q) => Math.max(at, Date.parse(q.updatedAt)),
+                0,
+              ),
+            )
+        : "No current quotes loaded",
+    );
   }
-  const timestamp=league==="NFL"?history?.retrieved_at:history?.asof;
-  row("Player stats",timestamp&&Number.isFinite(Date.parse(timestamp))?(league==="NFL"?"Retrieved ":"Games through ")+timestamp.slice(0,10):"Unavailable");
-  const scores=$("currentScores");
-  row("Scores",scores.dataset.sport===league&&scores.querySelector(".scoreRail")?scores.querySelector("small").textContent:"No recent scores loaded");
-  const report=parseReport(availability);
-  row("Injuries",league==="NBA"?"Official link only":report?"Week "+report.week+" · "+sourceAge(report.published):"No recent report");
+  const timestamp = historyDates.get(path);
+  row(
+    "Player stats",
+    timestamp && Number.isFinite(Date.parse(timestamp))
+      ? (league === "NFL" ? "Retrieved " : "Games through ") +
+          timestamp.slice(0, 10)
+      : "Unavailable",
+  );
+  row("Scores", scoreSummary(league));
+  const report = parseReport(availability);
+  row(
+    "Injuries",
+    league === "NBA"
+      ? "Official link only"
+      : report
+        ? "Week " + report.week + " · " + sourceAge(report.published)
+        : "No recent report",
+  );
   grid.replaceChildren(fragment);
 }
-$("coverage").ontoggle=showCoverage;
-$("seeResults").onclick=()=>{
+$("coverage").ontoggle = showCoverage;
+$("seeResults").onclick = () => {
   switchTab("projections");
-  $("validation").open=true;
+  $("validation").open = true;
   $("validation").querySelector("summary").focus();
 };
-document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click",showCoverage));
-document.addEventListener("visibilitychange",showCoverage);
-setInterval(showCoverage,60000);
+document
+  .querySelectorAll(".tab")
+  .forEach((button) => button.addEventListener("click", showCoverage));
+document.addEventListener("visibilitychange", showCoverage);
+setInterval(showCoverage, 60000);
+
+function scoreSummary(league) {
+  const scores = $("currentScores");
+  return scores.dataset.sport === league && scores.querySelector(".scoreRail")
+    ? scores.querySelector("small").textContent
+    : "No recent scores loaded";
+}
+new MutationObserver(() => {
+  const status = $("sourceGrid").querySelector("[data-scores]");
+  if (status && $("coverage").open) status.textContent = scoreSummary(sport);
+}).observe($("currentScores"), { childList: true });

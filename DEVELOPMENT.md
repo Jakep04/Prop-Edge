@@ -285,3 +285,11 @@ Phase tests live in tests/platform.spec.js. Run npx playwright test platform --r
 - [ ] Physical install, assistive technologies, device-specific link handoff and volunteer beta sessions per BETA.md remain outstanding. No public invitation or deployment was made.
 
 Automated checks on local candidate in desktop Chromium at 390px using axe-core 4.10.3 WCAG A/AA tags through 2.2 found two small Games targets. Enlarged the actions and reran on Home, Players, profile, Games, Lab and Parlay with no remaining reported violations on these screens. This is a limited automated scan. Production certification requires manual checks.
+
+## PropEdge 3.0 research candidate
+
+- [x] Production audit at d09526fa. PR 37 was merged into the research branch after PR 36 had reached main. This candidate includes the missing PR 37 merge and uses v40.
+- [x] Shared NFL/NBA workload and matchup context, remembered Simple and Advanced disclosures, contextual definitions and Games coverage. No additional provider polling jobs. Browser state is scoped to the active league. Only historical stats timestamps are reused from loaded indexes.
+- [x] Twelve-market projection replay and forward tracking, with signed error, closer/tied counts and distinct player totals. Existing ledger rows are preserved. Additional cohorts start on the next scheduled run after merge.
+- [x] Local checks for independent workload denominators, missing data, mode persistence, snapshot age, navigation and 320px layout. Run npx playwright test beta3 tracker propline offline --retries=0.
+- [ ] Human beta and physical device checks. No opening-line archive, medical assessment, real-time guarantee, production Worker change or predictive claim.

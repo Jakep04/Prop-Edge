@@ -124,6 +124,7 @@ for (const league of ["NBA", "NFL"])
         .click();
       const lines = page.locator("#profile .tapLines").first();
       await expect(lines).toContainText("PropLine");
+      expect(await page.evaluate((l) => propLine.coverage(l),league)).toMatchObject({state:"current",fixtures:1,listings:1});
       await lines.locator(".tapOffer").first().click();
       await expect(page.locator("#slipSize")).toHaveText("1");
       expect(await page.evaluate(() => legs[0].line)).toBe(20.5);
@@ -197,6 +198,7 @@ for (const league of ["NBA", "NFL"])
       ]);
       await page.evaluate(() => loadBooks(true));
       expect(await page.evaluate(() => liveBooks().length)).toBe(0);
+      expect(await page.evaluate((l) => propLine.coverage(l),league)).toMatchObject({state:"unavailable",fixtures:0,listings:0});
       await expect(page.locator("#slipSize")).toHaveText("1");
     },
   );
