@@ -583,3 +583,30 @@ function workloadContext(d,league,key,games,windowName){
   group.append(node("small",contextStatus(d,league),"contextStatus"),check);
   return group;
 }
+
+// Definitions live beside the selected market rather than in a separate route.
+function readingGuide(key, quote) {
+  const definitions={
+    passing_epa:"Expected points added sums the changes in expected points on pass plays. It is measured in points, not yards.",
+    rushing_epa:"Expected points added sums the changes in expected points on runs.",
+    passing_cpoe:"Completion percentage over expected compares actual completions with the source model’s expectation.",
+    targets:"Recorded passes intended for the player, including incompletions.",
+    carries:"Recorded rushing attempts. A target is not a carry.",
+    receptions:"Completed passes caught by the player.",
+    field_goal_attempts:"Two-point and three-point field goal attempts. Free throws are excluded.",
+    threes:"Made three-point shots, not attempts.",
+    true_shooting_pct:"Scoring efficiency using points, shot attempts and an estimate of free throw possessions.",
+    points_rebounds_assists:"Points, rebounds and assists added within the same game.",
+    points:"Points scored by the player, including made free throws.",
+    passing_yards:"Gross yards from completed passes, including yards after the catch.",
+    receiving_yards:"Yards gained on completed catches, including yards after the catch.",
+    rushing_yards:"Net yards on rushing attempts. Negative values are possible."
+  };
+  const guide=disclosure("How to read this");
+  guide.classList.add("guide3");
+  if(definitions[key])guide.append(node("p",marketLabel(key)+" · "+definitions[key]));
+  guide.append(node("p","L5, L10 and L15 use the latest 5, 10 or 15 regular-season records after the location filter. Each average uses only recorded values. A dash means unavailable."));
+  if(quote)guide.append(node("p",quote.format?"Yes and No use this milestone’s threshold. Check the exact market and settlement rules at the book.":"Over means above the line. Under means below. A tie is a push and remains in the sample. The price is the book’s payout quote."));
+  guide.append(node("p","A historical hit is a past result at this threshold. It does not predict the next game. Alternate lines are different thresholds, not a timeline. Opening prices are unavailable here."));
+  return guide;
+}

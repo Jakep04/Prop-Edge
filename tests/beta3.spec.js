@@ -48,3 +48,10 @@ test("forward review checks timing, duplicate targets and signed errors",()=>{
  ledger["targets/p"].completed=[{...f,date:f.issuedDay}];
  expect(summary).toThrow();
 });
+test("market guide distinguishes historical hits, alternate and opening lines",async({page})=>{
+ await open(page);
+ await page.locator(".guide3 summary").click();
+ await expect(page.locator(".guide3")).toContainText("Gross yards");
+ await expect(page.locator(".guide3")).toContainText("Opening prices are unavailable");
+ await expect(page.locator(".guide3")).toContainText("does not predict");
+});

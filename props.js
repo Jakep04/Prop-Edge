@@ -773,6 +773,7 @@ function marketDetail(d, key, logs, offers, detail, paint, reference) {
     const history=disclosure("Historical tests",node("small","Uses all regular-season records across venues, independent of the chart filter.","muted"),tests);
     history.classList.add("historyTest");
     metrics.append(history);
+    metrics.append(readingGuide(key,ref));
     if(researchMode==="Advanced")for(const item of [history,workload,metrics.querySelector(".edgeBreakdown")])item.open=true;
   }
   draw();
