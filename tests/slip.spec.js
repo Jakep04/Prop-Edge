@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+test.use({ serviceWorkers: "block" });
 const destination = require("../book-links");
 // Provider documentation example, parsed locally. No requests to any sportsbook.
 const selection =

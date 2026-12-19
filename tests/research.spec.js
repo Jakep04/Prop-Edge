@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+test.use({ serviceWorkers: "block" });
 const { backtest, summarize } = require("../research");
 test("rolling predictions use only older observations", () => {
   const v = Array.from({ length: 15 }, (_, i) => i);
@@ -38,6 +39,8 @@ test("NBA directory, schedule, full windows and official gamebook", async ({
   page,
 }) => {
   // https://statsdmz.nba.com/pdfs/20251021/20251021_GSWLAL_book.pdf
+  // Exercise the history-only state independently of automatic line publication.
+  await page.route("**/data/nba-lines.html", (r) => r.fulfill({ body: "" }));
   const luka = require("../data/nba/1629029.json");
   expect(luka.find((r) => r[0] === "2025-10-21")).toEqual([
     "2025-10-21",
