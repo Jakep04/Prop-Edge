@@ -308,3 +308,11 @@ Automated checks on local candidate in desktop Chromium at 390px using axe-core 
 - [x] Match all 272 NFL and 1,230 NBA regular-season board rows to nflverse gametime and Eoin Moore's LeagueSchedule gameDateTimeEst by Eastern date, away and home. The optional sixth board field is HH:mm Eastern. A null time means unassigned. Initial import has 256 NFL times, 16 unassigned Week 18 placeholders and 1,230 NBA times. Existing nightly generators refresh these without new API calls.
 - [x] Show the scheduled start in ET across Home, Games, research and the parlay flow. Preserve pick identity and expiration checks. A scheduled time is not evidence of live play. Separate score/price feeds retain their own timestamps.
 - [x] Verify the 320px schedule path, unknown-time behavior and Eastern midnight and daylight saving conversions. Audit reconciled 209 NFL and 398 NBA finals without changing scores.
+
+## v43 · parlay research
+- [x] [Audit both leagues, compare four methods across 12 markets and document validation limits](EHR.md).
+- [x] Freeze an offline prospective batch outside Pages. Keep every EHR unpublished.
+- [x] Add lazy per-leg samples and shared-game observations. Preserve exact selection identity, edit, save and stale checks.
+- [x] Exercise 320px keyboard flow, WebKit and Android emulation, eight responsive axe scans and local v42 → v43 cache migration.
+- [ ] Score the original private batch once the December 20–27 records arrive. Validate on licensed market thresholds before reconsidering the display gate.
+- [ ] After approved rollout, check physical phones, installed updates and Worker account metrics. The PR 40 Worker revision and free-plan billing remain unconfirmed.

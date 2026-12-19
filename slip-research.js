@@ -1,0 +1,336 @@
+// Research uses normalized pick thresholds, never the formatted display label.
+const slipResearch = (() => {
+  const pending = new Map();
+  function identity(p) {
+    return JSON.stringify([
+      p.playerId,
+      p.event,
+      p.matchup,
+      p.market,
+      p.format,
+      p.side,
+      p.line,
+      p.bookId,
+      p.book,
+      p.price,
+      p.selectionKey,
+    ]);
+  }
+  function listing(p) {
+    const parts = /^(NBA)-(\d{1,10})$|^(NFL)-(\d{2}-\d{7})$/.exec(p.playerId);
+    if (
+      !parts ||
+      !p.market ||
+      !["Over", "Under"].includes(p.side) ||
+      !Number.isFinite(p.line)
+    )
+      return;
+    return [parts[1] || parts[3], parts[2] || parts[4]];
+  }
+  async function history(league, id) {
+    const index = await localJSON(
+      league === "NBA" ? "nba/index" : "nfl/profiles/index",
+    );
+    const matches = index.players.filter((x) => x.id === id);
+    if (matches.length !== 1) throw Error();
+    const profile = await profileHistory(matches[0], league, index);
+    return profile.games
+      .filter((g) => g.season_type === "REG")
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }
+  function read(p) {
+    const ref = listing(p);
+    if (!ref) throw Error();
+    if (!pending.has(p.playerId))
+      pending.set(
+        p.playerId,
+        history(...ref).finally(() => pending.delete(p.playerId)),
+      );
+    return pending.get(p.playerId);
+  }
+  function fixture(p) {
+    const [league] = listing(p) || [];
+    const matches = bookEvents().filter(
+      (e) =>
+        e.id === p.event &&
+        (e.league || "NFL") === league &&
+        (!p.matchup || p.matchup === eventLabel(e)),
+    );
+    if (matches.length === 1 && matches[0].date) return matches[0];
+    const rows = slates
+      .get(league)
+      ?.filter(
+        ([date, away, home]) => eventLabel({ date, away, home }) === p.matchup,
+      );
+    if (rows?.length === 1) {
+      const [date, away, home] = rows[0];
+      return { league, date, away, home };
+    }
+  }
+  function prior(games, p) {
+    const today = new Date().toLocaleDateString("sv-SE", {
+      timeZone: "America/New_York",
+    });
+    const day = fixture(p)?.date;
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return [];
+    return games.filter((g) => g.date < day && g.date < today);
+  }
+  function count(games, p) {
+    const result = grades(games, p.market, p.line);
+    return {
+      hits: result[p.side],
+      decisions: result.n - result.Push,
+      pushes: result.Push,
+      missing: games.length - result.n,
+    };
+  }
+  function interval(hits, n) {
+    if (!n) return "—";
+    const z = 1.95996398454,
+      f = hits / n,
+      scale = 1 + (z * z) / n;
+    const mid = (f + (z * z) / (2 * n)) / scale;
+    const radius =
+      (z * Math.sqrt((f * (1 - f) + (z * z) / (4 * n)) / n)) / scale;
+    return (
+      Math.round(100 * (mid - radius)) +
+      "–" +
+      Math.round(100 * (mid + radius)) +
+      "%"
+    );
+  }
+  function implied(price) {
+    if (!Number.isInteger(price) || Math.abs(price) < 100) return;
+    return price > 0 ? 100 / (100 + price) : -price / (100 - price);
+  }
+  function grid(items) {
+    const dl = node("dl", null, "legSamples");
+    for (const [name, value] of items) {
+      const cell = node("div");
+      cell.append(node("dt", name), node("dd", value));
+      dl.append(cell);
+    }
+    return dl;
+  }
+  function historical(out, p, games) {
+    const recent = games.slice(0, 20);
+    const stats = count(recent, p);
+    const sample = recent.filter((g) => Number.isFinite(g.stats[p.market]));
+    const withheld = node(
+      "small",
+      "Expected hit rate (EHR) withheld pending validation.",
+      "muted",
+    );
+    out.replaceChildren();
+    if (!sample.length) {
+      out.append(
+        node("p", "No matched pregame records for this stat and fixture."),
+        withheld,
+      );
+      return;
+    }
+    out.append(
+      node("p", "Historical hits · " + pickLabel(p)),
+      grid(
+        [5, 10, 20].map((n) => {
+          const r = count(recent.slice(0, n), p);
+          return ["L" + n, r.decisions ? r.hits + "/" + r.decisions : "—"];
+        }),
+      ),
+      node(
+        "p",
+        recent.length +
+          " regular-season games · " +
+          stats.pushes +
+          " pushes · " +
+          stats.missing +
+          " missing · through " +
+          sample[0].date,
+      ),
+    );
+    const event = fixture(p);
+    const offer = event?.offers?.find((q) => samePick(p, q));
+    const team = offer?.team;
+    if (team && [event.away, event.home].includes(team)) {
+      const opp = event.away === team ? event.home : event.away;
+      const vs = recent.filter((g) => g.opponent === opp);
+      const h = count(vs, p);
+      out.append(
+        node(
+          "p",
+          "Against " +
+            opp +
+            " · " +
+            (h.decisions
+              ? h.hits + "/" + h.decisions + " decided"
+              : "no decisions") +
+            " in this sample",
+        ),
+      );
+    }
+    const workload = {
+      passing_yards: "attempts",
+      rushing_yards: "carries",
+      receiving_yards: "targets",
+      receptions: "targets",
+      points: "field_goal_attempts",
+      threes: "three_attempts",
+    }[p.market];
+    if (workload)
+      out.append(
+        node(
+          "p",
+          "Avg " +
+            (workload === "field_goal_attempts" ? "shot attempts" : workload) +
+            " · " +
+            researchSample(recent, workload) +
+            " recorded",
+        ),
+      );
+    const rate = implied(p.price);
+    if (rate && offer && !legStatus(p))
+      out.append(
+        node(
+          "small",
+          "Book implied at " +
+            priceText(p.price) +
+            " · " +
+            (100 * rate).toFixed(1) +
+            "% including margin. Separate from historical hits.",
+          "muted",
+        ),
+      );
+    out.append(withheld);
+    if (stats.decisions) {
+      const notes = disclosure(
+        "Sample limits",
+        node(
+          "small",
+          "Historical 95% Wilson interval " +
+            interval(stats.hits, stats.decisions) +
+            ". Assumes independent games. Excludes pushes and missing stats. Game logs do not establish sportsbook voids or forecast the next game.",
+          "muted",
+        ),
+      );
+      notes.className = "sampleLimits";
+      out.append(notes);
+    }
+  }
+  function panel(title, label, key, draw) {
+    const body = node("div");
+    body.setAttribute("role", "status");
+    const el = disclosure(title, body);
+    el.className = "legResearch";
+    el.dataset.researchKey = key;
+    el.querySelector("summary").setAttribute("aria-label", label);
+    let request = 0;
+    el.ontoggle = async () => {
+      const token = ++request;
+      if (!el.open || !el.isConnected) return;
+      body.textContent = "Loading recorded games…";
+      try {
+        const paint = await draw();
+        if (token === request && el.isConnected) paint(body);
+      } catch {
+        if (token === request)
+          body.textContent = "History unavailable. Reopen to retry.";
+      }
+    };
+    return el;
+  }
+  function breakdown(p) {
+    return panel(
+      "Stat breakdown",
+      "Stat breakdown for " + p.name + " " + pickLabel(p),
+      identity(p),
+      async () => {
+        const games = prior(await read(p), p);
+        return (out) => historical(out, p, games);
+      },
+    );
+  }
+  function joint(picks, logs) {
+    const maps = logs.map((games) => {
+      const map = new Map();
+      for (const g of games) {
+        if (!g.date || !g.team || !g.opponent || g.team === g.opponent)
+          continue;
+        const key = JSON.stringify([g.date, ...[g.team, g.opponent].sort()]);
+        map.set(key, map.has(key) ? null : g);
+      }
+      return map;
+    });
+    let shared = 0,
+      decided = 0,
+      all = 0;
+    for (const key of maps[0].keys()) {
+      const games = maps.map((m) => m.get(key));
+      if (games.some((g) => !g)) continue;
+      shared++;
+      const grades = games.map((g, i) =>
+        grade(g.stats[picks[i].market], picks[i].line),
+      );
+      if (grades.some((side) => !side || side === "Push")) continue;
+      decided++;
+      if (grades.every((side, i) => side === picks[i].side)) all++;
+    }
+    return { shared, decided, all };
+  }
+  function overlap(picks) {
+    return panel(
+      "Shared games",
+      "Shared games and selection dependence",
+      JSON.stringify(picks.map(identity)),
+      async () => {
+        const reason = (text) => (body) =>
+          (body.textContent = text + " No combined probability.");
+        const fixtures = picks.map(fixture);
+        if (
+          picks.some((p, i) => !p.event || !listing(p) || !fixtures[i]) ||
+          new Set(
+            picks.map((p) =>
+              JSON.stringify([listing(p)[0], p.event, p.matchup]),
+            ),
+          ).size !== 1
+        )
+          return reason(
+            "Different or unverified events. A shared sample is unavailable.",
+          );
+        if (
+          new Set(
+            picks.map((p) =>
+              JSON.stringify([p.playerId, p.market, p.format, p.line, p.side]),
+            ),
+          ).size !== picks.length
+        )
+          return reason("Remove duplicate selections to compare.");
+        const logs = await Promise.all(
+          picks.map(async (p) => prior(await read(p), p)),
+        );
+        const { shared, decided, all } = joint(picks, logs);
+        if (!decided)
+          return reason("No shared games with all stats recorded and decided.");
+        return (body) =>
+          body.replaceChildren(
+            node(
+              "strong",
+              all + " of " + decided + " shared games cleared every pick",
+            ),
+            node(
+              "p",
+              shared +
+                " common regular-season games · " +
+                (shared - decided) +
+                " with pushes or missing stats.",
+            ),
+            node(
+              "small",
+              "Same game date and teams, using today’s thresholds. Roles and teammates may differ. Outcomes can move together. No combined probability.",
+              "muted",
+            ),
+          );
+      },
+    );
+  }
+  return { breakdown, count, implied, interval, overlap, joint };
+})();
