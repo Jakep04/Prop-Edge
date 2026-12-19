@@ -305,6 +305,11 @@ document.addEventListener("click", (event) => {
     collapseSlip();
 });
 function fillLegs(target, picks, editable) {
+  const expanded = new Set(Array.from(target.querySelectorAll(".legResearch[open]"),
+    panel => panel.dataset.researchKey));
+  const focusKey = target.contains(document.activeElement)
+    ? document.activeElement.closest(".legResearch")?.dataset.researchKey
+    : null;
   target.replaceChildren();
   if (!picks.length) {
     if (target.id === "legs") {
@@ -318,6 +323,7 @@ function fillLegs(target, picks, editable) {
     }
     return;
   }
+  if (target.id === "legs" && picks.length > 1) target.append(slipResearch.overlap(picks));
   const ids = picks.map((x) => x.playerId).filter(Boolean);
   if (new Set(ids).size < ids.length)
     target.append(
@@ -389,6 +395,7 @@ function fillLegs(target, picks, editable) {
           "accent",
         ),
       );
+    if (target.id === "legs" && p.playerId && p.market) info.append(slipResearch.breakdown(p));
     if (editable && target.id === "legs" && p.book) reviewActions(info, p, i);
     if (target.id === "legs" && !p.book && p.event) info.append(node("small","Research line · verify current price","muted"));
     row.append(info);
@@ -418,6 +425,11 @@ function fillLegs(target, picks, editable) {
     }
     target.append(row);
   });
+  for (const panel of target.querySelectorAll(".legResearch")) {
+    if (expanded.has(panel.dataset.researchKey)) panel.open = true;
+    if (focusKey === panel.dataset.researchKey)
+      panel.querySelector("summary").focus({preventScroll: true});
+  }
 }
 function renderLegs() {
   $("undoSlot").replaceChildren();
