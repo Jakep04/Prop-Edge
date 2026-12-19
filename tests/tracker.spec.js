@@ -23,7 +23,7 @@ test("game tracker rolls over Eastern midnight and rejects unverified scores", a
     ],
   };
   expect(scores({ data: activeGames(input, at) })).toEqual([
-    "Visitors 0 at Hosts 6 · In progress at retrieval",
+    "Visitors 0 at Hosts 6 · 10:00 PM ET · In progress at retrieval",
     "Visitors 0 at Hosts 6 · Final",
   ]);
   expect(() =>

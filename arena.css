@@ -3295,3 +3295,17 @@ body:has(#home.active) .lineLink {margin-left:auto}
   outline: 2px solid #ffcf68;
   outline-offset: 2px;
 }
+
+.gameTime {
+  display: block;
+  color: var(--lime);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: normal;
+}
+.previewGame .gameTime { margin-top: 5px; }
+.matchState { flex-wrap: wrap; }
+.matchState .gameTime { margin-left: auto; }
+#parlayGames .gameTime { margin-bottom: 6px; }

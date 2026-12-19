@@ -303,3 +303,8 @@ Automated checks on local candidate in desktop Chromium at 390px using axe-core 
 - [x] Bound cache writes, release event buffers and parallelize NFL metadata loads.
 - [x] Update the [seven-day protocol](PRIVATE_BETA.md) and document future access boundaries.
 - [ ] Review CI, approve release, recheck deployed assets, measure Worker account usage and run physical-device sessions. Do not infer these from emulation.
+
+## v42 · scheduled starts
+- [x] Match all 272 NFL and 1,230 NBA regular-season board rows to nflverse gametime and Eoin Moore's LeagueSchedule gameDateTimeEst by Eastern date, away and home. The optional sixth board field is HH:mm Eastern. A null time means unassigned. Initial import has 256 NFL times, 16 unassigned Week 18 placeholders and 1,230 NBA times. Existing nightly generators refresh these without new API calls.
+- [x] Show the scheduled start in ET across Home, Games, research and the parlay flow. Preserve pick identity and expiration checks. A scheduled time is not evidence of live play. Separate score/price feeds retain their own timestamps.
+- [x] Verify the 320px schedule path, unknown-time behavior and Eastern midnight and daylight saving conversions. Audit reconciled 209 NFL and 398 NBA finals without changing scores.

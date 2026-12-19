@@ -12,7 +12,7 @@ def audit(league):
     index = json.loads((profiles / "index.json").read_text())
     board = json.loads((base / "board.json").read_text())
     finals = {}
-    for day, away, home, a, h in board:
+    for day, away, home, a, h, *_ in board:
         if a is None and h is None:
             continue
         if a is None or h is None or away == home:

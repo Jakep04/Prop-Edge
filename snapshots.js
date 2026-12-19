@@ -1,3 +1,12 @@
+function easternStart(value) {
+  if (typeof value !== "string" || !/(Z|[+-]\d\d:\d\d)$/.test(value)) return "";
+  const start = new Date(value);
+  if (!Number.isFinite(start.getTime())) return "";
+  const zone = {timeZone: "America/New_York"};
+  return start.toLocaleDateString("sv-SE", zone) + " · " +
+    start.toLocaleTimeString("en-US", {...zone, hour:"numeric",minute:"2-digit"}) + " ET";
+}
+
 (() => {
   const output = $("snapshotOutput"),
     key = $("providerKey"),
@@ -40,6 +49,7 @@
         values.every((v) => Number.isInteger(v) && v >= 0);
       return [
         a + " at " + h,
+        easternStart(g.datetime || g.date),
         g.status_state.replaceAll("_", " "),
         valid ? values.join(" – ") : "Score unavailable",
         g.time,
@@ -71,11 +81,12 @@
         rows.push(
           [
             b.title,
+            easternStart(e.commence_time),
             offers
               .map((o) => o.name + " " + (o.price > 0 ? "+" : "") + o.price)
               .join(" / "),
             "Updated " + new Date(timestamp).toLocaleString(),
-          ].join(" · "),
+          ].filter(Boolean).join(" · "),
         );
       }
     }
@@ -285,7 +296,13 @@
           (lines.length ? " · verify before use" : " · no eligible results");
         for (const line of lines) {
           const row = document.createElement("p");
-          row.textContent = line.textContent;
+          row.textContent = line.textContent.replace(
+            /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC · /,
+            (prefix, stamp) => {
+              const label = easternStart(stamp.replace(" ", "T") + ":00Z");
+              return label ? label + " · " : prefix;
+            },
+          );
           card.append(row);
         }
       } catch {
