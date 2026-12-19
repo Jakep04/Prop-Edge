@@ -261,6 +261,9 @@ test.describe("isolated schedule fixtures", () => {
           ["20:15", "13:00", null][i],
         ]);
         await page.setViewportSize({ width: 320, height: 680 });
+        // The builder also merges fixtures from published prices. Keep those
+        // real games out of this deterministic three-game schedule.
+        await page.route("**/data/*-lines.html", (r) => r.fulfill({ body: "" }));
         await page.route(
           "**/data/" + league.toLowerCase() + "/board.json",
           (r) => r.fulfill({ json: games }),

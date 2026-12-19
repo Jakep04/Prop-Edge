@@ -1,0 +1,168 @@
+const { test, expect } = require("@playwright/test");
+test.use({ serviceWorkers: "block" });
+
+async function openLegs(page, league) {
+  await page.goto("/");
+  if (league === "NBA") await page.click("#nbaLoad");
+  await page.click(".slip");
+  await page.evaluate(async (league) => {
+    await loadBooks();
+    const nba = league === "NBA";
+    const date = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE", {
+      timeZone: "America/New_York",
+    });
+    const event = {
+      league,
+      id: "fixture-event",
+      home: nba ? "Lakers" : "BUF",
+      away: nba ? "Bulls" : "CHI",
+      date,
+      startsAt: new Date(Date.now() + 86400000).toISOString(),
+    };
+    const id = nba ? "1629029" : "00-0034857";
+    event.offers = (
+      nba ? ["points", "assists"] : ["passing_yards", "rushing_yards"]
+    ).map((market, i) => ({
+      league,
+      event: event.id,
+      market,
+      player: id,
+      team: event.home,
+      playerName: nba ? "Luka Doncic" : "Josh Allen",
+      book: "Fixture",
+      bookId: "fixture",
+      price: -110,
+      line: i ? 5.5 : nba ? 25.5 : 220,
+      side: i ? "Under" : "Over",
+      alternate: true,
+      updatedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+    }));
+    bookEvent = event;
+    legs = event.offers.map(bookedLeg);
+    renderLegs();
+  }, league);
+  await page.click("#reviewPicks");
+}
+
+test("recorded counts exclude pushes, missing and ungraded games", async ({
+  page,
+}) => {
+  await page.goto("/");
+  expect(
+    await page.evaluate(() => {
+      const logs = [0, 1, 2, null, undefined].map((points) => ({
+        stats: { points },
+      }));
+      const pick = { market: "points", side: "Under", line: 1 };
+      return [
+        slipResearch.count(logs, pick),
+        slipResearch.count(logs, { ...pick, side: "Over", line: 0.5 }),
+        slipResearch.implied(150),
+        slipResearch.interval(0, 0),
+      ];
+    }),
+  ).toEqual([
+    { hits: 1, decisions: 2, pushes: 1, missing: 2 },
+    { hits: 2, decisions: 3, pushes: 0, missing: 2 },
+    0.4,
+    "—",
+  ]);
+});
+
+for (const league of ["NFL", "NBA"])
+  test(
+    league + " exact selection research, keyboard and saved slip",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 680 });
+      await openLegs(page, league);
+      const panel = page.locator("#legs .leg .legResearch").first();
+      const summary = panel.locator("summary");
+      await expect(summary).toHaveAccessibleName(/Stat breakdown for .*Over/);
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      await expect(panel.locator("dd")).toHaveCount(3);
+      await expect(panel).toContainText("(EHR) withheld");
+      await expect(panel).toContainText("Book implied at -110");
+      const rows =
+        league === "NBA"
+          ? require("../data/nba/1629029.json").map((r) => r[4])
+          : require("../data/nfl/profiles/00-0034857.json")
+              .games.filter((g) => g.season_type === "REG")
+              .map((g) => g.stats.passing_yards);
+      const cut = league === "NBA" ? 25.5 : 220;
+      const decided = rows
+        .slice(0, 5)
+        .filter((x) => Number.isFinite(x) && x !== cut);
+      await expect(panel.locator("dd").first()).toHaveText(
+        decided.filter((x) => x > cut).length + "/" + decided.length,
+      );
+      await page.evaluate(() => renderLegs());
+      await expect(panel).toHaveAttribute("open", "");
+      await expect(panel.locator("dd")).toHaveCount(3);
+      await expect(panel.locator(".bars")).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.click("#saveSlip");
+      await page.reload();
+      await page.click(".slip");
+      await expect(page.locator("#legs .leg")).toHaveCount(2);
+      await expect(page.locator("#legs .leg").first()).toContainText(
+        "Over " + cut,
+      );
+      await page.locator("#legs .leg .legResearch summary").first().click();
+      await expect(panel).toContainText("(EHR) withheld");
+      await expect(panel).not.toContainText("Book implied");
+    },
+  );
+
+test("shared games require identical dates and teams, excluding pushes and missing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  expect(
+    await page.evaluate(() => {
+      const game = (date, team, opponent, points) => ({
+        date,
+        team,
+        opponent,
+        stats: { points },
+      });
+      return slipResearch.joint(
+        [
+          { market: "points", side: "Over", line: 10 },
+          { market: "points", side: "Under", line: 8 },
+        ],
+        [
+          [1, 2, 3, 4, 5].map((i) => game(i, "A", "B", 11)),
+          [
+            game(1, "B", "A", 6),
+            game(2, "B", "C", 4),
+            game(3, "A", "B", 8),
+            game(4, "A", "B", null),
+            game(5, "A", "B", 9),
+          ],
+        ],
+      );
+    }),
+  ).toEqual({ shared: 4, decided: 2, all: 1 });
+});
+
+test("same player shared history never becomes a combined forecast", async ({
+  page,
+}) => {
+  await openLegs(page, "NBA");
+  const joint = page.locator("#legs > .legResearch");
+  await joint.locator("summary").click();
+  await expect(joint).toContainText("shared games cleared every pick");
+  await expect(joint).toContainText("No combined probability");
+  await page.evaluate(() => {
+    legs[1] = { ...legs[1], event: "other" };
+    renderLegs();
+  });
+  await joint.locator("summary").click();
+  await expect(joint).toContainText("Different or unverified events");
+});

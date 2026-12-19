@@ -308,3 +308,20 @@ Automated checks on local candidate in desktop Chromium at 390px using axe-core 
 - [x] Match all 272 NFL and 1,230 NBA regular-season board rows to nflverse gametime and Eoin Moore's LeagueSchedule gameDateTimeEst by Eastern date, away and home. The optional sixth board field is HH:mm Eastern. A null time means unassigned. Initial import has 256 NFL times, 16 unassigned Week 18 placeholders and 1,230 NBA times. Existing nightly generators refresh these without new API calls.
 - [x] Show the scheduled start in ET across Home, Games, research and the parlay flow. Preserve pick identity and expiration checks. A scheduled time is not evidence of live play. Separate score/price feeds retain their own timestamps.
 - [x] Verify the 320px schedule path, unknown-time behavior and Eastern midnight and daylight saving conversions. Audit reconciled 209 NFL and 398 NBA finals without changing scores.
+
+## v43 · parlay research
+- [x] [Audit both leagues, compare four methods across 12 markets and document validation limits](EHR.md).
+- [x] Freeze an offline prospective batch outside Pages. Keep every EHR unpublished.
+- [x] Add lazy per-leg samples and shared-game observations. Preserve exact selection identity, edit, save and stale checks.
+- [x] Exercise 320px keyboard flow, WebKit and Android emulation, eight responsive axe scans and local v42 → v43 cache migration.
+- [ ] Score the original private batch once the December 20–27 records arrive. Validate on licensed market thresholds before reconsidering the display gate.
+- [ ] After approved rollout, check physical phones, installed updates and Worker account metrics. The PR 40 Worker revision and free-plan billing remain unconfirmed.
+
+### v44 · Game-first prop selection
+
+- [x] Bring the v43 slip research and offline modeling work from #42 into the main-bound branch. That PR targeted feature/game-times.
+- [x] Reuse team-code badges, local roster IDs and depth roles in the picker and full roster. No licensed team logo assets were found. NFL EDGE includes defensive ends. Generic DB and DL remain broad. KR and PR require a recorded role. NBA dual positions match either filter.
+- [x] Group period-aware player markets, separate individual defense, preserve alternate quotes and restore the filtered picker after profile research. Team D/ST offers are outside the player-only feed.
+- [x] Count unique unexpired loaded market keys per player. Index-only names say Check lines until explicitly opened. Filtering never requests missing prices. Current props only can therefore omit players whose prices have yet to load.
+- [x] Run npx playwright test tests/builder.spec.js --retries=0 with desktop Chromium, iPhone WebKit and Android Chromium emulation. Cover 320, 390, 430, 820 and 1440 CSS pixels and every normalized worker catalog key including period variants. Fixtures test selection behavior, not live availability.
+- [ ] After approval and Pages publication, verify the deployed v44 cache and assets, upgrade a returning session and smoke-test a real matchup in both leagues. Physical-device and screen-reader checks remain manual.
