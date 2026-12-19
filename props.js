@@ -852,12 +852,70 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
     "aria-label",
     "Sportsbook for " + marketLabel(offers[0].market),
   );
-  for (const book of books) select.add(new Option(book, book));
+  // Use the same event and market quotes as the line picker. A book may
+  // only have a different threshold, or only an expired research price.
+  const now = Date.now();
+  const current = new Set(
+    offers.filter((q) => Date.parse(q.expiresAt) > now).map((q) => q.book),
+  );
+  const priority = ["FanDuel", "DraftKings", "theScore Bet"];
+  const rank = (name) =>
+    priority.includes(name) ? priority.indexOf(name) : priority.length;
+  books.sort(
+    (a, b) =>
+      Number(current.has(b)) - Number(current.has(a)) ||
+      rank(a) - rank(b) ||
+      a.localeCompare(b),
+  );
+  const label = (name) => (current.has(name) ? name : name + " · expired");
+  for (const book of books) select.add(new Option(label(book), book));
   select.value = initial.book;
-  head.append(books.length > 1 ? select : node("strong", books[0]), stamp);
+  const shortcuts = node("div", null, "bookShortcuts");
+  if (books.length > 1) {
+    const summary = node("div", null, "bookSummary");
+    const count =
+      current.size + (current.size === 1 ? " current book" : " current books");
+    summary.append(
+      node(
+        "strong",
+        count +
+          (books.length > current.size
+            ? " · " + (books.length - current.size) + " expired"
+            : ""),
+      ),
+    );
+    if (books.length > 3) {
+      const all = node("label", "All books");
+      all.append(select);
+      summary.append(all);
+    }
+    box.append(summary, shortcuts);
+    for (const name of books.slice(0, 3)) {
+      const button = action(
+        label(name),
+        () => {
+          select.value = name;
+          select.onchange();
+        },
+        "switchBook",
+      );
+      button.dataset.book = name;
+      shortcuts.append(button);
+    }
+  } else {
+    head.append(
+      node("strong", label(books[0]) + (current.size ? " · Only book" : "")),
+    );
+  }
+  head.append(stamp);
   box.append(head, listing);
   let threshold = initial.line;
   function draw() {
+    for (const button of shortcuts.children)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.book === select.value),
+      );
     const quotes = offers.filter((q) => q.book === select.value);
     const pl = quotes.filter((q) => q.source === "PropLine");
     stamp.textContent =
@@ -982,7 +1040,13 @@ function tapLines(offers, choose, initial = offers[0], compact = false) {
   }
   select.onchange = () => {
     draw();
-    choose(offers.find((q) => q.book === select.value));
+    // draw() retains a matching threshold or falls back to this book's main line.
+    const selected = offers.filter((q) => q.book === select.value);
+    choose(
+      selected.find((q) => q.line === threshold) ||
+        selected.find((q) => !q.alternate) ||
+        selected[0],
+    );
   };
   draw();
   return box;

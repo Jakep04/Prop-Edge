@@ -325,3 +325,10 @@ Automated checks on local candidate in desktop Chromium at 390px using axe-core 
 - [x] Count unique unexpired loaded market keys per player. Index-only names say Check lines until explicitly opened. Filtering never requests missing prices. Current props only can therefore omit players whose prices have yet to load.
 - [x] Run npx playwright test tests/builder.spec.js --retries=0 with desktop Chromium, iPhone WebKit and Android Chromium emulation. Cover 320, 390, 430, 820 and 1440 CSS pixels and every normalized worker catalog key including period variants. Fixtures test selection behavior, not live availability.
 - [ ] After approval and Pages publication, verify the deployed v44 cache and assets, upgrade a returning session and smoke-test a real matchup in both leagues. Physical-device and screen-reader checks remain manual.
+
+### v45 · Sportsbook visibility
+
+- [x] Show one-tap book choices on profiles and in the builder. Count unique current books per market, mark expired books separately and keep every additional book available through All books. Counts span thresholds, so individual lines may have fewer books.
+- [x] Keep the builder's selected threshold and profile reference aligned on a book change. Switching books alone leaves the slip untouched.
+- [x] Test with npx playwright test tests/builder.spec.js -g "book shortcuts" --retries=0. Six cases passed on Chromium, iPhone WebKit and Android emulation.
+- [ ] Verify the v45 shell and real market picker after approval and deployment.
