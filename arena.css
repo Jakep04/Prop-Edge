@@ -3400,3 +3400,26 @@ body:has(#home.active) .lineLink {margin-left:auto}
   #builderLab .guidedPlayers { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .guidedPlayers h4 { grid-column: 1/-1; }
 }
+
+.tapLines .bookSummary, .tapLines .bookSummary label, .bookShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tapLines .bookSummary { justify-content: space-between; margin: 6px 0; }
+.tapLines .bookSummary label { min-width: 0; max-width: 100%; }
+.tapLines .bookSummary select, .switchBook {
+  border: 1px solid #62543a;
+  border-radius: 9px;
+  background: #15161a;
+  color: #eee;
+  min-height: 44px;
+  padding: 6px 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.tapLines .bookSummary select { font-size: 16px; }
+.bookShortcuts { margin-bottom: 6px; }
+.switchBook { flex: 1 1 auto; font: inherit; font-weight: 700; overflow-wrap: anywhere; }
+.switchBook[aria-pressed=true] { background: #ffda88; color: #17130e; }

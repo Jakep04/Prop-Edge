@@ -207,3 +207,73 @@ for (const league of ["NFL", "NBA"])
       await expect(page.locator("#slipSize")).toHaveText("1");
     },
   );
+
+for (const league of ["NFL", "NBA"]) {
+  test(
+    league + " book shortcuts preserve the displayed threshold and slip",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 760 });
+      await board(page, league);
+      await page.evaluate(() => {
+        const base = bookEvent.offers[0];
+        for (const book of [
+          "FanDuel",
+          "DraftKings",
+          "theScore Bet",
+          "Archived",
+        ]) {
+          const q = {
+            ...base,
+            book,
+            bookId: book.toLowerCase().replaceAll(" ", ""),
+            line: 19.5,
+          };
+          if (book === "Archived")
+            q.expiresAt = new Date(Date.now() - 1000).toISOString();
+          bookEvent.offers.push(q, { ...q, line: 21.5, alternate: true });
+        }
+        refreshBooks();
+      });
+      const lab = page.locator("#builderLab");
+      await lab
+        .locator(".guidedPlayer")
+        .filter({ hasText: /Allen|Luka/ })
+        .click();
+      await lab
+        .getByLabel("Select stat")
+        .selectOption(league === "NFL" ? "passing_yards" : "points");
+      await expect(lab.locator(".bookSummary")).toContainText(
+        "4 current books · 1 expired",
+      );
+      await expect(lab.locator(".switchBook")).toHaveText([
+        "FanDuel",
+        "DraftKings",
+        "theScore Bet",
+      ]);
+      const menu = lab.getByLabel(/Sportsbook for/);
+      await expect(menu.locator("option")).toHaveCount(5);
+      await menu.selectOption("Fixture");
+      await lab.getByLabel(/Line for/).selectOption("21.5");
+      await lab
+        .getByRole("button", { name: "DraftKings", exact: true })
+        .click();
+      await expect(menu).toHaveValue("DraftKings");
+      await expect(lab.locator(".tapOffer")).toContainText("21.5");
+      await expect(page.locator("#slipSize")).toHaveText("0");
+      await lab.locator(".tapOffer").click();
+      await lab.getByRole("button", { name: "FanDuel", exact: true }).click();
+      expect(
+        await page.evaluate(() => legs.map((l) => [l.book, l.line])),
+      ).toEqual([["DraftKings", 21.5]]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(320);
+      await lab
+        .getByRole("button", { name: /View player profile for/ })
+        .click();
+      await expect(
+        page.locator(".marketDetail .gradeLine").first(),
+      ).toContainText("FanDuel · Over 21.5");
+    },
+  );
+}
