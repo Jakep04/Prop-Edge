@@ -1,0 +1,209 @@
+const { test, expect } = require("@playwright/test");
+test.use({ serviceWorkers: "block" });
+async function board(page, league) {
+  await page.goto("/");
+  if (league === "NBA") await page.click("#nbaLoad");
+  await page.click(".slip");
+  await page.evaluate(async (league) => {
+    await loadBooks();
+    const nba = league === "NBA";
+    const now = Date.now(),
+      start = new Date(now + 86400000);
+    const game = {
+      league,
+      id: "fixture",
+      date: start.toLocaleDateString("sv-SE", { timeZone: "America/New_York" }),
+      startsAt: start.toISOString(),
+      away: nba ? "Bulls" : "CHI",
+      home: nba ? "Lakers" : "BUF",
+    };
+    const roster = await localJSON(nba ? "nba/index" : "nfl/roster");
+    builderRoster.remember(league, roster);
+    const player = roster.players.find(
+      (p) => p.id === (nba ? "1629029" : "00-0034857"),
+    );
+    const offer = {
+      league,
+      event: game.id,
+      player: player.id,
+      team: game.home,
+      playerName: player.name,
+      book: "Fixture",
+      bookId: "fixture",
+      price: -110,
+      line: 20.5,
+      side: "Over",
+      alternate: false,
+      updatedAt: new Date(now - 120000).toISOString(),
+      expiresAt: new Date(now + 300000).toISOString(),
+    };
+    const keys = nba
+      ? [
+          "points",
+          "rebounds",
+          "assists",
+          "steals",
+          "points_assists",
+          "double_double",
+          "points_q1",
+        ]
+      : [
+          "passing_yards",
+          "rushing_yards",
+          "anytime_td",
+          "passing_rushing_yards",
+        ];
+    game.offers = keys.map((market) => ({ ...offer, market }));
+    game.offers.push(
+      { ...game.offers[0], alternate: true, line: 21.5 },
+      { ...game.offers[0], player: "other", playerName: "Unknown role" },
+      {
+        ...game.offers[0],
+        player: "old",
+        playerName: "Expired player",
+        expiresAt: new Date(now - 60000).toISOString(),
+      },
+      {
+        ...game.offers[0],
+        team: game.away,
+        player: "away",
+        playerName: "Away player",
+      },
+    );
+    bookEvent = game;
+    // Keep the test event available when the profile refreshes its lines.
+    loadBooks = async () => game;
+    selectMatch(game);
+  }, league);
+}
+
+test("verified position and provider category mappings", async ({ page }) => {
+  const { markets } = await import("../worker/catalog.mjs");
+  await page.goto("/");
+  const result = await page.evaluate((markets) => {
+    const failures = [];
+    for (const league of Object.keys(markets)) {
+      for (const market of Object.values(markets[league])) {
+        const name = builderRoster.category(market, league);
+        if (name === "Other" || name === "Team defense") failures.push(market);
+        for (const period of ["q1", "q2", "q3", "q4", "h1", "h2"])
+          if (builderRoster.category(market + "_" + period, league) !== name)
+            failures.push(market + period);
+      }
+    }
+    const cases = {
+      QB: "QB",
+      RB: "RB FB",
+      WR: "WR",
+      TE: "TE",
+      OL: "OL C LG LT RG RT",
+      DL: "DL DT LDT RDT NT DE",
+      EDGE: "EDGE LDE RDE",
+      LB: "LB SLB WLB LILB RILB MLB",
+      CB: "CB RCB LCB NB",
+      S: "S FS SS",
+      DB: "DB",
+      K: "K PK",
+      P: "P",
+      KR: "KR",
+      PR: "PR",
+      LS: "LS",
+      H: "H",
+      Other: "unknown",
+    };
+    for (const [position, raw] of Object.entries(cases))
+      for (const value of raw.split(" "))
+        if (!builderRoster.group({ position: value }, "NFL", { position }))
+          failures.push(value);
+    if (builderRoster.category("team_defense", "NFL") !== "Team defense")
+      failures.push("D/ST");
+    if (
+      !builderRoster.group(
+        { position: "WR", depth: [["Special", "KR", 1]] },
+        "NFL",
+        { unit: "Special Teams", position: "KR" },
+      )
+    )
+      failures.push("secondary");
+    if (
+      !builderRoster.group({ position: "guard / forward" }, "NBA", {
+        position: "Forward",
+      })
+    )
+      failures.push("dual");
+    return failures;
+  }, markets);
+  expect(result).toEqual([]);
+});
+for (const league of ["NFL", "NBA"])
+  test(
+    league + " team, position, availability, alternate and return",
+    async ({ page }) => {
+      await board(page, league);
+      const lab = page.locator("#builderLab"),
+        teams = page.locator(".slateTeams button"),
+        cards = lab.locator(".guidedPlayer");
+      const nba = league === "NBA";
+      const check = async () =>
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          ),
+        ).toBeLessThanOrEqual(0);
+      await expect(cards).toHaveCount(4);
+      await teams.first().click();
+      await expect(cards).toHaveText(/Away player/);
+      await teams.last().click();
+      await expect(cards).toHaveCount(3);
+      await lab.getByLabel("Current props only").check();
+      await expect(cards).toHaveCount(2);
+      const position = lab.getByLabel("Player position");
+      await position.selectOption("Other");
+      await expect(cards).toHaveText(/Unknown role/);
+      if (!nba) await lab.getByLabel("Player unit").selectOption("Offense");
+      await position.selectOption(nba ? "Guard" : "QB");
+      await expect(cards).toHaveCount(1);
+      await lab
+        .getByLabel("Search matchup players")
+        .fill(nba ? "luka" : "allen");
+      for (const width of [320, 390, 430, 820, 1440]) {
+        await page.setViewportSize({ width, height: 860 });
+        await check();
+      }
+      await cards.press("Enter");
+      const category = lab.getByLabel("Market category");
+      for (const name of nba
+        ? [
+            "Scoring",
+            "Rebounds",
+            "Assists",
+            "Defense",
+            "Combinations",
+            "Milestones",
+          ]
+        : ["Passing", "Rushing", "Touchdowns", "Combinations"]) {
+        await category.selectOption(name);
+        await expect(lab.locator(".guidedStat").first()).toBeVisible();
+      }
+      await category.selectOption("Alternate lines");
+      await expect(lab.locator(".tapOffer")).toContainText("21.5");
+      for (const width of [1440, 820, 430, 390, 320]) {
+        await page.setViewportSize({ width, height: 860 });
+        await check();
+      }
+      await lab.locator(".tapOffer").click();
+      await lab
+        .getByRole("button", { name: /View player profile for/ })
+        .click();
+      await page.locator(".returnToBuilder").first().click();
+      await expect(category).toHaveValue("Alternate lines");
+      await lab.getByText("‹ All players").click();
+      await expect(position).toHaveValue(nba ? "Guard" : "QB");
+      await expect(lab.getByLabel("Search matchup players")).toHaveValue(
+        nba ? "luka" : "allen",
+      );
+      await expect(cards).toHaveCount(1);
+      await expect(teams.last()).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("#slipSize")).toHaveText("1");
+    },
+  );

@@ -98,6 +98,7 @@ const propLine = (() => {
             ? [localJSON("nba/index")]
             : [localJSON("nfl/roster"), localJSON("nfl/context")],
         );
+        builderRoster.remember(league, roster);
         const fixtures = (nba ? roster : schedule).fixtures;
         const ids = new Map(roster.players.map((p) => [p.id, p]));
         const list = [];

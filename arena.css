@@ -3358,3 +3358,45 @@ body:has(#home.active) .lineLink {margin-left:auto}
 #legs .sampleLimits summary { font-size: 13px; }
 #legs > small.accent { display:block; line-height:1.45; margin: 5px 0; }
 #legs .legResearch [role=status] > small { margin-top: 6px; }
+
+/* Matchup picker */
+#parlay .slateTeams, .rosterTools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+#parlay .slateTeams button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  color: inherit;
+  overflow-wrap: anywhere;
+  font-size: .85rem;
+}
+#parlay .slateTeams button[aria-pressed=true] {
+  background: #292114;
+  border-color: var(--lime);
+  color: var(--lime);
+}
+#parlay .slateTeams .clubCode { min-width: 30px; font-size: .76rem; }
+.rosterTools select:only-child { grid-column: 1/-1; }
+#parlay .rosterTools select, #builderLab .commonProps .search {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+.freshToggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.freshToggle input { width: 20px; height: 20px; accent-color: var(--lime); }
+.guidedPlayers h4, .matchPlayerList h4 { margin: 10px 0 2px; color: var(--lime); }
+#builderLab .guidedStats { margin: 0; }
+@media(min-width: 680px) {
+  #builderLab .guidedPlayers { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .guidedPlayers h4 { grid-column: 1/-1; }
+}

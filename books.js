@@ -143,6 +143,7 @@ async function readBooks(league = "NFL") {
     league === "NBA"
       ? await localJSON("nba/index").then((index) => [index, index])
       : await Promise.all([localJSON("nfl/roster"), localJSON("nfl/context")]);
+  builderRoster.remember(league, roster);
   const events = Array.from(cards, (card) =>
     readBookCard(card, roster, context, league),
   ).filter(Boolean);
@@ -436,81 +437,8 @@ function drawBooks(panel, offers, restoring = false) {
     "All props",
   );
   if (builder && chosenGame) {
-    const players = [...new Map([...extra, ...offers].map(q => [q.player, q])).values()].sort((a,b)=>a.playerName.localeCompare(b.playerName));
-    const gameKey = [sport, chosenGame.date, chosenGame.away, chosenGame.home].join("/");
-    if (panel.dataset.playerGame !== gameKey) {
-      panel.dataset.playerGame = gameKey;
-      panel.dataset.playerChoice = "";
-      market.value = "";
-    }
-    filters.hidden = true;
-    const selected = players.find(q=>q.player===panel.dataset.playerChoice) || (players.length===1 && !extra.length && panel.dataset.playerChoice !== "none" ? players[0] : null);
-    const choosePlayer = id => {
-      panel.dataset.playerChoice = id || "none";
-      market.value = "";
-      if (extra.some(p=>p.player===id) && !offers.some(q=>q.player===id&&q.source==="PropLine") && propLine.want(sport,id)) {
-        list.replaceChildren(node("small","Checking lines…"));
-        loadBooks(true);
-        return;
-      }
-      drawBooks(panel, liveBooks());
-    };
-    const playerMenu = node("select", null, "search");
-    playerMenu.setAttribute("aria-label", "Select player");
-    playerMenu.add(new Option("Choose a player", ""));
-    for (const q of players) playerMenu.add(new Option(q.playerName+" · "+q.team,q.player));
-    playerMenu.value = selected?.player || "";
-    if (selected) panel.dataset.playerChoice = selected.player;
-    playerMenu.onchange = () => choosePlayer(playerMenu.value);
-    quick.append(playerMenu);
-    if (selected) quick.prepend(action("‹ All players",()=>choosePlayer(""),"jump"));
-    if (!selected) {
-      quick.prepend(node("h3","Choose a player"));
-      const search = node("input",null,"search");
-      search.placeholder = "Search players";
-      search.setAttribute("aria-label","Search matchup players");
-      const roster = node("div",null,"guidedPlayers");
-      const render = () => {
-        roster.replaceChildren();
-        const find = playerFinder(search.value);
-        for (const q of players.filter(q=>find({name:q.playerName,last_recorded_team:q.team}))) {
-          const button = action("",()=>choosePlayer(q.player),"guidedPlayer");
-          const count=new Set(offers.filter(x=>x.player===q.player).map(x=>x.market)).size;
-          button.append(node("strong",q.playerName),node("small",(teamNames[q.team]||q.team)+" · "+(count?count+" stats":"View lines")),node("span","›"));
-          roster.append(button);
-        }
-        if (!roster.childElementCount) roster.append(node("small","No matching players."));
-      };
-      search.oninput = render;
-      list.append(search,roster);
-      render();
-      return;
-    }
-    offers = offers.filter(q=>q.player===selected.player);
-    if(!offers.length){
-      list.append(node("small","No current prices."),action("Retry player lines",()=>choosePlayer(selected.player),"jump"));
-      return;
-    }
-    options(market,offers.map(q=>q.market),"All available stats");
-    const keys = [...new Set(offers.map(q=>q.market))].sort();
-    const statMenu = node("select",null,"search");
-    statMenu.setAttribute("aria-label","Select stat");
-    statMenu.add(new Option("Choose a stat",""));
-    for(const key of keys) statMenu.add(new Option(marketLabel(key),key));
-    if(keys.length===1) market.value=keys[0];
-    else if(panel.dataset.autoMarket==="true" && restoring) market.value="";
-    panel.dataset.autoMarket=String(keys.length===1);
-    statMenu.value=market.value;
-    statMenu.onchange=()=>{market.value=statMenu.value;drawBooks(panel,liveBooks());};
-    quick.append(statMenu);
-    const chips = node("div",null,"guidedStats");
-    for(const key of keys){
-      const chip=action(marketLabel(key),()=>{market.value=key;drawBooks(panel,liveBooks());},"guidedStat");
-      chip.setAttribute("aria-pressed",String(key===market.value));
-      chips.append(chip);
-    }
-    quick.append(chips);
-    if(!market.value){list.append(node("small","Choose a stat to view its lines."));return;}
+    offers = builderRoster.draw({panel, quick, list, offers, extra, game: chosenGame, market, filters, options, restoring});
+    if (!offers) return;
   }
   const findQuote = playerFinder(input.value);
   const groups = new Map();
@@ -1262,25 +1190,17 @@ function drawSchedule() {
     }
     const count = new Set([...activeOffers.filter(q=>matchGame(quoteEvent(q),g)), ...propLine.players(g)].map(q=>q.player)).size;
     const footer = node("div",null,"guidedGameFooter");
-    footer.append(node("small",selected?"Selected · Change game":priced(g)?"Props ›":g.score||"Research ›",priced(g)?"accent":"muted"),node("small",count?count+" players with lines":"Player profiles available"));
+    footer.append(node("small",selected?"Selected · Change game":priced(g)?"Props ›":g.score||"Research ›",priced(g)?"accent":"muted"),node("small",count?count+" listed players":"Player profiles available"));
     card.append(node("span", gameTime(g), "gameTime"), matchup,footer);
     list.append(card);
   }
   if (chosenGame) {
     const { league, away, home } = chosenGame;
-    const links = node("div", null, "slateTeams");
-    for (const id of [away, home])
-      links.append(
-        action(
-          (teamNames[id] || id) + " players",
-          () => openRef({ league, kind: "team", id }),
-          "jump",
-        ),
-      );
+    const links = builderRoster.teams(chosenGame);
     const title = node("h2", (teamNames[away] || away) + " @ " + (teamNames[home] || home));
     const back = action("‹ Back to games", () => selectMatch(null, slateDate), "jump");
     const roster = matchupPlayers(chosenGame);
-    roster.open = false;
+
     root.replaceChildren(back, title, node("span", gameTime(chosenGame), "gameTime"), status, links, roster);
   }
 }
@@ -1343,6 +1263,10 @@ function matchupPlayers(game) {
       if (pool.some((p) => reserveRole(p)))
         role.add(new Option(nba ? "Bench" : "Backups", "bench"));
       filters.append(side, role);
+      const state = { unit: "", position: "" };
+      const positions = builderRoster.controls(league, state, draw);
+      side.value = builderRoster.current(game).team;
+      panel.syncTeam = id => { side.value = id; draw(); };
       const input = node("input", null, "search");
       input.type = "search";
       input.placeholder = "Search both teams";
@@ -1354,49 +1278,60 @@ function matchupPlayers(game) {
         const find = playerFinder(input.value);
         const hits = pool.filter(
           (p) =>
+            builderRoster.group(p, league, state) &&
             (!side.value || p.last_recorded_team === side.value) &&
             (!role.value ||
               (role.value === "first" ? firstTeam(p) : reserveRole(p))) &&
             find(p),
         );
         count.textContent = hits.length + " · Last listed team";
+        const groups = new Map();
         for (const p of hits) {
-          const button = action(
-            "",
-            () =>
-              openRef({
-                league,
-                kind: "player",
-                id: listingId(p),
-                origin: {
-                  page: "parlay",
-                  game,
-                  button,
-                  scroll: window.scrollY,
-                  top: button.getBoundingClientRect().top,
-                  builderOpen: $("builderLab").open,
-                },
-              }),
-            "matchPlayer",
-          );
-          button.append(
-            node("strong", p.name),
-            node(
-              "small",
-              [p.last_recorded_team, p.position, lineupLabel(p, league)]
-                .filter(Boolean)
-                .join(" · "),
-            ),
-          );
-          list.append(button);
+          const position = builderRoster.group(p, league, state);
+          if (!groups.has(position)) groups.set(position, []);
+          groups.get(position).push(p);
+        }
+        for (const [position, people] of groups) {
+          list.append(node("h4", position + " · " + people.length));
+          for (const p of people) {
+            const button = action(
+              "",
+              () =>
+                openRef({
+                  league,
+                  kind: "player",
+                  id: listingId(p),
+                  origin: {
+                    page: "parlay",
+                    game,
+                    button,
+                    scroll: window.scrollY,
+                    top: button.getBoundingClientRect().top,
+                    builderOpen: $("builderLab").open,
+                  },
+                }),
+              "matchPlayer",
+            );
+            button.append(
+              node("strong", p.name),
+              node(
+                "small",
+                [p.last_recorded_team, p.position, lineupLabel(p, league)]
+                  .filter(Boolean)
+                  .join(" · "),
+              ),
+            );
+            list.append(button);
+          }
         }
       }
       input.oninput = draw;
-      side.onchange = role.onchange = draw;
-      body.replaceChildren(input, filters, count, list);
+      side.onchange = () => builderRoster.switchTeam(game, side.value);
+      role.onchange = draw;
+      body.replaceChildren(input, filters, positions, count, list);
       draw();
     } catch {
-      body.textContent = "Roster unavailable. Try the team links.";
+      body.textContent = "Roster unavailable. Try again later.";
     }
   };
   return panel;

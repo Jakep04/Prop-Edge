@@ -316,3 +316,12 @@ Automated checks on local candidate in desktop Chromium at 390px using axe-core 
 - [x] Exercise 320px keyboard flow, WebKit and Android emulation, eight responsive axe scans and local v42 → v43 cache migration.
 - [ ] Score the original private batch once the December 20–27 records arrive. Validate on licensed market thresholds before reconsidering the display gate.
 - [ ] After approved rollout, check physical phones, installed updates and Worker account metrics. The PR 40 Worker revision and free-plan billing remain unconfirmed.
+
+### v44 · Game-first prop selection
+
+- [x] Bring the v43 slip research and offline modeling work from #42 into the main-bound branch. That PR targeted feature/game-times.
+- [x] Reuse team-code badges, local roster IDs and depth roles in the picker and full roster. No licensed team logo assets were found. NFL EDGE includes defensive ends. Generic DB and DL remain broad. KR and PR require a recorded role. NBA dual positions match either filter.
+- [x] Group period-aware player markets, separate individual defense, preserve alternate quotes and restore the filtered picker after profile research. Team D/ST offers are outside the player-only feed.
+- [x] Count unique unexpired loaded market keys per player. Index-only names say Check lines until explicitly opened. Filtering never requests missing prices. Current props only can therefore omit players whose prices have yet to load.
+- [x] Run npx playwright test tests/builder.spec.js --retries=0 with desktop Chromium, iPhone WebKit and Android Chromium emulation. Cover 320, 390, 430, 820 and 1440 CSS pixels and every normalized worker catalog key including period variants. Fixtures test selection behavior, not live availability.
+- [ ] After approval and Pages publication, verify the deployed v44 cache and assets, upgrade a returning session and smoke-test a real matchup in both leagues. Physical-device and screen-reader checks remain manual.
